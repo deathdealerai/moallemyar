@@ -1,0 +1,1147 @@
+/**
+ * تست‌های سبک معلم‌یار — `npm test`
+ * بدون وابستگی جدید (tsx + assert داخلی Node) تا در هر ماشینی اجرا شود.
+ */
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
+import { toJalali, toGregorian, toEn, jalaliKey, todayKeyJ } from '../lib/persian';
+import { alarmDate, upcomingAlarms } from '../lib/alarmMath';
+import { filterYear, inYear } from '../lib/yearFilter';
+import { parseHash, toHash, TAB_COUNT } from '../lib/router';
+import { matchPages, normalizeFa, PAGES } from '../lib/searchIndex';
+import { TOUR_STEPS, GUIDES, TOUR_SECTIONS } from '../lib/tour';
+import { studentAttendanceHistory } from '../lib/domain/attendance';
+import { migrate } from '../lib/model/migrate';
+import { parseStudentGrid, detectFamilyFirstFromData } from '../lib/smartParse';
+import { mergeImportedStudents, mergeSummary, identityKeys } from '../lib/domain/students';
+import { clearedSampleData } from '../lib/domain/sampleData';
+import { seed } from '../lib/model/seed';
+import { checksum, inspectBackup, stampBackup, dayKey } from '../lib/autoBackup';
+import { toDateKeyDigits, normalizeDateKey, prettyDateKey, clampJalaliYear, jalaliYearOptions, JALALI_YEAR_MIN, JALALI_YEAR_MAX } from '../lib/domain/dateKey';
+import { rangeFor, dateKeysBetween, summarizeAttendance, buildAttendanceReportText, rangeLabel, weekIndex, addDaysToKey } from '../lib/domain/attendanceReport';
+import { classDay, setStatus, markAll, countStatuses, presencePercent, schoolDaySummary } from '../lib/domain/attendance';
+import { examsOnDate } from '../lib/domain/exams';
+import { classOptions, scheduleItemsFor, renameClassReferences, updateClass } from '../lib/domain/classes';
+import {
+  periodLabel, periodCountFor, setPeriodCount, clampPeriodCount, DEFAULT_PERIOD_COUNT, MAX_PERIOD_COUNT,
+  scheduleCell, upsertScheduleCell, clearScheduleCell, classScheduleStats, copyDaySchedule,
+} from '../lib/domain/schedule';
+import { parseTime, formatTime, resolveTime } from '../lib/domain/time';
+import { compareVersions, isNewerVersion, parseUpdateInfo, shouldAnnounce } from '../lib/domain/versions';
+import { readFileSync } from 'node:fs';
+import { isSafeExternalUrl, prepareExternalUrl } from '../lib/security/urlPolicy';
+import { parseBackupText, stripDangerousKeys, MAX_BACKUP_CHARS } from '../lib/security/backup';
+import { stageOfGrade, defaultGradeKind, subjectsForGrade, filterResources, SAMPLE_RESOURCES } from '../lib/teacher/taxonomy';
+import { generateTeacherAI, detectMode } from '../lib/teacher/aiLocal';
+import { pendingTasks, gradeAverage, hasDecline, homeworkIsComplete, autoGradeExam, parseNumberedQuestions, weakSubjects } from '../lib/domain/teacher';
+import {
+  plannerCounts,
+  visiblePlannerTasks,
+  nextPlannerStatus,
+  plannerEvalLabel,
+  upsertPlannerTask,
+  cyclePlannerStatus,
+  removePlannerTask,
+} from '../lib/domain/planner';
+
+type Test = { name: string; fn: () => void };
+const tests: Test[] = [];
+
+const test = (name: string, fn: () => void) => tests.push({ name, fn });
+
+/* ------------------------------ تاریخ شمسی ------------------------------ */
+test('تبدیل میلادی↔شمسی رفت‌وبرگشت پایدار است', () => {
+  const cases: [number, number, number][] = [
+    [2026, 3, 21],
+    [2026, 12, 11],
+    [2025, 1, 1],
+    [2024, 6, 15],
+  ];
+  for (const [gy, gm, gd] of cases) {
+    const [jy, jm, jd] = toJalali(gy, gm, gd);
+    const back = toGregorian(jy, jm, jd);
+    assert.deepEqual(back, [gy, gm, gd], `رفت‌وبرگشت ${gy}-${gm}-${gd}`);
+  }
+});
+
+test('نوروز ۱۴۰۵ برابر ۱ فروردین است', () => {
+  const [jy, jm, jd] = toJalali(2026, 3, 21);
+  assert.equal(jm, 1);
+  assert.equal(jd, 1);
+});
+
+test('کلید تاریخ شمسی دو رقمی و مرتب‌شدنی است', () => {
+  assert.equal(jalaliKey(1405, 9, 3), '1405-09-03');
+  assert.ok(jalaliKey(1405, 9, 3) < jalaliKey(1405, 10, 1));
+});
+
+test('ارقام فارسی به لاتین تبدیل می‌شوند', () => {
+  assert.equal(toEn('۱۴۰۵-۰۹-۲۰'), '1405-09-20');
+  assert.match(todayKeyJ(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+/* -------------------------------- آلارم -------------------------------- */
+test('آلارم شمسی به تاریخ میلادی درست تبدیل می‌شود', () => {
+  const d = alarmDate('1405-09-20', '08:30');
+  assert.ok(d instanceof Date);
+  assert.equal(d!.getHours(), 8);
+  assert.equal(d!.getMinutes(), 30);
+  const [gy, gm, gd] = toGregorian(1405, 9, 20);
+  assert.equal(d!.getFullYear(), gy);
+  assert.equal(d!.getMonth() + 1, gm);
+  assert.equal(d!.getDate(), gd);
+});
+
+test('آلارم با ارقام فارسی و ساعت نامعتبر مدیریت می‌شود', () => {
+  const d = alarmDate('۱۴۰۵-۰۹-۲۰', '۰۸:۳۰');
+  assert.ok(d instanceof Date);
+  assert.equal(d!.getHours(), 8);
+  assert.equal(alarmDate('', ''), null);
+});
+
+test('فقط آلارم‌های آینده و در بازهٔ افق برمی‌گردند', () => {
+  const now = new Date(2026, 2, 21, 12, 0, 0);
+  const events: any[] = [
+    { id: 'past', dateKey: '1404-12-29', time: '08:00', type: 'alarm', title: 'گذشته' },
+    { id: 'soon', dateKey: '1405-01-01', time: '13:00', type: 'alarm', title: 'نزدیک' },
+    { id: 'event', dateKey: '1405-01-01', time: '13:00', type: 'event', title: 'رویداد' },
+    { id: 'nohour', dateKey: '1405-01-02', time: '', type: 'alarm', title: 'بدون ساعت' },
+  ];
+  const out = upcomingAlarms(events, { from: now, horizonDays: 90 });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].event.id, 'soon');
+});
+
+/* ------------------------------ سال تحصیلی ------------------------------ */
+test('رکورد بی‌سال به سال فعال نسبت داده می‌شود', () => {
+  assert.equal(inYear({}, '1405-1406'), true);
+  assert.equal(inYear({ year: '1404-1405' }, '1405-1406'), false);
+  assert.equal(inYear({ year: '1405-1406' }, '1405-1406'), true);
+});
+
+test('filterYear داده‌های سال قبل را کنار می‌گذارد', () => {
+  const list = [{ id: 'a', year: '1404-1405' }, { id: 'b', year: '1405-1406' }, { id: 'c' }];
+  const out = filterYear<any>(list, '1405-1406');
+  assert.deepEqual(out.map((x) => x.id), ['b', 'c']);
+});
+
+/* ------------------------- منطق دامنه: تاریخ ------------------------- */
+test('کلید تاریخ ورودی کاربر یکسان‌سازی می‌شود', () => {
+  // ارقام فارسی با جداکنندهٔ «-» (رفتار فعلی برنامه — بدون تغییر)
+  assert.equal(toDateKeyDigits('۱۴۰۵-۰۹-۱۸'), '1405-09-18');
+  assert.equal(toDateKeyDigits('1405-09-18'), '1405-09-18');
+  assert.equal(toDateKeyDigits(''), '');
+  assert.equal(normalizeDateKey('', '1405-09-18'), '1405-09-18');
+});
+
+test('نمایش تاریخ شمسی با ارقام فارسی', () => {
+  assert.equal(prettyDateKey('1405-09-18'), '۱۸ آذر ۱۴۰۵');
+  assert.equal(prettyDateKey(''), '—');
+});
+
+/* --------------------- منطق دامنه: حضور و غیاب --------------------- */
+test('ثبت وضعیت حضور، تغییرناپذیر است و کلید روز را می‌سازد', () => {
+  const base = {};
+  const s1 = setStatus(base, '1405-09-18', 'c1', 's1', 'absent');
+  assert.equal(classDay(base, '1405-09-18', 'c1').s1, undefined);
+  assert.equal(classDay(s1, '1405-09-18', 'c1').s1, 'absent');
+  assert.ok(!('1405-09-18' in base));
+});
+
+test('کلیک دوباره روی همان وضعیت آن را پاک می‌کند (رفتار دکمه‌ها)', () => {
+  const s1 = setStatus({}, '1405-09-18', 'c1', 's1', 'late', true);
+  const s2 = setStatus(s1, '1405-09-18', 'c1', 's1', 'late', true);
+  assert.equal(classDay(s2, '1405-09-18', 'c1').s1, undefined);
+});
+
+test('«همه حاضر» وضعیت همهٔ دانش‌آموزان کلاس را می‌نویسد', () => {
+  const s1 = markAll({}, '1405-09-18', 'c1', ['a', 'b', 'c'], 'present');
+  assert.deepEqual(classDay(s1, '1405-09-18', 'c1'), { a: 'present', b: 'present', c: 'present' });
+});
+
+test('شمارش وضعیت‌ها و درصد حضور درست است', () => {
+  const rec = { a: 'present', b: 'absent', c: 'present', d: 'late' } as any;
+  assert.deepEqual(countStatuses(rec), { present: 2, absent: 1, late: 1, excused: 0, unexcused: 0 });
+  assert.equal(presencePercent(rec, 4), 50);
+  assert.equal(presencePercent(rec, 0), 0);
+});
+
+test('خلاصهٔ حضور کل مدرسه: جمع وضعیت‌ها با تعداد کل دانش‌آموزان برابر است', () => {
+  // دو کلاس ۳ و ۲ نفره؛ برای کلاس اول همه ثبت شده، کلاس دوم اصلاً ثبت نشده
+  let st: any = {};
+  st = setStatus(st, '1405-09-21', 'c1', 'a', 'present');
+  st = setStatus(st, '1405-09-21', 'c1', 'b', 'late');
+  st = setStatus(st, '1405-09-21', 'c1', 'c', 'absent');
+  const sum = schoolDaySummary(st, { c1: 3, c2: 2 }, '1405-09-21');
+  assert.deepEqual(
+    { p: sum.present, l: sum.late, a: sum.absent, u: sum.unmarked, t: sum.total },
+    { p: 1, l: 1, a: 1, u: 2, t: 5 },
+  );
+  assert.equal(sum.present + sum.late + sum.absent + sum.unmarked, sum.total);
+  assert.equal(sum.percent, 20); // ۱ حاضر از ۵ دانش‌آموز کل مدرسه
+});
+
+test('خلاصهٔ حضور: «غیبت موجه» جدا شمرده می‌شود و روز خالی درصد صفر دارد', () => {
+  let st: any = {};
+  st = setStatus(st, '1405-09-22', 'c1', 'a', 'present');
+  st = { '1405-09-22': { c1: { a: 'present', b: 'excused' } } };
+  const sum = schoolDaySummary(st, { c1: 2 }, '1405-09-22');
+  assert.equal(sum.excused, 1);
+  assert.equal(sum.absent, 0);
+  assert.equal(sum.percent, 50);
+  const empty = schoolDaySummary({}, { c1: 2 }, '1405-09-23');
+  assert.deepEqual({ p: empty.present, a: empty.absent, u: empty.unmarked, pct: empty.percent }, { p: 0, a: 0, u: 2, pct: 0 });
+});
+
+/* ----------------------- منطق دامنه: امتحان‌ها ----------------------- */
+test('امتحان‌های یک روز با تاریخ فارسی هم پیدا و بر اساس ساعت مرتب می‌شوند', () => {
+  const exams: any[] = [
+    { id: 'e1', date: '۱۴۰۵-۰۹-۱۸', time: '10:00' },
+    { id: 'e2', date: '1405-09-18', time: '08:00' },
+    { id: 'e3', date: '1405-09-19', time: '09:00' },
+  ];
+  assert.deepEqual(examsOnDate(exams, '1405-09-18').map((e) => e.id), ['e2', 'e1']);
+  assert.equal(examsOnDate(undefined, '1405-09-18').length, 0);
+});
+
+/* --------------------------- امنیت: نشانی‌ها --------------------------- */
+test('نشانی‌های ناامن باز نمی‌شوند و نشانی‌های عادی مثل قبل می‌مانند', () => {
+  assert.equal(isSafeExternalUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeExternalUrl('data:text/html,<script>'), false);
+  assert.equal(isSafeExternalUrl('file:///etc/passwd'), false);
+  assert.equal(isSafeExternalUrl('sms:09120000000?body=x'), true);
+  assert.equal(isSafeExternalUrl('https://my.medu.ir'), true);
+  assert.equal(prepareExternalUrl('eoffice.medu.ir'), 'https://eoffice.medu.ir');
+  assert.equal(prepareExternalUrl('javascript:alert(1)'), null);
+  assert.equal(prepareExternalUrl('eoffice.medu.ir', false), 'eoffice.medu.ir');
+});
+
+/* --------------------------- امنیت: پشتیبان --------------------------- */
+test('پشتیبان نامعتبر و شکسته پیام درست می‌گیرد', () => {
+  assert.equal(parseBackupText('{').ok, false);
+  assert.equal((parseBackupText('{"a":1}') as any).reason, 'invalid');
+  assert.equal((parseBackupText('[]') as any).reason, 'invalid');
+  assert.equal((parseBackupText('{"classes":[]}') as any).ok, true);
+});
+
+test('پشتیبان بزرگ‌تر از سقف رد می‌شود', () => {
+  const huge = 'x'.repeat(MAX_BACKUP_CHARS + 1);
+  assert.equal((parseBackupText(huge) as any).reason, 'too-large');
+});
+
+test('کلیدهای خطرناک از پشتیبان حذف می‌شوند و کلیدهای کمکی کنار می‌روند', () => {
+  const parsed = parseBackupText('{"classes":[],"_app":"moallemyar","_savedAt":"x","__proto__":{"polluted":true}}');
+  assert.ok(parsed.ok);
+  const data = (parsed as any).data;
+  assert.equal(data._app, undefined);
+  assert.equal(data._savedAt, undefined);
+  assert.equal(({} as any).polluted, undefined);
+  const nested = stripDangerousKeys({ a: [{ __proto__: { x: 1 }, keep: 2 }] }) as any;
+  assert.deepEqual(nested.a[0], { keep: 2 });
+});
+
+/* ------------------------ منطق دامنه: برنامه ریزی ------------------------ */
+const plan = (over: any = {}): any => ({ id: 'p1', title: 'x', priority: 'medium', status: 'todo', ...over });
+
+test('شمارش کارها، عقب‌افتاده‌ها را جدا می‌شمارد', () => {
+  const plans = [
+    plan({ id: 'a', status: 'todo', dueDate: '1405-09-01' }),
+    plan({ id: 'b', status: 'doing' }),
+    plan({ id: 'c', status: 'done', dueDate: '1405-09-01' }),
+  ];
+  assert.deepEqual(plannerCounts(plans, '1405-09-18'), { all: 3, todo: 1, doing: 1, done: 1, late: 1 });
+});
+
+test('ترتیب نمایش: انجام‌نشده‌ها، سپس اولویت، سپس تاریخ اجرا', () => {
+  const plans = [
+    plan({ id: 'done', status: 'done', priority: 'high' }),
+    plan({ id: 'low', priority: 'low', dueDate: '1405-09-10' }),
+    plan({ id: 'high-late', priority: 'high', dueDate: '1405-09-20' }),
+    plan({ id: 'high-early', priority: 'high', dueDate: '1405-09-12' }),
+    plan({ id: 'no-date', priority: 'medium' }),
+  ];
+  assert.deepEqual(
+    visiblePlannerTasks(plans, 'all', '1405-09-18', '1405-09-25').map((p) => p.id),
+    ['high-early', 'high-late', 'no-date', 'low', 'done'],
+  );
+});
+
+test('فیلتر «امروز» فقط کارهای امروز/عقب‌افتاده و انجام‌نشده را نگه می‌دارد', () => {
+  const plans = [
+    plan({ id: 'overdue', dueDate: '1405-09-10' }),
+    plan({ id: 'starts-today', startDate: '1405-09-18' }),
+    plan({ id: 'future', dueDate: '1405-09-29' }),
+    plan({ id: 'finished', dueDate: '1405-09-10', status: 'done' }),
+  ];
+  assert.deepEqual(
+    visiblePlannerTasks(plans, 'today', '1405-09-18', '1405-09-25').map((p) => p.id).sort(),
+    ['overdue', 'starts-today'],
+  );
+});
+
+test('چرخهٔ وضعیت کار و برچسب ارزیابی', () => {
+  assert.equal(nextPlannerStatus('todo'), 'doing');
+  assert.equal(nextPlannerStatus('doing'), 'done');
+  assert.equal(nextPlannerStatus('done'), 'todo');
+  assert.equal(plannerEvalLabel(5), 'عالی');
+  assert.equal(plannerEvalLabel(0), 'ارزیابی نشده');
+});
+
+test('افزودن کار نو بالای فهرست و ویرایش کار موجود', () => {
+  const list = [plan({ id: 'old', title: 'قدیمی' })];
+  const added = upsertPlannerTask(list, plan({ id: '', title: 'نو' }), () => 'new-id', 1000);
+  assert.equal(added.length, 2);
+  assert.equal(added[0].id, 'new-id');
+  assert.equal(added[0].createdAt, 1000);
+  assert.equal(added[1].id, 'old');
+  const edited = upsertPlannerTask(added, plan({ id: 'old', title: 'ویرایش‌شده' }), () => 'x', 2000);
+  assert.equal(edited.length, 2);
+  assert.equal(edited.find((p) => p.id === 'old')!.title, 'ویرایش‌شده');
+});
+
+test('تغییر وضعیت و حذف کار', () => {
+  const list = [plan({ id: 'a', status: 'todo' })];
+  const done = cyclePlannerStatus(list, 'a', 500);
+  assert.equal(done[0].status, 'doing');
+  assert.equal(done[0].doneAt, undefined);
+  const doneTwice = cyclePlannerStatus(done, 'a', 600);
+  assert.equal(doneTwice[0].status, 'done');
+  assert.equal(doneTwice[0].doneAt, 600);
+  assert.deepEqual(removePlannerTask(list, 'a'), []);
+});
+
+/* ---------------------- منطق دامنه: کلاس‌ها ---------------------- */
+const CLASSES: any[] = [
+  { id: 'c1', name: '۷ الف', students: [] },
+  { id: 'c2', name: '۸ الف', students: [] },
+];
+
+test('گزینه‌های منوی کلاس از فهرست کلاس‌ها ساخته می‌شود', () => {
+  assert.deepEqual(classOptions(CLASSES), [
+    { label: '۷ الف', value: 'c1' },
+    { label: '۸ الف', value: 'c2' },
+  ]);
+});
+
+test('برنامهٔ یک روز با فیلتر کلاس درست برمی‌گردد و مرتب است', () => {
+  const schedule: any[] = [
+    { id: 's2', day: 0, period: 3, className: '۷ الف', year: '1405-1406' },
+    { id: 's1', day: 0, period: 1, className: '۷ الف', year: '1405-1406' },
+    { id: 's3', day: 0, period: 2, className: '۸ الف', year: '1405-1406' },
+    { id: 's4', day: 1, period: 1, className: '۷ الف', year: '1405-1406' },
+  ];
+  assert.deepEqual(scheduleItemsFor(schedule, { day: 0, year: '1405-1406' }).map((x) => x.id), ['s1', 's3', 's2']);
+  assert.deepEqual(scheduleItemsFor(schedule, { day: 0, year: '1405-1406', className: '۷ الف' }).map((x) => x.id), ['s1', 's2']);
+});
+
+test('تغییر نام کلاس در برنامه/امتحان/جلسه منتشر می‌شود', () => {
+  const effects = renameClassReferences('۷ الف', '۷ الف (ب)', {
+    schedule: [{ id: 's', day: 0, period: 1, className: '۷ الف', year: 'y' }] as any,
+    exams: [{ id: 'e', className: '۷ الف' }] as any,
+    meetings: [{ id: 'm', className: '۸ الف' }] as any,
+  });
+  assert.equal(effects.schedule![0].className, '۷ الف (ب)');
+  assert.equal(effects.exams![0].className, '۷ الف (ب)');
+  assert.equal(effects.meetings, undefined); // جلسهٔ کلاس دیگر دست نمی‌خورد
+});
+
+test('اگر نام تغییر نکند هیچ بخشی بازنویسی نمی‌شود', () => {
+  assert.deepEqual(renameClassReferences('۷ الف', '۷ الف', { schedule: [] as any }), {});
+});
+
+test('ویرایش کلاس فقط نام و پایه را عوض می‌کند و دانش‌آموزان را نگه می‌دارد', () => {
+  const classes = [{ id: 'c1', name: 'قدیم', grade: 'هفتم', students: [{ id: 's1', name: 'الف' }] }];
+  const out = updateClass(classes as any, 'c1', { name: 'جدید', grade: 'هشتم' });
+  assert.equal(out[0].name, 'جدید');
+  assert.equal(out[0].grade, 'هشتم');
+  assert.deepEqual(out[0].students, [{ id: 's1', name: 'الف' }]);
+});
+
+/* ------------------ منطق دامنه: ساعت و به‌روزرسانی ------------------ */
+test('تجزیه و قالب‌بندی ساعت', () => {
+  assert.deepEqual(parseTime('14:35'), [14, 35]);
+  assert.deepEqual(parseTime('۹:۰۵'), [0, 0]);
+  assert.deepEqual(parseTime(''), [0, 0]);
+  assert.equal(formatTime(8, 5), '08:05');
+});
+
+test('مقایسهٔ نسخه‌ها درست است', () => {
+  assert.equal(compareVersions('1.0.11', '1.0.10'), 1);
+  assert.equal(compareVersions('1.0.10', '1.0.11'), -1);
+  assert.equal(compareVersions('1.0', '1.0.0'), 0);
+  assert.equal(isNewerVersion('1.0.12', '1.0.11'), true);
+  assert.equal(isNewerVersion('1.0.11', '1.0.11'), false);
+});
+
+test('فایل نسخهٔ نامعتبر پذیرفته نمی‌شود و نسخهٔ «بعداً» تکرار نمی‌شود', () => {
+  assert.equal(parseUpdateInfo(null), null);
+  assert.equal(parseUpdateInfo({ version: 'abc' }), null);
+  const info = parseUpdateInfo({ version: '1.0.12', notes: 'نو', url: 'https://x.test/app' })!;
+  assert.equal(info.version, '1.0.12');
+  assert.equal(shouldAnnounce(info, '', '1.0.11'), true);
+  assert.equal(shouldAnnounce(info, '1.0.12', '1.0.11'), false);
+  assert.equal(shouldAnnounce(info, '', '1.0.12'), false);
+});
+
+test('نسخهٔ کد، app.json و فایل version.json همگام‌اند', () => {
+  const app = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf-8'));
+  const feed = JSON.parse(readFileSync(new URL('../web/version.json', import.meta.url), 'utf-8'));
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf-8'));
+  const appVersion = app.expo?.version;
+  assert.equal(appVersion, feed.version, 'app.json با web/version.json یکی نیست');
+  assert.equal(appVersion, pkg.version, 'app.json با package.json یکی نیست');
+  assert.equal(isNewerVersion(feed.version, '0.1.0'), true);
+});
+
+test('ساعت پیش‌فرض انتخابگر: مقدار خالی ⇒ اکنون', () => {
+  assert.deepEqual(resolveTime('', [9, 45]), [9, 45]);
+  assert.deepEqual(resolveTime('abc', [9, 45]), [9, 45]);
+  assert.deepEqual(resolveTime('14:30', [9, 45]), [14, 30]);
+  assert.equal(formatTime(...resolveTime('14:30', [9, 45])), '14:30');
+});
+
+/* --------------------- انتخاب سال/ماه در تقویم (۱٫۰٫۱۲) --------------------- */
+test('سال‌های تقویم در بازهٔ ۱۳۳۰ تا ۱۴۳۳ نگه داشته می‌شوند', () => {
+  assert.equal(JALALI_YEAR_MIN, 1330);
+  assert.equal(JALALI_YEAR_MAX, 1433);
+  assert.equal(clampJalaliYear(1200), 1330);
+  assert.equal(clampJalaliYear(1500), 1433);
+  assert.equal(clampJalaliYear(1405), 1405);
+  const opts = jalaliYearOptions();
+  assert.equal(opts.length, 1433 - 1330 + 1);
+  assert.equal(opts[0], 1433);
+  assert.equal(opts[opts.length - 1], 1330);
+});
+
+/* ------------------------ گزارش حضور و غیاب (۱٫۰٫۱۲) ------------------------ */
+test('بازهٔ گزارش روز/هفته/ماه درست ساخته می‌شود', () => {
+  // ۱۴۰۵-۰۹-۱۸ چهارشنبه است؛ هفتهٔ شمسی از شنبه ۱۴ آذر شروع می‌شود
+  assert.deepEqual(rangeFor('day', '1405-09-18'), { from: '1405-09-18', to: '1405-09-18' });
+  assert.equal(weekIndex('1405-09-18'), 4);
+  assert.deepEqual(rangeFor('week', '1405-09-18'), { from: '1405-09-14', to: '1405-09-20' });
+  assert.deepEqual(rangeFor('month', '1405-09-18'), { from: '1405-09-01', to: '1405-09-30' });
+  assert.deepEqual(rangeFor('custom', '1405-09-01', '1405-09-10'), { from: '1405-09-01', to: '1405-09-10' });
+  // بازهٔ وارونه به یک روز تبدیل می‌شود
+  assert.deepEqual(rangeFor('custom', '1405-09-10', '1405-09-01'), { from: '1405-09-10', to: '1405-09-10' });
+  assert.equal(dateKeysBetween('1405-09-14', '1405-09-20').length, 7);
+  assert.equal(addDaysToKey('1405-09-30', 1), '1405-10-01');
+});
+
+test('گزارش حضور و غیاب آمار را درست جمع می‌زند', () => {
+  const state: any = {
+    '1405-09-18': { c1: { s1: 'present', s2: 'absent' } },
+    '1405-09-19': { c1: { s1: 'late', s2: 'present' }, c2: { s3: 'absent' } },
+  };
+  const classes = [
+    { id: 'c1', name: '۸ الف', studentIds: ['s1', 's2', 's3'] },
+    { id: 'c2', name: '۸ ب', studentIds: ['s3'] },
+  ];
+  const sum = summarizeAttendance(state, { from: '1405-09-14', to: '1405-09-20' }, classes);
+  assert.equal(sum.days, 7);
+  assert.equal(sum.recordedDays, 2);
+  assert.equal(sum.totals.present, 2);
+  assert.equal(sum.totals.absent, 2); // شامل دانش‌آموز کلاس دوم
+  assert.equal(sum.totals.late, 1);
+  assert.equal(sum.totals.recorded, 5);
+  assert.equal(sum.totals.presentPercent, 40);
+  const c1 = sum.classes.find((c) => c.classId === 'c1')!;
+  assert.equal(c1.recorded, 4);
+  assert.equal(c1.presentPercent, 50);
+  const text = buildAttendanceReportText(sum, { school: 'دبستان نمونه', manager: 'مهدی همتی', mode: 'week' });
+  assert.equal(text.includes('دبستان نمونه'), true);
+  assert.equal(text.includes('۸ الف'), true);
+  assert.equal(text.includes('درصد حضور'), true);
+  // برچسب با نشانهٔ راست‌به‌چپ (RLM) شروع می‌شود تا ترتیب عدد/ماه به‌هم نریزد
+  assert.equal(rangeLabel({ from: '1405-09-01', to: '1405-09-30' }, 'month').replace(/\u200F/g, ''), 'آذر ۱۴۰۵');
+});
+
+
+/* ---------------------- برنامهٔ کلاسی (جدول روز × زنگ) ---------------------- */
+test('برچسب و تعداد زنگ‌ها درست محاسبه می‌شود', () => {
+  assert.equal(periodLabel(1), 'زنگ اول');
+  assert.equal(periodLabel(5), 'زنگ پنجم');
+  assert.equal(periodLabel(9), 'زنگ ۹');
+  // پیش‌فرض چهار زنگ است و مقدار خراب/بیرون از بازه اصلاح می‌شود
+  assert.equal(DEFAULT_PERIOD_COUNT, 4);
+  assert.equal(periodCountFor({}, 'c1'), 4);
+  assert.equal(periodCountFor({ c1: 6 }, 'c1'), 6);
+  assert.equal(clampPeriodCount(0), 1);
+  assert.equal(clampPeriodCount(99), MAX_PERIOD_COUNT);
+  assert.equal(setPeriodCount({ c1: 5 }, 'c2', 7).c2, 7);
+});
+
+test('خانهٔ جدول هفتگی افزوده، ویرایش و پاک می‌شود', () => {
+  let i = 0;
+  const nextId = () => `new${++i}`;
+  let schedule: any[] = [];
+  schedule = upsertScheduleCell(schedule, { classId: 'c1', className: '۷ الف', day: 2, period: 3, year: '1405-1406' }, { subject: 'ریاضی', teacherName: 'آقای رحیمی' } as any, nextId);
+  assert.equal(schedule.length, 1);
+  const cell = scheduleCell(schedule, { classId: 'c1', className: '۷ الف', day: 2, period: 3, year: '1405-1406' });
+  assert.equal(cell?.subject, 'ریاضی');
+  assert.equal(cell?.classId, 'c1');
+  // ویرایش همان خانه نباید رکورد تازه بسازد
+  schedule = upsertScheduleCell(schedule, { classId: 'c1', className: '۷ الف', day: 2, period: 3, year: '1405-1406' }, { subject: 'علوم', teacher: 'خانم کاظمی', teacherId: 't2' }, nextId);
+  assert.equal(schedule.length, 1);
+  assert.equal(scheduleCell(schedule, { classId: 'c1', className: '۷ الف', day: 2, period: 3, year: '1405-1406' })?.subject, 'علوم');
+  // حذف
+  schedule = clearScheduleCell(schedule, { classId: 'c1', className: '۷ الف', day: 2, period: 3, year: '1405-1406' });
+  assert.equal(schedule.length, 0);
+});
+
+test('دادهٔ قدیمی برنامه (فقط نام کلاس) و درصد پر شدن جدول درست خوانده می‌شود', () => {
+  const legacy = [
+    { id: 'a', day: 0, period: 1, subject: 'ریاضی', className: '۷ الف', room: '', teacher: 'آقای رحیمی', year: '1405-1406' },
+    { id: 'b', day: 1, period: 1, subject: 'علوم', className: '۸ ب', room: '', teacher: '', year: '1405-1406' },
+    { id: 'c', day: 0, period: 2, subject: 'فارسی', className: '۷ الف', room: '', teacher: '', year: '1404-1405' },
+  ] as any[];
+  assert.equal(scheduleCell(legacy, { className: '۷ الف', day: 0, period: 1, year: '1405-1406' })?.subject, 'ریاضی');
+  const st = classScheduleStats(legacy, { className: '۷ الف' }, '1405-1406', 5);
+  assert.equal(st.filled, 1);
+  assert.equal(st.total, 25); // ۵ روز (شنبه تا چهارشنبه) × ۵ زنگ
+  assert.equal(st.percent, 4);
+  // کپی یک روز به روز دیگر
+  const copied = copyDaySchedule(legacy, { className: '۷ الف', from: 0, to: 5, year: '1405-1406' }, (() => { let n = 0; return () => `cp${++n}`; })());
+  assert.equal(scheduleCell(copied, { className: '۷ الف', day: 5, period: 1, year: '1405-1406' })?.subject, 'ریاضی');
+  assert.equal(scheduleCell(copied, { className: '۷ الف', day: 0, period: 1, year: '1405-1406' })?.subject, 'ریاضی');
+});
+
+/* -------------------------------- اجرا -------------------------------- */
+let pass = 0;
+const failed: string[] = [];
+// ── مسیر‌یابی (hash-routing) ───────────────────────────────────────────────
+test('hash: تب‌ها و صفحه‌ها رفت‌وبرگشت درست دارند', () => {
+  assert.equal(toHash({ tab: 2, stack: [] }), '#/tab/2');
+  assert.equal(toHash({ tab: 0, stack: [{ name: 'People' }] }), '#/People');
+  assert.equal(toHash({ tab: 0, stack: [{ name: 'People', params: { id: 'cl1' } }] }), '#/People/cl1');
+  const a = parseHash('#/tab/3');
+  assert.equal(a?.tab, 3);
+  const b = parseHash('#/People');
+  assert.equal(b?.stack[0].name, 'People');
+  const c = parseHash('#/People/cl1');
+  assert.equal(c?.stack[0].params.id, 'cl1');
+});
+
+test('hash: نشانی نامعتبر بی‌صدا رد می‌شود (سفیدلیست)', () => {
+  assert.equal(parseHash('#/NotAScreen'), null);
+  assert.equal(parseHash('#/Checklist'), null); // صفحهٔ حذف‌شده در سفیدلیست نیست
+  assert.equal(parseHash('#/tab/99')?.tab, TAB_COUNT - 1);
+});
+
+// ── پشتیبان: مهر نسخه و چک‌سام ─────────────────────────────────────────────
+test('پشتیبان: مهر نسخه/زمان و تشخیص دستکاری', () => {
+  const data = { classes: [{ id: 'c1', students: [] }], receipts: [] };
+  const stamped: any = stampBackup(data);
+  assert.equal(stamped._app, 'moallemyar');
+  assert.equal(typeof stamped._schema, 'number');
+  assert.equal(typeof stamped._checksum, 'string');
+  assert.equal(inspectBackup(stamped).tampered, false);
+  const broken = { ...stamped, classes: [] };
+  assert.equal(inspectBackup(broken).tampered, true);
+});
+
+test('پشتیبان: کلید روز و چک‌سام پایدار است', () => {
+  assert.match(dayKey(new Date(2026, 11, 9)), /^2026-12-09$/);
+  assert.equal(checksum('abc'), checksum('abc'));
+  assert.notEqual(checksum('abc'), checksum('abd'));
+});
+
+// ── جست‌وجوی سراسری: بخش‌ها ───────────────────────────────────────────────
+test('جست‌وجو: «امتحان» و مترادف‌هایش بخش امتحانات را پیدا می‌کنند', () => {
+  ['امتحان', 'امتحانات'].forEach((q) => {
+    const top = matchPages(q)[0];
+    assert.equal(top?.page.key, 'exams', q);
+  });
+  // «آزمون» هم آزمون‌ساز را می‌آورد و هم امتحانات در نتایج هست
+  const keys = matchPages('آزمون').map((r) => r.page.key);
+  assert.ok(keys.includes('exams'), keys.join(','));
+  // «ارزشیابی» هم دفتر نمرات و هم امتحانات را می‌آورد
+  assert.ok(matchPages('ارزشیابی').map((r) => r.page.key).includes('exams'));
+});
+
+test('جست‌وجو: مترادف‌های بخش‌های اصلی درست تطبیق می‌شوند', () => {
+  const cases: [string, string][] = [
+    ['غیاب', 'attendance'], ['حضور', 'attendance'],
+    ['نمره', 'gradebook'], ['دفتر نمرات', 'gradebook'], ['توصیفی', 'gradebook'],
+    ['تکلیف', 'homework'],
+    ['طرح درس', 'lessonplans'],
+    ['والدین', 'parentcomm'], ['پیامک', 'sms'],
+    ['کتابخانه', 'library'],
+    ['پرونده حرفه‌ای', 'growth'], ['رتبه‌بندی', 'growth'],
+    ['گزارش', 'reports'], ['تحلیل عملکرد', 'reports'],
+    ['پشتیبان', 'settings'], ['بکاپ', 'settings'],
+    ['دانش آموز', 'people'],
+    ['زنگ', 'schedule'], ['تقویم', 'calendar'],
+    ['برنامه‌ریز', 'planner'], ['بایگانی', 'documents'], ['پروفایل', 'profile'],
+  ];
+  cases.forEach(([q, key]) => {
+    const keys = matchPages(q).map((r) => r.page.key);
+    assert.ok(keys.includes(key), `${q} → ${keys.join(',')}`);
+  });
+});
+
+test('جست‌وجو: یکسان‌سازی ی/ک، نیم‌فاصله و اعداد فارسی', () => {
+  assert.equal(normalizeFa('دانش‌آموز'), normalizeFa('دانش آموز'));
+  assert.equal(normalizeFa('كيك'), normalizeFa('کیک'));
+  assert.equal(normalizeFa('۱۲۳۴'), '1234');
+  assert.equal(normalizeFa('١٢٣'), '123');
+  assert.equal(matchPages('ا')[0]?.page, undefined); // کمتر از دو حرف ⇒ نتیجه‌ای نیست
+});
+
+test('جست‌وجو: همهٔ بخش‌های PRD ایندکس شده و مترادف دارد', () => {
+  assert.ok(PAGES.length >= 18, String(PAGES.length));
+  PAGES.forEach((p) => {
+    assert.ok(p.title && p.keywords.length >= 3, p.key);
+    assert.ok(p.target.tab != null || p.target.screen, p.key);
+  });
+});
+
+// همهٔ اهدافی که نورافکن رویشان می‌افتد باید در دفترچهٔ اهداف ثبت‌شده باشند
+const KNOWN_TOUR_TARGETS = [
+  'menu', 'search',
+  'home-stats', 'home-tasks', 'home-classes', 'home-quick',
+  'classes-list', 'people-toolbar', 'people-list',
+  'edtools-grid', 'ai-modes', 'ai-form',
+  'gradebook-main', 'exambuilder-main', 'schedule-grid',
+  'settings-backup', 'more-list',
+  'att-class', 'att-voice', 'att-counts', 'att-quick', 'att-report',
+  'plan-stats', 'plan-filter', 'plan-fab', 'plan-share',
+  'cal-month', 'cal-upcoming', 'cal-day', 'cal-fab',
+  'drawer-main', 'drawer-more',
+];
+
+// ── راهنمای اولین اجرا ────────────────────────────────────────────────────
+test('آموزش: گام‌ها کامل، یگانه و دارای دکمه‌های لازم‌اند', () => {
+  assert.ok(TOUR_STEPS.length >= 9, String(TOUR_STEPS.length));
+  const ids = new Set(TOUR_STEPS.map((s) => s.id));
+  assert.equal(ids.size, TOUR_STEPS.length);
+  TOUR_STEPS.forEach((s) => {
+    assert.ok(s.title.length > 3 && s.body.length > 20, s.id);
+    assert.ok(!s.target || KNOWN_TOUR_TARGETS.includes(s.target), s.target);
+  });
+  assert.equal(TOUR_STEPS[TOUR_STEPS.length - 1].id, 'done');
+  // هر پنج تب و صفحهٔ تنظیمات در آموزش پوشش داده شده باشند
+  const tabs = TOUR_STEPS.map((s) => s.nav?.tab).filter((v) => v != null);
+  [1, 2, 3, 4].forEach((t) => assert.ok(tabs.includes(t), `تب ${t}`));
+  assert.ok(TOUR_STEPS.some((s) => s.nav?.screen === 'Settings'));
+});
+
+// ── آموزش بخش‌به‌بخش (دکمهٔ راهنما) ───────────────────────────────────────
+test('راهنما: شش بخش خواسته‌شده با برچسب‌های دقیق', () => {
+  const titles = TOUR_SECTIONS.map((s) => s.title);
+  assert.deepEqual(titles, ['منو (همبرگری)', 'خانه', 'کلاس‌های من', 'ابزارهای آموزشی', 'دستیار هوشمند', 'بیشتر و تنظیمات']);
+  TOUR_SECTIONS.forEach((s) => {
+    assert.ok(s.icon && s.sub.length > 8, s.id);
+    assert.ok(GUIDES[s.id] && GUIDES[s.id].length >= 3, `${s.id}:${GUIDES[s.id]?.length}`);
+  });
+  assert.deepEqual(Object.keys(GUIDES).sort(), ['ai', 'classes', 'edtools', 'home', 'intro', 'menu', 'more']);
+});
+
+test('راهنما: هر مجموعه گام‌های یگانه، کامل و دارای هدف/توضیح دارد', () => {
+  const allIds = new Set<string>();
+  Object.entries(GUIDES).forEach(([key, steps]) => {
+    assert.ok(steps.length >= 3 && steps.length <= 14, `${key}:${steps.length}`);
+    steps.forEach((s) => {
+      assert.ok(s.id.startsWith('g-') || key === 'intro', s.id);
+      assert.ok(s.title.length > 3 && s.body.length > 25, s.id);
+      // هر گام آموزش بخشی حتماً روی یک عنصر واقعی نورافکن می‌گذارد
+      // (کاربر خواست گام‌ها فقط پاپ‌آپ نباشند)؛ فقط گام خوش‌آمد/پایان تور کامل مستثناست
+      if (s.target) assert.ok(KNOWN_TOUR_TARGETS.includes(s.target), `${s.id}: هدف ناشناخته ${s.target}`);
+      // در آموزش‌های بخشی، هر گام مقصد (تب یا صفحه) خودش را هم می‌گوید
+      if (key !== 'intro') assert.ok(!!s.nav, `${s.id} بدون مقصد`);
+      assert.ok(!allIds.has(s.id), `شناسهٔ تکراری: ${s.id}`);
+      allIds.add(s.id);
+    });
+  });
+});
+
+test('راهنما: هر بخش آموزشی روی تب یا هدف درست خودش اشاره می‌کند', () => {
+  const tabOf: Record<string, number> = { home: 0, classes: 1, edtools: 2, ai: 3, more: 4 };
+  Object.entries(tabOf).forEach(([id, tab]) => {
+    const steps = GUIDES[id as 'home'];
+    assert.ok(steps.some((st) => st.nav?.tab === tab), `${id} ⇒ tab-${tab}`);
+  });
+  assert.ok(GUIDES.menu.some((st) => st.target === 'menu'));
+  assert.ok(GUIDES.menu.some((st) => st.nav?.menu === true && st.target === 'drawer-main'));
+  assert.ok(GUIDES.menu.some((st) => st.target === 'drawer-more'));
+  assert.ok(GUIDES.edtools.some((st) => (st.target || '').startsWith('att-')));
+  assert.ok(GUIDES.more.some((st) => st.target === 'plan-stats'));
+});
+
+test('حضور: غیبت و تأخیر دانش‌آموز با تاریخ در سوابقش می‌ماند', () => {
+  const state: any = {
+    '1405-09-19': { c1: { s1: 'absent', s2: 'present' } },
+    '1405-09-21': { c1: { s1: 'late' } },
+    '1405-09-20': { c1: { s1: 'present' } },
+  };
+  const h = studentAttendanceHistory(state, 's1');
+  assert.deepEqual(h.map((x) => [x.dateKey, x.status]), [['1405-09-21', 'late'], ['1405-09-19', 'absent']]);
+  // دانش‌آموزی که همیشه حاضر بوده، سابقهٔ مشکل‌دار ندارد
+  assert.equal(studentAttendanceHistory(state, 's2').length, 0);
+  // امکان گرفتن همهٔ روزها و محدودکردن تعداد
+  assert.equal(studentAttendanceHistory(state, 's1', { onlyProblems: false }).length, 3);
+  assert.equal(studentAttendanceHistory(state, 's1', { limit: 1 }).length, 1);
+});
+
+test('مهاجرت: حضور و غیاب پس از بارگذاری دوباره پاک نمی‌شود و بخش‌های مدیریار حذف می‌شوند', () => {
+  const att = { '1405-09-21': { c1: { s1: 'absent', s2: 'present' } } };
+  const out: any = migrate({ attendance: att as any, classes: [] as any, teachers: [{ id: 't1' }] as any, receipts: [{ id: 'r1' }] as any, councils: [] as any, profile: { school: 'مدرسه الف', manager: 'معلم تست', schoolCode: '123', electricBill: '999' } } as any);
+  assert.deepEqual(out.attendance, att as any);
+  // بخش‌های مدیریار از دادهٔ مهاجرت‌شده حذف می‌شوند
+  assert.equal(out.teachers, undefined);
+  assert.equal(out.receipts, undefined);
+  assert.equal(out.councils, undefined);
+  assert.equal(out.checklists, undefined);
+  // نام معلم از کلید قدیمی manager به teacherName منتقل می‌شود و فیلدهای مدیریار می‌ریزند
+  assert.equal(out.profile.teacherName, 'معلم تست');
+  assert.equal(out.profile.school, 'مدرسه الف');
+  assert.equal(out.profile.schoolCode, undefined);
+  assert.equal(out.profile.electricBill, undefined);
+  // دادهٔ خالی هم ساختار درست می‌گیرد
+  const empty = migrate({} as any);
+  assert.deepEqual(empty.attendance, {} as any);
+});
+
+
+// ─────────────── وارد کردن اطلاعات: تکرار، تکمیل و ترتیب نام ───────────────
+const FAM_FIRST = [
+  'اسعدی علی رضا', 'باقری امیرفاضل', 'پورحسینی محمدحسن', 'جنتی امیرعلی',
+  'سبیلی دشتکی علی رضا', 'قاسمی پورمیل سفید حامد', 'موسوی رهیزی سیدمحمد',
+  'لشکری دوست علی اصغر', 'نظری علمدارلو امیرمحمد', 'کیومرثی محمدمبین',
+];
+const NAME_FIRST = ['علی رضایی', 'محمد احمدی', 'رضا کریمی', 'امیر حسینی', 'سعید مرادی', 'مهدی نوری'];
+
+test('وارد کردن اطلاعات: ترتیب «نام خانوادگی + نام» در PDF از خود داده‌ها تشخیص و اصلاح می‌شود', () => {
+  assert.equal(detectFamilyFirstFromData(FAM_FIRST), true);
+  assert.equal(detectFamilyFirstFromData(NAME_FIRST), false);
+  // سرستون گمراه‌کننده (مثل PDFهای مدرسه) هم نتیجه را خراب نمی‌کند
+  const grid = [['ردیف', 'نام و نام خانوادگی'], ...FAM_FIRST.map((n, i) => [String(i + 1), n])];
+  const r = parseStudentGrid(grid);
+  assert.equal(r.mapping.familyFirst, true);
+  assert.equal(r.mapping.orderSource, 'data');
+  const names = r.students.map((s) => s.name);
+  assert.ok(names.includes('علی رضا اسعدی'), names.join(' | '));
+  assert.ok(names.includes('سیدمحمد موسوی رهیزی'), names.join(' | '));
+  assert.ok(names.includes('حامد قاسمی پورمیل سفید'), names.join(' | '));
+  assert.ok(!names.includes('اسعدی علی رضا'));
+});
+
+test('وارد کردن اطلاعات: فایل «نام + نام خانوادگی» دست‌نخورده می‌ماند', () => {
+  const grid = [
+    ['ردیف', 'نام و نام خانوادگی', 'نام پدر'],
+    ...NAME_FIRST.map((n, i) => [String(i + 1), n, 'حسین']),
+  ];
+  const r = parseStudentGrid(grid);
+  assert.equal(r.mapping.familyFirst, false);
+  assert.deepEqual(r.students.map((s) => s.name).slice(0, 3), ['علی رضایی', 'محمد احمدی', 'رضا کریمی']);
+});
+
+test('وارد کردن اطلاعات: دانش‌آموز تکراری دوباره ثبت نمی‌شود', () => {
+  const existing = [
+    { id: 's1', name: 'علی رضایی', fatherName: 'حسین', parentPhone: '09120000001' },
+    { id: 's2', name: 'محمد  احمدی', nationalId: '0021234567' },
+  ];
+  const rows = [
+    { name: 'علی رضایی', parentPhone: '۰۹۱۲۰۰۰۰۰۰۱' },        // همان دانش‌آموز، با ارقام فارسی
+    { name: 'محمد احمدی', nationalId: '0021234567' },            // با کد ملی
+    { name: 'رضا کریمی', parentPhone: '09120000003' },           // تازه
+  ];
+  const res = mergeImportedStudents(existing as any, rows as any, () => 'new');
+  assert.equal(res.added.length, 1);
+  assert.equal(res.added[0].name, 'رضا کریمی');
+  assert.equal(res.duplicates, 2);
+  assert.deepEqual(res.statuses, ['duplicate', 'duplicate', 'new']);
+  assert.equal(res.updates.length, 0);
+});
+
+test('وارد کردن اطلاعات: فقط فیلدهای خالی پر می‌شوند و دادهٔ موجود پاک نمی‌شود', () => {
+  const existing = [{ id: 's1', name: 'علی رضایی', fatherName: 'حسین', parentPhone: '', birthDate: '' }];
+  const rows = [{
+    name: 'علی رضایی',
+    fatherName: 'محمد',            // مقدار موجود نباید عوض شود (حتی اگر در فایل متفاوت باشد)
+    parentPhone: '09121111111',    // خالی بود ⇒ پر می‌شود
+    birthDate: '1394/03/12',       // خالی بود ⇒ پر می‌شود
+  }];
+  const res = mergeImportedStudents(existing as any, rows as any, () => 'new');
+  assert.equal(res.added.length, 0);
+  assert.equal(res.updates.length, 1);
+  assert.deepEqual(res.updates[0].patch, { parentPhone: '09121111111', birthDate: '1394/03/12' });
+  assert.ok(!('fatherName' in res.updates[0].patch));
+});
+
+test('وارد کردن اطلاعات: تکرار داخل خودِ فایل هم یک‌بار ثبت می‌شود', () => {
+  const rows = [
+    { name: 'سعید مرادی', parentPhone: '' },
+    { name: 'سعید  مرادی', parentPhone: '09120000005' },
+    { name: 'مهدی نوری' },
+  ];
+  const res = mergeImportedStudents([] as any, rows as any, () => `id-${Math.random()}`);
+  assert.equal(res.added.length, 2);
+  assert.equal(res.duplicates, 1);
+  assert.equal(res.added[0].parentPhone, '09120000005'); // فیلد خالی همان ردیف تکمیل شد
+  assert.equal(mergeSummary(res as any), '۲ دانش‌آموز افزوده شد · ۱ تکراری نادیده گرفته شد');
+});
+
+test('وارد کردن اطلاعات: نام هم‌نام ولی نویسه‌های متفاوت (ي/ی، فاصلهٔ اضافه) هم شناسایی می‌شود', () => {
+  const a = identityKeys({ name: 'كريمي  رضا' } as any);
+  const b = identityKeys({ name: 'کریمی رضا' } as any);
+  assert.ok(a.some((k) => b.includes(k)));
+  const c = identityKeys({ name: 'کریمی محسن' } as any);
+  assert.ok(!a.some((k) => c.includes(k)));
+});
+
+
+// ─────────────── ایرادهای پیدا‌شده در تست کامل ۱٫۰٫۱۷ ───────────────
+test('حذف داده‌های نمونه: رکوردهای نمونه پاک می‌شوند و پروفایل معلم می‌ماند', () => {
+  const s = seed();
+  const c = clearedSampleData(s);
+  assert.equal(c.classes.length, 0);
+  assert.equal(c.schedule.length, 0);
+  assert.equal(c.exams.length, 0);
+  assert.equal(c.meetings.length, 0);
+  assert.equal(c.events.length, 0);
+  assert.equal(c.documents.length, 0);
+  assert.equal(c.sms.length, 0);
+  assert.equal((c.plans || []).length, 0);
+  // پروفایل و تنظیمات دست‌نخورده می‌مانند
+  assert.equal(c.profile.teacherName, 'مهدی همتی علمدارلو');
+  assert.equal(c.academicYear, s.academicYear);
+});;
+
+test('حذف داده‌های نمونه: محتوای خودِ کاربر (واردشده) پاک نمی‌شود', () => {
+  const s = seed();
+  // مدیر یک کلاس و دو دانش‌آموز واقعی اضافه کرده (مثل ورود از فایل PDF)
+  const mine = { id: 'user-cls-1', name: '۹ الف', grade: 'نهم', students: [
+    { id: 'user-st-1', name: 'سارا محمدی', parentPhone: '09121234567' },
+    { id: 'user-st-2', name: 'نیما کریمی', parentPhone: '09351112233' },
+  ] };
+  // و یک دانش‌آموز واقعی داخل همان کلاس نمونه ثبت کرده
+  const withMine = {
+    ...s,
+    classes: [...s.classes, mine as any].map((c) => (c.id === 'c1'
+      ? { ...c, students: [...c.students, { id: 'user-st-3', name: 'پویا احمدی', parentPhone: '09127778899' }] }
+      : c)),
+    exams: [...s.exams, { id: 'user-ex-1', subject: 'ریاضی', className: '۹ الف', date: '1405-10-01', time: '09:00', type: 'مستمر' as const, done: false }],
+    events: [...s.events, { id: 'user-ev-1', dateKey: '1405-10-02', title: 'جلسهٔ اولیا', type: 'event' as const, time: '17:00' }],
+    plans: [...(s.plans || []), { id: 'user-pl-1', title: 'خرید تجهیزات', priority: 'high' as const, status: 'todo' as const, startDate: '1405-10-02', dueDate: '1405-10-03', rating: 0 }],
+  };
+  const c = clearedSampleData(withMine as any);
+  const names = c.classes.flatMap((x) => x.students.map((st) => st.name));
+  assert.ok(names.includes('سارا محمدی'), 'دانش‌آموز واردشده باید بماند');
+  assert.ok(names.includes('نیما کریمی'));
+  assert.ok(names.includes('پویا احمدی'), 'دانش‌آموز اضافه‌شده به کلاس نمونه هم باید بماند');
+  assert.ok(!names.includes('علی رضایی'), 'دانش‌آموز نمونه باید پاک شود');
+  assert.equal(names.length, 3);
+  // کلاس نمونه‌ای که دانش‌آموز واقعی دارد می‌ماند، کلاس نمونهٔ خالی می‌رود
+  assert.deepEqual(c.classes.map((x) => x.name).sort(), ['۹ الف', '۷ٰ١ الف'].sort());
+  assert.ok(c.exams.some((x) => x.id === 'user-ex-1') && !c.exams.some((x) => x.id === s.exams[0].id));
+  assert.ok(c.events.some((x) => x.id === 'user-ev-1') && !c.events.some((x) => x.id === 'ev1'));
+  assert.ok((c.plans || []).some((x) => x.id === 'user-pl-1'));
+  assert.ok(!(c.plans || []).some((x) => x.id === (s.plans || [])[0].id));
+  // دکمهٔ حذف دوباره نباید چیزی از کاربر بخورد
+  assert.deepEqual(c.sampleIds, {});
+});
+
+test('حذف داده‌های نمونه در نصب‌های قدیمی (بدون شناسنامه) هم دادهٔ کاربر را نگه می‌دارد', () => {
+  const s = seed();
+  const legacy = { ...s, sampleIds: undefined } as any;
+  legacy.classes = [
+    ...legacy.classes,
+    { id: 'u-cls', name: 'دهم ریاضی', students: [{ id: 'u-st', name: 'مهدی راد', parentPhone: '09129876543' }] },
+  ];
+  const c = clearedSampleData(legacy);
+  const names = c.classes.flatMap((x: any) => x.students.map((st: any) => st.name));
+  assert.deepEqual(names, ['مهدی راد']);
+  assert.equal(c.classes.length, 1);
+  assert.equal(c.profile.teacherName, 'مهدی همتی علمدارلو');
+});
+
+test('حذف داده‌های نمونه: حضور و غیاب دانش‌آموزان پاک‌شده حذف و بقیه می‌ماند', () => {
+  const s = seed();
+  const sampleStudent = s.classes[0].students[0];
+  const mine = { id: 'u-st-9', name: 'آرش', parentPhone: '09121110000' };
+  const data = {
+    ...s,
+    classes: s.classes.map((c, i) => (i === 0 ? { ...c, students: [...c.students, mine] } : c)),
+    attendance: { '1405-09-20': { [s.classes[0].id]: { [sampleStudent.id]: 'absent', 'u-st-9': 'present' } } },
+  } as any;
+  const c = clearedSampleData(data);
+  const day = c.attendance['1405-09-20'][s.classes[0].id];
+  assert.deepEqual(day, { 'u-st-9': 'present' });
+});
+
+test('نسخهٔ نمایش‌داده‌شده در تنظیمات با نسخهٔ برنامه یکی است', () => {
+  const appJson = JSON.parse(readFileSync('app.json', 'utf8'));
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+  const versionJson = JSON.parse(readFileSync('web/version.json', 'utf8'));
+  const updatesSrc = readFileSync('lib/updates.ts', 'utf8');
+  const settingsSrc = readFileSync('screens/Settings.tsx', 'utf8');
+  const m = updatesSrc.match(/APP_VERSION = '([0-9.]+)'/);
+  assert.ok(m, 'APP_VERSION در lib/updates.ts پیدا نشد');
+  const version = m![1];
+  assert.equal(appJson.expo.version, version);
+  assert.equal(pkg.version, version);
+  assert.equal(versionJson.version, version);
+  assert.ok(appJson.expo.android.versionCode >= 1, 'versionCode باید مثبت و صعودی باشد');
+  assert.equal(appJson.expo.android.versionCode, versionJson.versionCode);
+  // تنظیمات نباید عدد نسخهٔ جدا داشته باشد (باگ: «نسخه ۱٫۰٫۹» و «۱٫۰٫۱۳» ثابت)
+  assert.ok(!/const APP_VERSION\s*=/.test(settingsSrc), 'عدد نسخهٔ جدا در Settings.tsx مانده است');
+  assert.ok(!/نسخه ۱٫۰\./.test(settingsSrc), 'نسخهٔ ثابت فارسی در Settings.tsx مانده است');
+  assert.ok(/from '\.\.\/lib\/updates'/.test(settingsSrc), 'Settings باید APP_VERSION را از lib/updates بگیرد');
+});
+
+test('پیوندهای رسمی معلمانه‌ها در «مرجع واحد» ثبت شده‌اند', () => {
+  const socialSrc = readFileSync('lib/social.ts', 'utf8');
+  const settingsSrc = readFileSync('screens/Settings.tsx', 'utf8');
+  assert.ok(socialSrc.includes("https://www.instagram.com/moallemaneha'"), 'نشانی اینستاگرام نادرست است');
+  assert.ok(socialSrc.includes("https://t.me/moallemaneha_edu'"), 'نشانی تلگرام نادرست است');
+  // نشانی‌ها نباید پارامتر ردیابی داشته باشند
+  assert.ok(!/instagram\.com\/[^'"?]+\?/.test(socialSrc), 'پارامتر اضافی در نشانی اینستاگرام مانده است');
+  assert.ok(!socialSrc.includes('T.me') && !socialSrc.includes('http://'), 'تلگرام باید https و t.me (حروف کوچک) باشد');
+  assert.ok(/from '\.\.\/lib\/social'/.test(settingsSrc), 'تنظیمات باید از lib/social بخواند');
+  // نام و شناسهٔ کاربری هر دو شبکه
+  assert.ok(socialSrc.includes('اینستاگرام معلمانه‌ها') && socialSrc.includes('تلگرام معلمانه‌ها'), 'نام شبکه‌ها کامل نیست');
+  assert.ok(socialSrc.includes("handle: 'moallemaneha'") && socialSrc.includes("handle: 'moallemaneha_edu'"), 'شناسهٔ کاربری نادرست است');
+  assert.ok(!/instagram\.com\/moallemaneha\?/.test(settingsSrc), 'نشانی قدیمی دارای پارامتر در تنظیمات مانده است');
+});
+
+test('نسخهٔ بازار: مسیر توزیع، خاموشی OTA و نبود خودبه‌روزرسانی بیرونی', () => {
+  const appJson = JSON.parse(readFileSync('app.json', 'utf8'));
+  const distSrc = readFileSync('lib/distribution.ts', 'utf8');
+  const updatesSrc = readFileSync('lib/updates.ts', 'utf8');
+  const m = distSrc.match(/DISTRIBUTION: 'bazaar' \| 'direct' = '(bazaar|direct)'/);
+  assert.ok(m, 'DISTRIBUTION در lib/distribution.ts پیدا نشد');
+  assert.equal(appJson.expo.extra.distribution, m![1], 'app.json و lib/distribution هم‌گام نیستند');
+  if (m![1] === 'bazaar') {
+    assert.equal(appJson.expo.updates.enabled, false, 'در نسخهٔ بازار OTA باید خاموش باشد');
+    assert.ok(/IS_STORE_BUILD/.test(updatesSrc), 'lib/updates باید حالت فروشگاه را در نظر بگیرد');
+    assert.ok(/externalUpdateAllowed/.test(updatesSrc), 'تابع externalUpdateAllowed لازم است');
+  }
+  // پروفایل بیلد بازار در eas.json
+  const eas = JSON.parse(readFileSync('eas.json', 'utf8'));
+  assert.ok(eas.build.bazaar, 'پروفایل bazaar در eas.json نیست');
+  assert.equal(eas.build.bazaar.android.buildType, 'apk');
+  assert.equal(eas.build.bazaar.android.credentialsSource, 'local', 'بازار باید با کلید محلی امضا شود');
+});
+
+test('مجوزهای اندروید کمینه و بدون مجوز پرخطر است', () => {
+  const appJson = JSON.parse(readFileSync('app.json', 'utf8'));
+  const perms: string[] = appJson.expo.android.permissions;
+  assert.ok(perms.length <= 10, `تعداد مجوزها زیاد است: ${perms.length}`);
+  const banned = ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'CAMERA', 'READ_CONTACTS', 'READ_PHONE_STATE', 'READ_MEDIA_VIDEO', 'READ_MEDIA_AUDIO', 'SYSTEM_ALERT_WINDOW'];
+  for (const b of banned) {
+    assert.ok(!perms.some((p) => p.includes(b)), `مجوز ممنوع در فهرست است: ${b}`);
+  }
+  const blocked: string[] = appJson.expo.android.blockedPermissions || [];
+  assert.ok(blocked.some((p) => p.includes('READ_MEDIA_VIDEO')), 'READ_MEDIA_VIDEO باید مسدود باشد');
+  assert.ok(blocked.some((p) => p.includes('READ_MEDIA_AUDIO')), 'READ_MEDIA_AUDIO باید مسدود باشد');
+  assert.equal(appJson.expo.android.allowBackup, false, 'پشتیبان ابری سیستم باید خاموش باشد');
+  // مانیفست محلی (ساختهٔ prebuild بیلد بازار) هم نباید مجوز حذف‌شده داشته باشد.
+  // در گردش‌کار managed، پوشهٔ android/ تولیدی است و در ریپو نیست؛
+  // منبع حقیقت مجوزها app.json است که بالای همین تست بررسی شد.
+  if (!existsSync('android/app/src/main/AndroidManifest.xml')) return;
+  const manifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+  assert.ok(!manifest.includes('SYSTEM_ALERT_WINDOW'), 'SYSTEM_ALERT_WINDOW در مانیفست مانده است');
+  assert.ok(!manifest.includes('READ_MEDIA_VIDEO'), 'READ_MEDIA_VIDEO در مانیفست مانده است');
+  assert.ok(manifest.includes('maxSdkVersion="28"'), 'مجوزهای حافظهٔ قدیمی باید maxSdkVersion داشته باشند');
+});
+
+test('سیاست حریم خصوصی وجود دارد و در بیلد وب کپی می‌شود', () => {
+  const privacy = readFileSync('web/privacy.html', 'utf8');
+  assert.ok(privacy.includes('سیاست حریم خصوصی'), 'عنوان صفحه پیدا نشد');
+  assert.ok(privacy.includes('moallemyar-app.vercel.app/privacy.html'), 'نشانی صفحه در متن نیست');
+  // باید همهٔ موارد الزامی فروشگاه را پوشش دهد
+  for (const k of ['دسترسی', 'حذف', 'تماس', 'دانش‌آموزان', 'با ما']) {
+    assert.ok(privacy.includes(k), `بخش «${k}» در سیاست حریم خصوصی نیست`);
+  }
+  assert.ok(privacy.includes('instagram.com/moallemaneha') && privacy.includes('t.me/moallemaneha_edu'), 'راه‌های تماس در سیاست نیست');
+  const inject = readFileSync('inject-offline.sh', 'utf8');
+  assert.ok(inject.includes('$SRC"/*.html'), 'inject-offline باید صفحه‌های ایستا را کپی کند');
+  assert.ok(inject.includes('privacy.html'), 'privacy.html در سلامت‌سنجی بیلد نیست');
+  // تنظیمات باید راه ورود به آن داشته باشد
+  const settingsSrc = readFileSync('screens/Settings.tsx', 'utf8');
+  assert.ok(settingsSrc.includes('سیاست حریم خصوصی'), 'ردیف سیاست حریم خصوصی در تنظیمات نیست');
+});
+
+test('بستهٔ انتشار کافه‌بازار کامل است', () => {
+  const must = [
+    'store/bazaar/README.md',
+    'store/bazaar/listing-fa.md',
+    'store/bazaar/permissions-justification.md',
+    'store/bazaar/icon-512.png',
+    'store/bazaar/feature-graphic.png',
+    'scripts/setup-android.sh',
+    'scripts/build-bazaar-apk.sh',
+    'tools/store-screenshots.py',
+    'web/privacy.html',
+  ];
+  for (const f of must) assert.ok(existsSync(f), `فایل بستهٔ انتشار نیست: ${f}`);
+
+  // حداقل ۶ تصویر صفحه‌نمایش ۱۰۸۰×۱۹۲۰
+  const shots = readdirSync('store/bazaar/screenshots').filter((f) => f.endsWith('.png'));
+  assert.ok(shots.length >= 6, `تصاویر صفحه‌نمایش کم است: ${shots.length}`);
+
+  // اسکریپت‌ها نباید نسخه یا مسیر ثابت داشته باشند
+  const build = readFileSync('scripts/build-bazaar-apk.sh', 'utf8');
+  assert.ok(build.includes("require('./app.json').expo.version"), 'نسخهٔ APK باید از app.json خوانده شود');
+  assert.ok(!/versionCode 20/.test(build), 'نسخهٔ ثابت در اسکریپت ساخت مانده است');
+  assert.ok(build.includes('apksigner'), 'اسکریپت باید امضا را بررسی کند');
+  const setup = readFileSync('scripts/setup-android.sh', 'utf8');
+  assert.ok(setup.includes('ndk;27.1.12297006'), 'نسخهٔ NDK باید با پروژه هم‌گام باشد');
+  assert.ok(setup.includes('platforms;android-36'), 'پلتفرم باید با compileSdk هم‌گام باشد');
+
+  // راهنما باید مسیر کلید و اثر انگشت را صریح بگوید
+  const readme = readFileSync('store/bazaar/README.md', 'utf8');
+  for (const k of ['ir.moallemaneha.moallemyar', 'pishkhan.cafebazaar.ir', 'moallemyar-release.keystore', 'privacy.html']) {
+    assert.ok(readme.includes(k), `مقدار «${k}» در راهنما نیست`);
+  }
+});
+
+/* --------------------- معلم‌یار: طبقه‌بندی، دستیار، میز کار --------------------- */
+test('معلم‌یار: پایه‌ها به مقطع درست وصل‌اند و ارزشیابی پیش‌فرض مقطع درست است', () => {
+  assert.equal(stageOfGrade('پنجم'), 'ابتدایی');
+  assert.equal(stageOfGrade('هفتم'), 'متوسطه اول');
+  assert.equal(stageOfGrade('دوازدهم'), 'متوسطه دوم');
+  assert.equal(defaultGradeKind('سوم'), 'descriptive');
+  assert.equal(defaultGradeKind('نهم'), 'numeric');
+  assert.ok(subjectsForGrade('پنجم').includes('علوم تجربی'));
+  assert.ok(subjectsForGrade('دهم').includes('زبان انگلیسی'));
+});
+
+test('معلم‌یار: جستجوی کتابخانه با فیلتر پایه/درس/نوع کار می‌کند', () => {
+  const all = filterResources(SAMPLE_RESOURCES, {});
+  assert.equal(all.length, SAMPLE_RESOURCES.length);
+  const science5 = filterResources(SAMPLE_RESOURCES, { grade: 'پنجم', subject: 'علوم تجربی' });
+  assert.ok(science5.length >= 1 && science5.every((r) => r.grade === 'پنجم'));
+  assert.equal(filterResources(SAMPLE_RESOURCES, { q: 'ناموجودxyz' }).length, 0);
+});
+
+test('معلم‌یار: تشخیص نیت دستیار و پیام محترمانه به ولی', () => {
+  assert.equal(detectMode('یک آزمون ۱۰ سؤالی طراحی کن'), 'quiz');
+  assert.equal(detectMode('به ولی دانش‌آموز اطلاع بده در انجام تکالیف کوتاهی می‌کند'), 'parent');
+  const r = generateTeacherAI('به ولی دانش‌آموز اطلاع بده که فرزندش در انجام تکالیف کوتاهی می‌کند', 'auto', { studentName: 'علی رضایی', subject: 'ریاضی' });
+  assert.equal(r.mode, 'parent');
+  assert.ok(r.body.includes('خانوادهٔ محترم علی رضایی'));
+  assert.ok(r.body.includes('بازبینی'));
+  assert.equal(r.needsReview, true);
+});
+
+test('معلم‌یار: آزمون‌ساز تعداد سؤال درخواستی را می‌سازد', () => {
+  const r = generateTeacherAI('برای درس سوم علوم پایهٔ پنجم یک آزمون ۱۰ سؤالی طراحی کن', 'auto', { grade: 'پنجم', subject: 'علوم تجربی' });
+  assert.equal(r.mode, 'quiz');
+  assert.ok(r.body.includes('10'));
+  assert.ok(r.body.includes('پاسخ‌نامه'));
+});
+
+test('معلم‌یار: میز کار، کارهای امروز را از حضور/آزمون/پلنر/تکلیف جمع می‌کند', () => {
+  const today = todayKeyJ();
+  const data: any = {
+    classes: [{ id: 'c1', name: '۵ الف', grade: 'پنجم', students: [{ id: 's1', name: 'علی' }] }],
+    attendance: {},
+    exams: [{ id: 'e1', subject: 'علوم', className: '۵ الف', date: today, time: '10:00', type: 'مستمر', done: false }],
+    plans: [{ id: 'p1', title: 'تصحیح برگه‌ها', priority: 'high', status: 'todo', dueDate: today, rating: 0 }],
+    homework: [{ id: 'h1', classId: 'c1', subject: 'ریاضی', title: 'تمرین کسر', dueDate: today, deliveredIds: [] }],
+    meetings: [],
+  };
+  const kinds = pendingTasks(data, today).map((t) => t.kind).sort();
+  assert.deepEqual(kinds, ['attendance', 'exam', 'homework', 'plan']);
+  assert.equal(homeworkIsComplete(data.homework[0], 1), false);
+  assert.equal(homeworkIsComplete({ ...data.homework[0], deliveredIds: ['s1'] }, 1), true);
+});
+
+test('معلم‌یار: میانگین و هشدار افت تحصیلی از روند نمرات عددی', () => {
+  const grades: any[] = [
+    { id: 'g1', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'final', value: '18', dateKey: '1405-07-01' },
+    { id: 'g2', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'final', value: '17', dateKey: '1405-08-01' },
+    { id: 'g3', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'final', value: '12', dateKey: '1405-09-01' },
+    { id: 'g4', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'final', value: '11', dateKey: '1405-10-01' },
+  ];
+  assert.equal(gradeAverage(grades, 's1'), 14.5);
+  assert.equal(hasDecline(grades, 's1'), true);
+  assert.equal(hasDecline(grades, 'sX'), false);
+});
+
+test('معلم‌یار: مهاجرت دادهٔ قدیمی، بخش‌های معلمی را خالی و سالم می‌آورد', () => {
+  const m = migrate({} as any);
+  assert.deepEqual(m.grades, []);
+  assert.deepEqual(m.homework, []);
+  assert.deepEqual(m.portfolio, []);
+  assert.deepEqual(m.lessonPlans, []);
+  assert.deepEqual(m.questions, []);
+  assert.deepEqual(m.teacherExams, []);
+});
+
+test('PRD ۱٫۱: تصحیح خودکار عینی و انتظار تأیید معلم برای تشریحی', () => {
+  const qs: any[] = [
+    { id: 'q1', type: 'چهارگزینه‌ای', text: '۲+۲؟', answer: '۴' },
+    { id: 'q2', type: 'صحیح و غلط', text: 'زمین گرد است.', answer: 'صحیح' },
+    { id: 'q3', type: 'تشریحی', text: 'توضیح بده', answer: '' },
+  ];
+  const r = autoGradeExam(qs, { q1: '4', q2: 'غلط', q3: 'هر پاسخی' });
+  assert.equal(r.correct, 1);
+  assert.equal(r.totalObjective, 2);
+  assert.equal(r.percent, 50);
+  assert.deepEqual(r.pendingTeacher, ['q3']);
+  assert.deepEqual(parseNumberedQuestions('متن\n1. سؤال اول\n2) [تشریحی] سؤال دوم\nخاتمه'), ['سؤال اول', 'سؤال دوم']);
+});
+
+test('PRD ۱٫۱: دروس نیازمند تقویت از میانگین نمرات پیدا می‌شوند', () => {
+  const grades: any[] = [
+    { id: 'a', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'final', value: '10', dateKey: '1405-07-01' },
+    { id: 'b', studentId: 's2', classId: 'c1', subject: 'ریاضی', kind: 'final', value: '12', dateKey: '1405-07-01' },
+    { id: 'c', studentId: 's1', classId: 'c1', subject: 'علوم', kind: 'final', value: '18', dateKey: '1405-07-01' },
+    { id: 'd', studentId: 's2', classId: 'c1', subject: 'علوم', kind: 'final', value: '19', dateKey: '1405-07-01' },
+  ];
+  const w = weakSubjects(grades);
+  assert.equal(w[0].subject, 'ریاضی');
+  assert.equal(w[0].average, 11);
+});
+
+test('PRD ۱٫۱: منوی اصلی پنج گزینهٔ خانه/کلاس‌ها/ابزار/دستیار/بیشتر است', () => {
+  const src = readFileSync('App.tsx', 'utf8');
+  for (const label of ['خانه', 'کلاس‌های من', 'ابزارهای آموزشی', 'دستیار هوشمند', 'بیشتر']) {
+    assert.ok(src.includes(`label: '${label}'`), `برچسب «${label}» در تب‌ها نیست`);
+  }
+});
+
+test('PRD ۱٫۱: خروجی رسمی دستیار پابرگ برند و حقوق را دارد', () => {
+  const r = generateTeacherAI('یک طرح درس بنویس', 'lesson', {});
+  assert.ok(r.body.includes('معلم‌یار — دستیار هوشمند معلمان ایران'));
+  assert.ok(r.body.includes('طراحی و توسعه: مهدی همتی علمدارلو'));
+  assert.ok(r.body.includes('© تمامی حقوق محفوظ است'));
+});
+
+test('PRD ۱٫۱: شمارش پنج وضعیت حضور و غیاب', () => {
+  const rec: any = { a: 'present', b: 'excused', c: 'unexcused', d: 'absent', e: 'late' };
+  assert.deepEqual(countStatuses(rec), { present: 1, absent: 1, late: 1, excused: 1, unexcused: 1 });
+});
+
+test('لوگوی رسمی معلم‌یار: آیکون‌ها و رنگ برند در همهٔ خروجی‌ها هست', () => {
+  for (const f of ['assets/icon.png', 'assets/logo-transparent.png', 'assets/splash.png', 'assets/favicon.png',
+    'assets/android-icon-foreground.png', 'assets/android-icon-background.png',
+    'web/icons/v4/icon-512.png', 'web/icons/v4/maskable-512.png', 'web/icons/v4/apple-touch-icon.png',
+    'icons-v4/master/moallemyar-logo.png', 'tools/gen-icons-moallemyar.py']) {
+    assert.ok(existsSync(f), `فایل لوگو نیست: ${f}`);
+  }
+  const app = JSON.parse(readFileSync('app.json', 'utf8'));
+  assert.equal(app.expo.web.themeColor, '#4F7B7E');
+  assert.equal(app.expo.android.adaptiveIcon.backgroundColor, '#4F7B7E');
+  const manifest = JSON.parse(readFileSync('web/manifest.webmanifest', 'utf8'));
+  assert.equal(manifest.theme_color, '#4F7B7E');
+  assert.ok(manifest.name.includes('معلم‌یار'));
+});
+
+for (const t of tests) {
+  try {
+    t.fn();
+    pass += 1;
+    console.log(`✅ ${t.name}`);
+  } catch (err: any) {
+    failed.push(t.name);
+    console.log(`❌ ${t.name}\n   ${String(err?.message || err).split('\n')[0]}`);
+  }
+}
+console.log(`\n${pass}/${tests.length} تست موفق`);
+if (failed.length) {
+  console.log('ناموفق:', failed.join(' · '));
+  process.exit(1);
+}
