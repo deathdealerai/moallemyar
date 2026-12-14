@@ -13,7 +13,7 @@ import { useStore, uid } from '../../lib/store';
 import { parseNumberedQuestions } from '../../lib/domain/teacher';
 import { ALL_GRADES, subjectsForGrade } from '../../lib/teacher/taxonomy';
 import { todayKeyJ } from '../../lib/persian';
-import { AI_MODES, generateTeacherAI, type AiMode, type AiResult } from '../../lib/teacher/aiLocal';
+import { AI_MODES, generateTeacherAI, describeMeta, type AiMode, type AiResult } from '../../lib/teacher/aiLocal';
 import { startVoice, isVoiceSupported, voiceErrorFa, type VoiceHandle } from '../../lib/voice';
 import { copyText } from '../../lib/clipboard';
 import { shareText } from '../../lib/share';
@@ -174,6 +174,11 @@ export function AiAssistant() {
                   <Pressable onPress={shareResult} hitSlop={6} accessibilityLabel="اشتراک‌گذاری"><Row gap={4}><Ionicons name="share-social-outline" size={17} color={theme.primary} /><T size={12} weight="700" color={theme.primary}>اشتراک</T></Row></Pressable>
                 </Row>
               </Row>
+              <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                {describeMeta(result.meta).map((c, i) => (
+                  <Pill key={c} label={c} color={i % 2 ? theme.accent : theme.primary} bg={(i % 2 ? theme.accent : theme.primary) + '18'} />
+                ))}
+              </View>
               <T size={13.5} color={theme.text} style={{ lineHeight: 24, textAlign: 'right' }} selectable>{result.body}</T>
               <View style={{ marginTop: 12, gap: 10 }}>
                 <Button label="انتقال به طرح درس" icon="school-outline" variant="soft" onPress={saveToLessonPlan} />

@@ -32,7 +32,7 @@ import { readFileSync } from 'node:fs';
 import { isSafeExternalUrl, prepareExternalUrl } from '../lib/security/urlPolicy';
 import { parseBackupText, stripDangerousKeys, MAX_BACKUP_CHARS } from '../lib/security/backup';
 import { stageOfGrade, defaultGradeKind, subjectsForGrade, filterResources, SAMPLE_RESOURCES } from '../lib/teacher/taxonomy';
-import { generateTeacherAI, detectMode } from '../lib/teacher/aiLocal';
+import { generateTeacherAI, detectMode, parseRequest, countFrom, normDigits, describeMeta } from '../lib/teacher/aiLocal';
 import { pendingTasks, gradeAverage, hasDecline, homeworkIsComplete, autoGradeExam, parseNumberedQuestions, weakSubjects } from '../lib/domain/teacher';
 import {
   plannerCounts,
@@ -1023,6 +1023,149 @@ test('معلم‌یار: تشخیص نیت دستیار و پیام محترما
   assert.ok(r.body.includes('خانوادهٔ محترم علی رضایی'));
   assert.ok(r.body.includes('بازبینی'));
   assert.equal(r.needsReview, true);
+});
+
+test('دستیار ۰٫۲: شمارش سؤال فقط از عدد چسبیده به «سؤال» — عددِ پایه را اشتباه نمی‌گیرد', () => {
+  assert.equal(countFrom('برای پایهٔ ۵ یک آزمون ۱۰ سؤالی', 10), 10);
+  assert.equal(countFrom('یک آزمون ده سؤالی بساز', 10), 10);
+  assert.equal(countFrom('آزمون ٥ سؤالی', 10), 5); // رقم عربی
+  assert.equal(countFrom('پانزده پرسش طراحی کن', 10), 15);
+  assert.equal(countFrom('چیزی نگفتم', 7), 7);
+  assert.equal(normDigits('٥ و ۵'), '5 and 5'.replace(' and ', ' و '));
+  const r = generateTeacherAI('برای پایهٔ ۵ یک آزمون ۱۰ سؤالی', 'quiz', {});
+  assert.equal(r.meta.count, 10);
+  assert.ok(r.title.includes('10'));
+});
+
+test('دستیار ۰٫۲: درک پایه/درس/موضوع/زمان از متن درخواست', () => {
+  const m = parseRequest('برای پایهٔ پنجم درس علوم دربارهٔ آب ۴۵ دقیقه طرح درس بده');
+  assert.equal(m.grade, 'پنجم');
+  assert.equal(m.subject, 'علوم تجربی');
+  assert.ok(m.topic.includes('آب'));
+  assert.equal(m.minutes, 45);
+  const m2 = parseRequest('کلاس هفتم زبان انگلیسی دربارهٔ فعل‌ها');
+  assert.equal(m2.grade, 'هفتم');
+  assert.equal(m2.subject, 'زبان انگلیسی');
+  // fallback از ctx وقتی در متن نیست
+  const m3 = parseRequest('یک متن کوتاه', { grade: 'سوم', subject: 'فارسی' });
+  assert.equal(m3.grade, 'سوم');
+  assert.equal(m3.subject, 'فارسی');
+  // فعل انتهای جمله نباید به موضوع بچسبد
+  assert.equal(parseRequest('یک آزمون ۵ سؤالی چهارگزینه‌ای دربارهٔ آب بساز').topic, 'آب');
+});
+
+test('دستیار ۰٫۲: تشخیص نیت‌های تازه — تحلیل، تقدیرنامه، کاربرگ', () => {
+  assert.equal(detectMode('کم‌انگیزه و بی‌توجه است راهکار بده'), 'analysis');
+  assert.equal(detectMode('تقدیرنامه برای دانش‌آموز برتر بنویس'), 'writing');
+  assert.equal(detectMode('کاربرگ ریاضی بساز'), 'content');
+  assert.equal(detectMode('به ولی او خبر بده که پیشرفت خوبی داشته'), 'parent');
+  assert.equal(detectMode('دربارهٔ مدیریت کلاس شلوغ راهکار می‌خواهم'), 'analysis');
+});
+
+test('دستیار ۰٫۲: پیام به ولی با چهار لحن — تشویق، غیبت، افت، تکالیف', () => {
+  const pos = generateTeacherAI('به ولی علی اطلاع بده که نمرهٔ خوبی گرفته و پیشرفت کرده', 'auto', { studentName: 'علی رضایی' });
+  assert.equal(pos.mode, 'parent');
+  assert.equal(pos.meta.tone, 'positive');
+  assert.ok(pos.body.includes('شایستهٔ تقدیر'));
+  assert.ok(pos.body.includes('تشویق کنید'));
+  const abs = generateTeacherAI('به ولی او اطلاع بده که چند روز غیبت داشته', 'auto', { studentName: 'مریم' });
+  assert.equal(abs.meta.tone, 'absence');
+  assert.ok(abs.body.includes('غیبت یا تأخیر'));
+  const dec = generateTeacherAI('به ولی او اطلاع بده نمراتش افت کرده', 'auto', { studentName: 'رضا' });
+  assert.equal(dec.meta.tone, 'decline');
+  assert.ok(dec.body.includes('کاهش نشان می‌دهد'));
+  const hw = generateTeacherAI('به ولی او بگو در تکالیف کوتاهی می‌کند', 'auto', { studentName: 'سارا' });
+  assert.equal(hw.meta.tone, 'homework');
+  assert.ok(hw.body.includes('کوتاهی مشاهده شده'));
+});
+
+test('دستیار ۰٫۲: نگارش تخصصی — صورت‌جلسه، تقدیرنامه، گزارش', () => {
+  const min = generateTeacherAI('صورت‌جلسه اولیا و مربیان را بنویس', 'auto', {});
+  assert.equal(min.mode, 'writing');
+  assert.equal(min.meta.writingKind, 'minutes');
+  assert.ok(min.body.includes('دستور جلسه'));
+  assert.ok(min.body.includes('مصوبات'));
+  const com = generateTeacherAI('تقدیرنامه برای دانش‌آموز برتر بنویس', 'auto', { studentName: 'علی' });
+  assert.equal(com.meta.writingKind, 'commend');
+  assert.ok(com.body.includes('قدردانی'));
+  const rep = generateTeacherAI('گزارش عملکرد کلاس را آماده کن', 'auto', {});
+  assert.equal(rep.meta.writingKind, 'report');
+  assert.ok(rep.body.includes('مشاهدات'));
+  assert.ok(rep.body.includes('بازبینی'));
+});
+
+test('دستیار ۰٫۲: آزمون با چارچوب سؤال، کلید و بارم — فیلتر نوع سؤال', () => {
+  const multi = generateTeacherAI('یک آزمون ۵ سؤالی چهارگزینه‌ای ریاضی بساز', 'auto', {});
+  assert.equal(multi.mode, 'quiz');
+  assert.equal(multi.meta.quizKind, 'multiple');
+  assert.ok(multi.body.includes('کدام گزینه'));
+  assert.ok(multi.body.includes('الف)'));
+  assert.ok(multi.body.includes('کلید'));
+  assert.ok(multi.body.includes('بارم'));
+  assert.ok(!multi.body.includes('توضیح بده'));
+  const desc = generateTeacherAI('آزمون تشریحی ۳ سؤالی دربارهٔ آب', 'auto', {});
+  assert.equal(desc.meta.quizKind, 'descriptive');
+  assert.ok(desc.body.includes('توضیح بده'));
+  assert.ok(!desc.body.includes('کدام گزینه'));
+});
+
+test('دستیار ۰٫۲: طرح درس با سناریوی تدریس و توزیع زمان', () => {
+  const r = generateTeacherAI('سناریوی تدریس علوم دربارهٔ آب ۳۰ دقیقه طراحی کن', 'auto', {});
+  assert.equal(r.mode, 'lesson');
+  assert.equal(r.meta.scenario, true);
+  assert.equal(r.meta.minutes, 30);
+  assert.ok(r.body.includes('سناریوی تدریس'));
+  assert.ok(r.body.includes('توزیع زمان پیشنهادی'));
+  assert.ok(r.body.includes('30'));
+  assert.ok(r.body.includes('علوم تجربی'));
+  assert.ok(r.body.includes('آب'));
+});
+
+test('دستیار ۰٫۲: تولید محتوای تخصصی — کاربرگ، پوستر، اسلاید', () => {
+  const ws = generateTeacherAI('کاربرگ ریاضی بساز', 'auto', { grade: 'چهارم' });
+  assert.equal(ws.mode, 'content');
+  assert.equal(ws.meta.contentKind, 'worksheet');
+  assert.ok(ws.body.includes('سربرگ'));
+  assert.ok(ws.body.includes('خودارزیابی'));
+  const po = generateTeacherAI('پوستر آموزشی دربارهٔ بهداشت', 'auto', {});
+  assert.equal(po.meta.contentKind, 'poster');
+  assert.ok(po.body.includes('تیتر بزرگ'));
+  const sl = generateTeacherAI('پاورپوینت علوم بساز', 'auto', {});
+  assert.equal(sl.meta.contentKind, 'slides');
+  assert.ok(sl.body.includes('اسلاید'));
+  assert.ok(sl.body.includes('علوم تجربی'));
+});
+
+test('دستیار ۰٫۲: تحلیل تخصصی — رفتار، انگیزه، آزمون', () => {
+  const beh = generateTeacherAI('بی‌انضباطی شدید در کلاس راهکار می‌خواهم', 'auto', {});
+  assert.equal(beh.mode, 'analysis');
+  assert.equal(beh.meta.analysisKind, 'behavior');
+  assert.ok(beh.body.includes('گفت‌وگوی خصوصی'));
+  const mot = generateTeacherAI('دانش‌آموزان کم‌انگیزه و بی‌توجه‌اند راهکار بده', 'auto', {});
+  assert.equal(mot.meta.analysisKind, 'motivation');
+  assert.ok(mot.body.includes('تجربهٔ موفقیت'));
+  const ex = generateTeacherAI('میانگین نمرات کلاس پایین است و مباحث دشوار را تحلیل کن', 'auto', {});
+  assert.equal(ex.meta.analysisKind, 'exam');
+  assert.ok(ex.body.includes('آزمونک جبرانی'));
+  assert.ok(beh.body.includes('تشخیص تخصصی'));
+});
+
+test('دستیار ۰٫۲: پابرگ برند در همهٔ حالت‌ها + چیپ‌های «دستیار چه فهمید»', () => {
+  for (const mode of ['lesson', 'content', 'quiz', 'writing', 'parent', 'analysis'] as const) {
+    const r = generateTeacherAI('یک درخواست آموزشی', mode, {});
+    assert.ok(r.body.includes('معلم‌یار — دستیار هوشمند معلمان ایران'), `پابرگ در ${mode}`);
+    assert.ok(r.body.includes('طراحی و توسعه: مهدی همتی علمدارلو'), `پابرگ در ${mode}`);
+    assert.ok(r.body.includes('© تمامی حقوق محفوظ است'), `پابرگ در ${mode}`);
+    assert.equal(r.needsReview, true);
+  }
+  const chips = describeMeta(parseRequest('برای پایهٔ پنجم درس علوم دربارهٔ آب ۴۵ دقیقه طرح درس بده'));
+  assert.ok(chips.some((c) => c.includes('آب')));
+  assert.ok(chips.some((c) => c.includes('پنجم')));
+  assert.ok(chips.some((c) => c.includes('علوم تجربی')));
+  assert.ok(chips.some((c) => c.includes('45 دقیقه')));
+  assert.ok(chips.some((c) => c.includes('لحن')));
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('describeMeta(result.meta)'), 'چیپ‌های فهم دستیار به صفحه وصل نیست');
 });
 
 test('معلم‌یار: آزمون‌ساز تعداد سؤال درخواستی را می‌سازد', () => {
