@@ -332,7 +332,7 @@ export function AiAssistant() {
       <ScrollView
         ref={scrollRef}
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
-        contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 210, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 280, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}
       >
         {messages.map((m) => (
           m.role === 'user' ? (
@@ -351,33 +351,37 @@ export function AiAssistant() {
         ))}
       </ScrollView>
 
-      {/* نوار ورودی پیام */}
-      <View ref={tInput as any} collapsable={false}
-        style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 62, backgroundColor: theme.bg, borderTopWidth: 1, borderTopColor: theme.border, paddingHorizontal: gutter, paddingTop: 8, paddingBottom: 8 }}>
-        <View ref={tActions as any} collapsable={false} style={{ marginBottom: 6 }}>
-          <T size={10.5} color={theme.muted} style={{ textAlign: 'center' }}>
-            💡 خروجی تأییدشده را با «افزودن به…» در طرح درس، بانک سؤال، امتحانات یا بایگانی ذخیره کن
-          </T>
+      {/* باکس چت — شناور در وسط صفحه، کاملاً جلوی چشم و بیرون از نوار آیکون‌ها */}
+      <View pointerEvents="box-none"
+        style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: insets.bottom + 96, justifyContent: 'center', paddingHorizontal: gutter }}>
+        <View ref={tInput as any} collapsable={false}
+          style={{ width: '100%', maxWidth: 620, alignSelf: 'center', backgroundColor: theme.card, borderRadius: 22, borderWidth: 1, borderColor: theme.border, padding: 10,
+            shadowColor: theme.shadow, shadowOpacity: theme.dark ? 0.5 : 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 16 }}>
+          <View ref={tActions as any} collapsable={false} style={{ marginBottom: 7 }}>
+            <T size={10.5} color={theme.muted} style={{ textAlign: 'center' }}>
+              💡 خروجی تأییدشده را با «افزودن به…» در طرح درس، بانک سؤال، امتحانات یا بایگانی ذخیره کن
+            </T>
+          </View>
+          {!!flashMsg && <T size={11.5} weight="700" color={theme.primary} style={{ textAlign: 'center', marginBottom: 5 }}>{flashMsg}</T>}
+          <Row gap={8} style={{ alignItems: 'flex-end' }}>
+            <TextInput
+              value={input}
+              onChangeText={setInput}
+              placeholder="درخواستت را بنویس… مثلاً: کاربرگ تمرین فضا و حجم برای هنر هفتم"
+              placeholderTextColor={theme.muted}
+              multiline
+              style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, color: theme.text, fontSize: 13, textAlign: 'right', maxHeight: 96, backgroundColor: theme.bg }}
+            />
+            <Pressable onPress={toggleVoice} accessibilityLabel="گفتن با صدا" hitSlop={6}
+              style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: listening ? theme.danger : theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={listening ? 'stop-circle-outline' : 'mic-outline'} size={20} color={listening ? '#fff' : theme.primary} />
+            </Pressable>
+            <Pressable onPress={() => ask()} accessibilityLabel="ارسال درخواست" hitSlop={6}
+              style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="send" size={18} color="#fff" />
+            </Pressable>
+          </Row>
         </View>
-        {!!flashMsg && <T size={11.5} weight="700" color={theme.primary} style={{ textAlign: 'center', marginBottom: 5 }}>{flashMsg}</T>}
-        <Row gap={8} style={{ alignItems: 'flex-end' }}>
-          <TextInput
-            value={input}
-            onChangeText={setInput}
-            placeholder="درخواستت را بنویس… مثلاً: کاربرگ تمرین فضا و حجم برای هنر هفتم"
-            placeholderTextColor={theme.muted}
-            multiline
-            style={{ flex: 1, borderWidth: 1, borderColor: theme.border, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, color: theme.text, fontSize: 13, textAlign: 'right', maxHeight: 96, backgroundColor: theme.card }}
-          />
-          <Pressable onPress={toggleVoice} accessibilityLabel="گفتن با صدا" hitSlop={6}
-            style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: listening ? theme.danger : theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name={listening ? 'stop-circle-outline' : 'mic-outline'} size={20} color={listening ? '#fff' : theme.primary} />
-          </Pressable>
-          <Pressable onPress={() => ask()} accessibilityLabel="ارسال درخواست" hitSlop={6}
-            style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="send" size={18} color="#fff" />
-          </Pressable>
-        </Row>
       </View>
     </View>
   );
