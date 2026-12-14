@@ -1349,6 +1349,7 @@ test('دستیار ۰٫۷: کلید Gemini فقط روی دستگاه ذخیره
   setGeminiKey('  AIzaTESTKEY1234567890  ');
   assert.equal(getGeminiKey(), 'AIzaTESTKEY1234567890');
   assert.ok(looksLikeGeminiKey('AIzaTESTKEY1234567890'));
+  assert.ok(looksLikeGeminiKey('AQ.FAKEKEY1234567890abcdefghijklmn'), 'فرمت جدید AQ پذیرفته نشد');
   assert.ok(!looksLikeGeminiKey('foo'));
   clearGeminiKey();
   assert.equal(getGeminiKey(), null);

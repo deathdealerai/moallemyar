@@ -43,9 +43,19 @@ export function clearGeminiKey() {
   setGeminiKey('');
 }
 
-/** شکل ظاهری کلید Google AI: با AIza شروع می‌شود */
+/** شکل ظاهری کلید Google AI: قدیمی AIza… یا جدید AQ.… */
 export function looksLikeGeminiKey(key: string): boolean {
-  return /^AIza[\w-]{12,}$/.test((key || '').trim());
+  return /^(AIza[\w-]{12,}|AQ\.[\w-]{16,})$/.test((key || '').trim());
+}
+
+/** کلید پیش‌فرض تعبیه‌شده هنگام build (فایل محلی .env — هرگز در GitHub) */
+export function envGeminiKey(): string {
+  try {
+    const v = process.env.EXPO_PUBLIC_GEMINI_KEY;
+    return typeof v === 'string' ? v.trim() : '';
+  } catch {
+    return '';
+  }
 }
 
 export function getGeminiModel(): string | null {

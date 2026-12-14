@@ -148,6 +148,7 @@ export async function askRemoteAI(
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 /** ترتیب ترجیح: سخاوت‌ترین مدل‌های رایگان (flash-lite) اول؛ مدل‌های قدیمی برای کلیدهای جدید 404 می‌دهند */
 export const GEMINI_MODEL_PREFERENCE = [
+  'gemini-flash-lite-latest',
   'gemini-3.5-flash-lite',
   'gemini-3.1-flash-lite',
   'gemini-2.5-flash-lite',

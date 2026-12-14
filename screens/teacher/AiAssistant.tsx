@@ -20,7 +20,7 @@ import { useStore, uid } from '../../lib/store';
 import { parseNumberedQuestions } from '../../lib/domain/teacher';
 import { todayKeyJ, toFa } from '../../lib/persian';
 import { askTeacherAI, type ChatTurn, type EngineName } from '../../lib/teacher/aiRemote';
-import { getGeminiKey, setGeminiKey, clearGeminiKey, looksLikeGeminiKey } from '../../lib/teacher/aiKey';
+import { getGeminiKey, setGeminiKey, clearGeminiKey, looksLikeGeminiKey, envGeminiKey } from '../../lib/teacher/aiKey';
 import { generateTeacherAI, parseRequest, type AiMeta } from '../../lib/teacher/aiLocal';
 import { startVoice, isVoiceSupported, voiceErrorFa, type VoiceHandle } from '../../lib/voice';
 import { copyText } from '../../lib/clipboard';
@@ -57,7 +57,7 @@ export function AiAssistant() {
   const [flashMsg, setFlashMsg] = useState('');
   const [showEngine, setShowEngine] = useState(false);
   const [keyInput, setKeyInput] = useState('');
-  const [hasKey, setHasKey] = useState(() => !!getGeminiKey());
+  const [hasKey, setHasKey] = useState(() => !!getGeminiKey() || !!envGeminiKey());
   const [listening, setListening] = useState(false);
   const handleRef = useRef<VoiceHandle | null>(null);
   const voiceOk = isVoiceSupported();
@@ -81,7 +81,7 @@ export function AiAssistant() {
     setBusy(true);
     setMessages((m) => [...m, { id: aid, role: 'assistant', text: '', prompt, status: 'pending' }]);
     const res = await askTeacherAI(historyRef.current, {
-      apiKey: keyless ? null : getGeminiKey(),
+      apiKey: keyless ? null : (getGeminiKey() || envGeminiKey() || null),
       onDelta: (full) => setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: full } : x))),
     });
     if (res.ok) {
@@ -129,7 +129,7 @@ export function AiAssistant() {
 
   const saveKey = () => {
     const k = keyInput.trim();
-    if (!looksLikeGeminiKey(k)) { flash('شکل کلید درست نیست؛ کلید Google با AIza شروع می‌شود.'); return; }
+    if (!looksLikeGeminiKey(k)) { flash('شکل کلید درست نیست؛ کلید Google با AIza یا AQ شروع می‌شود.'); return; }
     setGeminiKey(k);
     setHasKey(true);
     setKeyInput('');
@@ -138,9 +138,9 @@ export function AiAssistant() {
 
   const removeKey = () => {
     clearGeminiKey();
-    setHasKey(false);
+    setHasKey(!!envGeminiKey());
     setKeyInput('');
-    flash('کلید حذف شد؛ موتور بدون کلید فعال است.');
+    flash(envGeminiKey() ? 'کلید شخصی حذف شد؛ کلید پیش‌فرض برنامه فعال است.' : 'کلید حذف شد؛ موتور بدون کلید فعال است.');
   };
 
   const toggleVoice = () => {
@@ -371,7 +371,7 @@ export function AiAssistant() {
           <TextInput
             value={keyInput}
             onChangeText={setKeyInput}
-            placeholder="کلید Gemini را اینجا بچسبان (AIza…)"
+            placeholder="کلید Gemini را اینجا بچسبان (AIza… یا AQ.…)"
             placeholderTextColor={theme.muted}
             autoCapitalize="none"
             autoCorrect={false}
