@@ -1168,6 +1168,57 @@ test('دستیار ۰٫۲: پابرگ برند در همهٔ حالت‌ها + �
   assert.ok(src.includes('describeMeta(result.meta)'), 'چیپ‌های فهم دستیار به صفحه وصل نیست');
 });
 
+test('دستیار ۰٫۳: آزمون ریاضی سؤال واقعی با پاسخ محاسبه‌شده و بارم دقیق', () => {
+  const r = generateTeacherAI('یک آزمون ۵ سؤالی چهارگزینه‌ای ریاضی بساز', 'auto', { grade: 'سوم' });
+  assert.equal(r.mode, 'quiz');
+  assert.ok(r.body.includes('14 + 6 = ؟')); // سؤال اول با اعداد واقعی
+  assert.ok(r.body.includes('الف) 20')); // پاسخ درست در جای قطعی
+  assert.ok(r.body.includes('[کلید: الف]'));
+  const rows: any = Object.fromEntries(r.data.map((d) => [d.label, d.value]));
+  assert.equal(rows['تعداد سؤال'], '5');
+  assert.equal(rows['بارم هر سؤال'], '4 نمره');
+  assert.equal(rows['مجموع بارم'], '20 نمره');
+});
+
+test('دستیار ۰٫۳: داده‌های دقیق — سطح‌بندی، زمان و تاریخ واقعی', () => {
+  const r = generateTeacherAI('یک آزمون ۱۰ سؤالی بساز', 'quiz', {});
+  const rows: any = Object.fromEntries(r.data.map((d) => [d.label, d.value]));
+  assert.equal(rows['آسان / متوسط / دشوار'], '4 / 3 / 3');
+  assert.equal(rows['بارم هر سؤال'], '2 نمره');
+  assert.equal(rows['تاریخ'], todayKeyJ());
+  assert.equal(rows['زمان کل آزمون'], '30 دقیقه'); // ۳ دقیقه × ۱۰ سؤال
+});
+
+test('دستیار ۰٫۳: توزیع زمان طرح درس دقیقاً با دقیقهٔ ورودی می‌خواند', () => {
+  const r = generateTeacherAI('برای پایهٔ پنجم علوم دربارهٔ آب ۳۰ دقیقه طرح درس بده', 'auto', {});
+  assert.equal(r.mode, 'lesson');
+  const labels = ['زمان ارزشیابی آغازین', 'زمان ایجاد انگیزه', 'زمان فعالیت اصلی', 'زمان جمع‌بندی', 'زمان تکلیف'];
+  const sum = labels.reduce((a, l) => a + parseInt(r.data.find((d) => d.label === l)!.value, 10), 0);
+  assert.equal(sum, 30);
+  const rows: any = Object.fromEntries(r.data.map((d) => [d.label, d.value]));
+  assert.equal(rows['مجموع زمان'], '30 دقیقه');
+});
+
+test('دستیار ۰٫۳: گام‌های بعدی و داده در همهٔ حالت‌ها + امضای معلم', () => {
+  for (const mode of ['lesson', 'content', 'quiz', 'writing', 'parent', 'analysis'] as const) {
+    const r = generateTeacherAI('یک درخواست آموزشی', mode, {});
+    assert.ok(r.data.length >= 3, `داده در ${mode}`);
+    assert.ok(r.nextSteps.length >= 2, `گام در ${mode}`);
+    assert.ok(r.body.includes('داده‌های دقیق'), `بلوک داده در ${mode}`);
+    assert.ok(r.body.includes('گام‌های بعدی'), `بلوک گام در ${mode}`);
+    assert.ok(r.data.some((d) => d.label === 'تاریخ'), `تاریخ در ${mode}`);
+  }
+  const p = generateTeacherAI('به ولی او بگو در تکالیف کوتاهی می‌کند', 'auto', { studentName: 'مریم', teacherName: 'همتی' });
+  assert.ok(p.body.includes('معلم همتی'));
+});
+
+test('دستیار ۰٫۳: جدول داده و گام‌ها در صفحهٔ دستیار نمایش داده می‌شود', () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('result.data'), 'جدول داده به صفحه وصل نیست');
+  assert.ok(src.includes('result.nextSteps'), 'گام‌های بعدی به صفحه وصل نیست');
+  assert.ok(src.includes('teacherName'), 'امضای معلم به صفحه وصل نیست');
+});
+
 test('معلم‌یار: آزمون‌ساز تعداد سؤال درخواستی را می‌سازد', () => {
   const r = generateTeacherAI('برای درس سوم علوم پایهٔ پنجم یک آزمون ۱۰ سؤالی طراحی کن', 'auto', { grade: 'پنجم', subject: 'علوم تجربی' });
   assert.equal(r.mode, 'quiz');

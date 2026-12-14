@@ -53,7 +53,7 @@ export function AiAssistant() {
     const t = (text ?? prompt).trim();
     if (!t) { flash('اول درخواستت را بنویس یا بگو؛ مثلاً: «آزمون ۱۰ سؤالی علوم پایهٔ پنجم طراحی کن»'); return; }
     setPrompt(t);
-    setResult(generateTeacherAI(t, mode, { grade, subject, studentName: studentName.trim() || undefined, className: className.trim() || undefined }));
+    setResult(generateTeacherAI(t, mode, { grade, subject, studentName: studentName.trim() || undefined, className: className.trim() || undefined, teacherName: data.profile?.teacherName || undefined }));
   };
 
   const toggleVoice = () => {
@@ -179,7 +179,29 @@ export function AiAssistant() {
                   <Pill key={c} label={c} color={i % 2 ? theme.accent : theme.primary} bg={(i % 2 ? theme.accent : theme.primary) + '18'} />
                 ))}
               </View>
+              {!!result.data.length && (
+                <View style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 10, marginBottom: 10, gap: 5 }}>
+                  <T size={11.5} weight="800" color={theme.subtext}>داده‌های دقیق</T>
+                  {result.data.map((d) => (
+                    <Row key={d.label} style={{ justifyContent: 'space-between' }}>
+                      <T size={11.5} color={theme.muted}>{d.label}</T>
+                      <T size={11.5} weight="700" color={theme.text}>{d.value}</T>
+                    </Row>
+                  ))}
+                </View>
+              )}
               <T size={13.5} color={theme.text} style={{ lineHeight: 24, textAlign: 'right' }} selectable>{result.body}</T>
+              {!!result.nextSteps.length && (
+                <View style={{ marginTop: 12, gap: 6 }}>
+                  <T size={11.5} weight="800" color={theme.subtext}>گام‌های بعدی پیشنهادی</T>
+                  {result.nextSteps.map((st, i) => (
+                    <Row key={st} gap={8} style={{ alignItems: 'flex-start' }}>
+                      <Ionicons name="checkmark-circle-outline" size={16} color={theme.success} />
+                      <T size={11.5} color={theme.subtext} style={{ flex: 1, lineHeight: 19 }}>{i + 1}. {st}</T>
+                    </Row>
+                  ))}
+                </View>
+              )}
               <View style={{ marginTop: 12, gap: 10 }}>
                 <Button label="انتقال به طرح درس" icon="school-outline" variant="soft" onPress={saveToLessonPlan} />
                 <Button label="انتقال سؤال‌ها به بانک سؤال" icon="help-circle-outline" variant="soft" onPress={saveToExamBank} />
