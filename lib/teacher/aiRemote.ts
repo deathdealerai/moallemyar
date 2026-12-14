@@ -10,6 +10,7 @@
  * خطاها صادقانه به فارسی گزارش می‌شوند؛ هیچ پاسخ ساختگی تولید نمی‌شود.
  */
 import { toFa } from '../persian';
+import { getGeminiModel, setGeminiModel } from './aiKey';
 
 export type ChatTurn = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -27,11 +28,12 @@ export const AI_SYSTEM_PROMPT = [
 export type RemoteOk = { ok: true; text: string };
 export type RemoteErr = {
   ok: false;
-  code: 'limit' | 'network' | 'unknown';
+  code: 'limit' | 'network' | 'unknown' | 'key';
   retryAfterSec?: number;
   message: string;
 };
 export type RemoteResult = RemoteOk | RemoteErr;
+export type EngineName = 'gemini' | 'pollinations';
 
 const ENDPOINT = 'https://text.pollinations.ai/openai';
 
@@ -41,6 +43,7 @@ export function remoteErrorFa(code: RemoteErr['code'], retryAfterSec?: number): 
     return `سهمیهٔ رایگان هوش مصنوعی موقتاً پر شده است.${s}`;
   }
   if (code === 'network') return 'اتصال اینترنت برقرار نشد؛ اینترنت را بررسی کن و دوباره تلاش کن.';
+  if (code === 'key') return 'کلید Google Gemini معتبر نیست؛ کلید را اصلاح یا حذف کن.';
   return 'پاسخ دریافت نشد؛ دوباره تلاش کن.';
 }
 
@@ -138,4 +141,184 @@ export async function askRemoteAI(
     clearTimeout(timer);
     opts?.signal?.removeEventListener('abort', onAbort);
   }
+}
+
+/* ---------------- Google Gemini (پلن رایگان — با کلید کاربر) ---------------- */
+
+const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+/** ترتیب ترجیح: سخاوت‌ترین مدل‌های رایگان (flash-lite) اول؛ مدل‌های قدیمی برای کلیدهای جدید 404 می‌دهند */
+export const GEMINI_MODEL_PREFERENCE = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+];
+
+/** یک خط SSE جمینی را به متن دلتا تبدیل می‌کند */
+export function parseGeminiSseData(line: string): string | null {
+  const t = line.startsWith('data:') ? line.slice(5).trim() : line.trim();
+  if (!t || t === '[DONE]') return null;
+  try {
+    const j = JSON.parse(t);
+    const parts = j?.candidates?.[0]?.content?.parts;
+    if (!Array.isArray(parts)) return null;
+    const text = parts.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('');
+    return text.length ? text : null;
+  } catch {
+    return null;
+  }
+}
+
+function geminiBody(turns: ChatTurn[], maxOutputTokens?: number) {
+  return {
+    systemInstruction: { parts: [{ text: AI_SYSTEM_PROMPT }] },
+    contents: turns
+      .filter((t) => t.role !== 'system')
+      .map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })),
+    ...(maxOutputTokens ? { generationConfig: { maxOutputTokens } } : {}),
+  };
+}
+
+/** فهرست مدل‌های در دسترس کلید را می‌گیرد و بهترین مدل رایگان را انتخاب می‌کند */
+export async function resolveGeminiModel(apiKey: string, opts?: { signal?: AbortSignal; exclude?: string[] }): Promise<string | null> {
+  const skip = new Set(opts?.exclude || []);
+  const cached = getGeminiModel();
+  if (cached && !skip.has(cached)) return cached;
+  try {
+    const res = await fetch(`${GEMINI_BASE}?key=${encodeURIComponent(apiKey)}&pageSize=200`, { signal: opts?.signal });
+    if (!res.ok) return GEMINI_MODEL_PREFERENCE.find((m) => !skip.has(m)) || null;
+    const j = await res.json();
+    const names: string[] = (j?.models || [])
+      .map((m: any) => String(m?.name || '').replace(/^models\//, ''))
+      .filter((n: string) => n && !skip.has(n) && !/embedding|image|audio|tts|imagen|veo|video|aqa/i.test(n));
+    for (const p of GEMINI_MODEL_PREFERENCE) {
+      if (names.includes(p)) {
+        setGeminiModel(p);
+        return p;
+      }
+    }
+    const pick = names.find((n) => n.includes('flash-lite')) || names.find((n) => n.includes('flash')) || names[0] || null;
+    if (pick) setGeminiModel(pick);
+    return pick;
+  } catch {
+    return GEMINI_MODEL_PREFERENCE.find((m) => !skip.has(m)) || null;
+  }
+}
+
+/** گفت‌وگو با Google Gemini (پلن رایگان) — جریانی یا یکجا */
+export async function askGeminiAI(
+  turns: ChatTurn[],
+  opts: { apiKey: string; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
+): Promise<RemoteResult & { modelUsed?: string }> {
+  const stream = !!opts.onDelta;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 60000);
+  const onAbort = () => controller.abort();
+  opts.signal?.addEventListener('abort', onAbort);
+
+  const call = async (model: string) => {
+    const url = `${GEMINI_BASE}/${model}:${stream ? 'streamGenerateContent?alt=sse' : 'generateContent'}`;
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': opts.apiKey },
+      body: JSON.stringify(geminiBody(turns)),
+      signal: controller.signal,
+    });
+  };
+
+  const mapError = (res: Response): RemoteErr => {
+    if (res.status === 429) {
+      const ra = Number(res.headers.get('Retry-After') || 0);
+      return { ok: false, code: 'limit', retryAfterSec: Number.isFinite(ra) && ra > 0 ? ra : undefined, message: remoteErrorFa('limit', ra) };
+    }
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      return { ok: false, code: 'key', message: remoteErrorFa('key') };
+    }
+    return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+  };
+
+  try {
+    let model = await resolveGeminiModel(opts.apiKey, { signal: controller.signal });
+    if (!model) return { ok: false, code: 'unknown', message: 'مدل مناسبی برای این کلید پیدا نشد؛ کلید دیگری بساز.' };
+
+    let res = await call(model);
+    // مدل منقضی/ناشناخته → انتخاب دوباره از فهرست مدل‌های کلید
+    if (res.status === 404) {
+      setGeminiModel(null);
+      model = await resolveGeminiModel(opts.apiKey, { signal: controller.signal, exclude: [model] }) || model;
+      res = await call(model);
+    }
+    if (!res.ok) return mapError(res);
+
+    if (stream && res.body) {
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let full = '';
+      let buf = '';
+      const feed = (chunk: string) => {
+        for (const line of chunk.split('\n')) {
+          const d = parseGeminiSseData(line);
+          if (d) {
+            full += d;
+            opts.onDelta?.(full);
+          }
+        }
+      };
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const nl = buf.lastIndexOf('\n');
+        if (nl >= 0) {
+          feed(buf.slice(0, nl));
+          buf = buf.slice(nl + 1);
+        }
+      }
+      feed(buf);
+      if (full.trim()) return { ok: true, text: full, modelUsed: model };
+      return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+    }
+
+    const j = await res.json();
+    const parts = j?.candidates?.[0]?.content?.parts;
+    const text = Array.isArray(parts) ? parts.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('') : '';
+    if (text.trim()) return { ok: true, text, modelUsed: model };
+    return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+  } catch {
+    return { ok: false, code: 'network', message: remoteErrorFa('network') };
+  } finally {
+    clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+/* ---------------- هماهنگ‌کننده: Gemini با کلید، وگرنه موتور بدون کلید ---------------- */
+
+export type TeacherAiResult = (RemoteOk & { engine: EngineName; note?: string }) | (RemoteErr & { engine?: EngineName });
+
+/**
+ * ترتیب: اگر کلید Gemini هست، اول جمینی (سهمیهٔ بالا)؛
+ * در خطای موقت/سهمیه، خودکار به موتور بدون کلید برمی‌گردد (با اعلام صادقانه).
+ * فقط خطای «کلید نامعتبر» بی‌صدا fallback نمی‌شود تا معلم کلید را اصلاح کند.
+ */
+export async function askTeacherAI(
+  turns: ChatTurn[],
+  opts?: { apiKey?: string | null; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
+): Promise<TeacherAiResult> {
+  const key = (opts?.apiKey || '').trim();
+  const askKeyless = () => askRemoteAI(turns, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
+
+  if (key) {
+    const g = await askGeminiAI(turns, { apiKey: key, onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
+    if (g.ok) return { ok: true, text: g.text, engine: 'gemini' };
+    if (g.code === 'key') return { ok: false, code: 'key', message: g.message, engine: 'gemini' };
+    // خطای موقت جمینی → تلاش با موتور بدون کلید (پاک‌کردن متن نیمه‌کارهٔ جریانی)
+    opts?.onDelta?.('');
+    const p = await askKeyless();
+    if (p.ok) return { ok: true, text: p.text, engine: 'pollinations', note: 'پاسخ از موتور بدون کلید ساخته شد (سهمیهٔ Gemini موقتاً در دسترس نبود).' };
+    return { ok: false, code: p.code, retryAfterSec: p.retryAfterSec, message: g.code === 'limit' ? g.message : p.message, engine: 'pollinations' };
+  }
+
+  const p = await askKeyless();
+  return p.ok ? { ok: true, text: p.text, engine: 'pollinations' } : { ok: false, code: p.code, retryAfterSec: p.retryAfterSec, message: p.message, engine: 'pollinations' };
 }

@@ -19,7 +19,8 @@ import { T, Row, useTheme, useLayout, Pill } from '../../components/ui';
 import { useStore, uid } from '../../lib/store';
 import { parseNumberedQuestions } from '../../lib/domain/teacher';
 import { todayKeyJ, toFa } from '../../lib/persian';
-import { askRemoteAI, type ChatTurn } from '../../lib/teacher/aiRemote';
+import { askTeacherAI, type ChatTurn, type EngineName } from '../../lib/teacher/aiRemote';
+import { getGeminiKey, setGeminiKey, clearGeminiKey, looksLikeGeminiKey } from '../../lib/teacher/aiKey';
 import { generateTeacherAI, parseRequest, type AiMeta } from '../../lib/teacher/aiLocal';
 import { startVoice, isVoiceSupported, voiceErrorFa, type VoiceHandle } from '../../lib/voice';
 import { copyText } from '../../lib/clipboard';
@@ -32,9 +33,11 @@ type ChatMsg = {
   text: string;
   prompt?: string;
   status?: 'pending' | 'done' | 'error' | 'offline';
-  errorCode?: 'limit' | 'network' | 'unknown';
+  errorCode?: 'limit' | 'network' | 'unknown' | 'key';
   retryAfterSec?: number;
   approved?: boolean;
+  engine?: EngineName;
+  note?: string;
 };
 
 const metaFromPrompt = (prompt: string): AiMeta | null => {
@@ -52,6 +55,9 @@ export function AiAssistant() {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [flashMsg, setFlashMsg] = useState('');
+  const [showEngine, setShowEngine] = useState(false);
+  const [keyInput, setKeyInput] = useState('');
+  const [hasKey, setHasKey] = useState(() => !!getGeminiKey());
   const [listening, setListening] = useState(false);
   const handleRef = useRef<VoiceHandle | null>(null);
   const voiceOk = isVoiceSupported();
@@ -70,19 +76,22 @@ export function AiAssistant() {
 
   /* ---------------- گفت‌وگو با هوش مصنوعی واقعی ---------------- */
 
-  const runAssistant = async (prompt: string) => {
+  const runAssistant = async (prompt: string, keyless = false) => {
     const aid = uid();
     setBusy(true);
     setMessages((m) => [...m, { id: aid, role: 'assistant', text: '', prompt, status: 'pending' }]);
-    const res = await askRemoteAI(historyRef.current, {
+    const res = await askTeacherAI(historyRef.current, {
+      apiKey: keyless ? null : getGeminiKey(),
       onDelta: (full) => setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: full } : x))),
     });
     if (res.ok) {
       historyRef.current = [...historyRef.current, { role: 'assistant', content: res.text }];
-      setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: res.text, status: 'done' as const } : x)));
+      setMessages((m) => m.map((x) => (x.id === aid ? {
+        ...x, text: res.text, status: 'done' as const, engine: res.engine, note: res.note,
+      } : x)));
     } else {
       setMessages((m) => m.map((x) => (x.id === aid ? {
-        ...x, text: res.message, status: 'error' as const, errorCode: res.code, retryAfterSec: res.retryAfterSec,
+        ...x, text: res.message, status: 'error' as const, errorCode: res.code, retryAfterSec: res.retryAfterSec, engine: res.engine,
       } : x)));
     }
     setBusy(false);
@@ -114,6 +123,24 @@ export function AiAssistant() {
   const newChat = () => {
     historyRef.current = [];
     setMessages([]);
+  };
+
+  /* ---------------- موتور هوش مصنوعی (کلید Gemini) ---------------- */
+
+  const saveKey = () => {
+    const k = keyInput.trim();
+    if (!looksLikeGeminiKey(k)) { flash('شکل کلید درست نیست؛ کلید Google با AIza شروع می‌شود.'); return; }
+    setGeminiKey(k);
+    setHasKey(true);
+    setKeyInput('');
+    flash('کلید ذخیره شد ✓ حالا پاسخ‌ها با Google Gemini ساخته می‌شود.');
+  };
+
+  const removeKey = () => {
+    clearGeminiKey();
+    setHasKey(false);
+    setKeyInput('');
+    flash('کلید حذف شد؛ موتور بدون کلید فعال است.');
   };
 
   const toggleVoice = () => {
@@ -277,12 +304,25 @@ export function AiAssistant() {
           <View style={{ backgroundColor: theme.danger + '12', borderRadius: 14, padding: 11, gap: 9 }}>
             <T size={12.5} color={theme.danger} style={{ lineHeight: 22, textAlign: 'right' }}>{m.text}</T>
             <Row gap={9}>
-              <Pressable onPress={() => retry(m)} accessibilityLabel="تلاش مجدد" style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
-                <Ionicons name="refresh" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">تلاش مجدد</T>
-              </Pressable>
-              <Pressable onPress={() => offlineAnswer(m)} accessibilityLabel="پاسخ آفلاین" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
-                <Ionicons name="cloud-offline-outline" size={14} color={theme.subtext} /><T size={11.5} weight="700" color={theme.subtext}>پاسخ آفلاین (محدود)</T>
-              </Pressable>
+              {m.errorCode === 'key' ? (
+                <>
+                  <Pressable onPress={() => setShowEngine(true)} accessibilityLabel="ویرایش کلید" style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                    <Ionicons name="key-outline" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">ویرایش یا حذف کلید</T>
+                  </Pressable>
+                  <Pressable onPress={() => { setMessages((prev) => prev.filter((x) => x.id !== m.id)); runAssistant(m.prompt || '', true); }} accessibilityLabel="ادامه بدون کلید" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                    <Ionicons name="cloud-offline-outline" size={14} color={theme.subtext} /><T size={11.5} weight="700" color={theme.subtext}>ادامه با موتور بدون کلید</T>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Pressable onPress={() => retry(m)} accessibilityLabel="تلاش مجدد" style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                    <Ionicons name="refresh" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">تلاش مجدد</T>
+                  </Pressable>
+                  <Pressable onPress={() => offlineAnswer(m)} accessibilityLabel="پاسخ آفلاین" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                    <Ionicons name="cloud-offline-outline" size={14} color={theme.subtext} /><T size={11.5} weight="700" color={theme.subtext}>پاسخ آفلاین (محدود)</T>
+                  </Pressable>
+                </>
+              )}
             </Row>
           </View>
         ) : m.status === 'pending' && !m.text ? (
@@ -294,6 +334,9 @@ export function AiAssistant() {
           <>
             <T size={13.5} color={theme.text} style={{ lineHeight: 26, textAlign: 'right' }} selectable>{m.text}</T>
             {m.status === 'pending' && <T size={11} color={theme.muted}>▍</T>}
+            {m.status === 'done' && m.engine === 'gemini' && <Pill label="Google Gemini" color={theme.success} bg={theme.success + '1A'} />}
+            {m.status === 'done' && m.engine === 'pollinations' && <Pill label="موتور بدون کلید" color={theme.accent} bg={theme.accent + '1A'} />}
+            {!!m.note && <T size={10.5} color={theme.muted} style={{ lineHeight: 18 }}>{m.note}</T>}
             {m.status === 'offline' && <Pill label="پاسخ آفلاین — بدون هوش مصنوعی" color={theme.warning} bg={theme.warning + '1A'} />}
             {(m.status === 'done' || m.status === 'offline') && renderFooter(m)}
           </>
@@ -308,6 +351,48 @@ export function AiAssistant() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="دستیار هوشمند" subtitle={`گفت‌وگوی آنلاین با هوش مصنوعی واقعی${data.profile?.teacherName ? ` • ${data.profile.teacherName}` : ''}`} />
 
+      {/* پنل موتور هوش مصنوعی — کلید رایگان Google Gemini فقط روی همین دستگاه */}
+      {showEngine && (
+        <View style={{ marginHorizontal: gutter, marginTop: 10, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 12, gap: 9, maxWidth: 640, alignSelf: 'center', width: '100%' }}>
+          <Row gap={7} style={{ justifyContent: 'space-between' }}>
+            <Row gap={7}>
+              <Ionicons name="hardware-chip-outline" size={16} color={theme.primary} />
+              <T size={12.5} weight="800" color={theme.text}>موتور هوش مصنوعی</T>
+            </Row>
+            <Pressable onPress={() => setShowEngine(false)} hitSlop={8} accessibilityLabel="بستن">
+              <Ionicons name="close" size={17} color={theme.muted} />
+            </Pressable>
+          </Row>
+          <T size={11.5} color={theme.subtext} style={{ lineHeight: 21, textAlign: 'right' }}>
+            {hasKey
+              ? '✅ Google Gemini فعال است — با کلید رایگان خودت، سهمیهٔ بسیار بالاتر (حدود ۵۰۰ درخواست در روز). کلید فقط روی همین دستگاه ذخیره می‌شود.'
+              : 'الان از «موتور بدون کلید» با سهمیهٔ محدود استفاده می‌شود. با یک کلید رایگان Google Gemini، سهمیهٔ بسیار بالاتری بگیر (رایگان، بدون کارت بانکی).'}
+          </T>
+          <TextInput
+            value={keyInput}
+            onChangeText={setKeyInput}
+            placeholder="کلید Gemini را اینجا بچسبان (AIza…)"
+            placeholderTextColor={theme.muted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 9, color: theme.text, fontSize: 12.5, textAlign: 'left' }}
+          />
+          <Row gap={8}>
+            <Pressable onPress={saveKey} accessibilityLabel="ذخیرهٔ کلید" style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+              <Ionicons name="save-outline" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">ذخیرهٔ کلید</T>
+            </Pressable>
+            {hasKey && (
+              <Pressable onPress={removeKey} accessibilityLabel="حذف کلید" style={{ backgroundColor: theme.danger + '16', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                <Ionicons name="trash-outline" size={14} color={theme.danger} /><T size={11.5} weight="700" color={theme.danger}>حذف کلید</T>
+              </Pressable>
+            )}
+          </Row>
+          <T size={10.5} color={theme.muted} style={{ lineHeight: 19, textAlign: 'right' }}>
+            دریافت کلید رایگان: aistudio.google.com/apikey — با حساب گوگل، بدون نیاز به کارت بانکی. کلید در هیچ سروری ذخیره نمی‌شود.
+          </T>
+        </View>
+      )}
+
       {messages.length === 0 ? (
         <View ref={tGreeting as any} collapsable={false} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 13, paddingBottom: insets.bottom + 130, paddingHorizontal: gutter }}>
           <Ionicons name="sparkles" size={46} color={theme.primary} />
@@ -315,6 +400,11 @@ export function AiAssistant() {
           <T size={12.5} color={theme.muted} style={{ textAlign: 'center', maxWidth: 310, lineHeight: 23 }}>
             اینجا هوش مصنوعی واقعی و آنلاین معلم‌یار است؛ درخواستت را بنویس یا با میکروفون بگو تا خروجی واقعی بسازم.
           </T>
+          <Pressable onPress={() => setShowEngine((v) => !v)} accessibilityLabel="موتور هوش مصنوعی"
+            style={{ flexDirection: 'row-reverse', gap: 6, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, marginTop: 6 }}>
+            <Ionicons name="hardware-chip-outline" size={15} color={hasKey ? theme.success : theme.subtext} />
+            <T size={11} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? 'Google Gemini — فعال (سهمیهٔ بالا)' : 'موتور بدون کلید — افزایش سهمیه با Gemini'}</T>
+          </Pressable>
         </View>
       ) : (
         <ScrollView
@@ -322,11 +412,18 @@ export function AiAssistant() {
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
           contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: insets.bottom + 210, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}
         >
-          <Pressable onPress={newChat} accessibilityLabel="گفت‌وگوی جدید"
-            style={{ alignSelf: 'flex-start', flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, marginBottom: 14 }}>
-            <Ionicons name="add" size={15} color={theme.subtext} />
-            <T size={11.5} weight="700" color={theme.subtext}>گفت‌وگوی جدید</T>
-          </Pressable>
+          <Row gap={8} style={{ marginBottom: 14 }}>
+            <Pressable onPress={newChat} accessibilityLabel="گفت‌وگوی جدید"
+              style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+              <Ionicons name="add" size={15} color={theme.subtext} />
+              <T size={11.5} weight="700" color={theme.subtext}>گفت‌وگوی جدید</T>
+            </Pressable>
+            <Pressable onPress={() => setShowEngine((v) => !v)} accessibilityLabel="موتور هوش مصنوعی"
+              style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+              <Ionicons name="hardware-chip-outline" size={15} color={hasKey ? theme.success : theme.subtext} />
+              <T size={11.5} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? 'Gemini' : 'موتور بدون کلید'}</T>
+            </Pressable>
+          </Row>
           {messages.map((m) => (
             m.role === 'user' ? (
               <View key={m.id} style={{ alignSelf: 'flex-start', backgroundColor: theme.primary, borderRadius: 17, borderBottomRightRadius: 5, padding: 11, maxWidth: '86%', marginBottom: 14 }}>

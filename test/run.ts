@@ -33,7 +33,8 @@ import { isSafeExternalUrl, prepareExternalUrl } from '../lib/security/urlPolicy
 import { parseBackupText, stripDangerousKeys, MAX_BACKUP_CHARS } from '../lib/security/backup';
 import { stageOfGrade, defaultGradeKind, subjectsForGrade, filterResources, SAMPLE_RESOURCES } from '../lib/teacher/taxonomy';
 import { generateTeacherAI, detectMode, parseRequest, countFrom, normDigits, describeMeta } from '../lib/teacher/aiLocal';
-import { askRemoteAI, AI_SYSTEM_PROMPT, parseSseData } from '../lib/teacher/aiRemote';
+import { askRemoteAI, askGeminiAI, askTeacherAI, AI_SYSTEM_PROMPT, parseSseData } from '../lib/teacher/aiRemote';
+import { getGeminiKey, setGeminiKey, clearGeminiKey, looksLikeGeminiKey, setGeminiModel, clearGeminiModel } from '../lib/teacher/aiKey';
 import { pendingTasks, gradeAverage, hasDecline, homeworkIsComplete, autoGradeExam, parseNumberedQuestions, weakSubjects } from '../lib/domain/teacher';
 import {
   plannerCounts,
@@ -1213,7 +1214,7 @@ test('دستیار ۰٫۳: گام‌های بعدی و داده در همهٔ ح
 
 test('دستیار ۰٫۶: صفحه به هوش مصنوعی واقعی آنلاین وصل است — جریانی، صادق، بازیابی‌پذیر', () => {
   const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
-  assert.ok(src.includes('askRemoteAI'), 'به موتور آنلاین وصل نیست');
+  assert.ok(src.includes('askTeacherAI'), 'به موتور آنلاین وصل نیست');
   assert.ok(src.includes('onDelta'), 'خروجی جریانی (streaming) نمایش داده نمی‌شود');
   assert.ok(src.includes('generateTeacherAI'), 'پاسخ آفلاین اضطراری نیست');
   assert.ok(src.includes('تلاش مجدد'), 'راه بازیابی خطا نیست');
@@ -1255,6 +1256,102 @@ test('دستیار ۰٫۶: دستور نقش، خروجی واقعی و پرسش
   assert.ok(AI_SYSTEM_PROMPT.includes('ابهام'), 'پرسش شفاف‌سازی نیست');
   assert.ok(AI_SYSTEM_PROMPT.includes('طرح‌کلی'), 'ممنوعیت اسکلت نیست');
   assert.ok(AI_SYSTEM_PROMPT.includes('معلم‌یار'), 'هویت برند نیست');
+});
+
+test('دستیار ۰٫۷: Gemini — پاسخ جریانی با کلید کاربر، نقش‌ها و دستور نقش درست', async () => {
+  const orig = (globalThis as any).fetch;
+  setGeminiModel('gemini-3.5-flash-lite');
+  let sentBody: any = null;
+  (globalThis as any).fetch = async (_url: any, init: any) => {
+    sentBody = JSON.parse(init.body);
+    const sse = 'data: {"candidates":[{"content":{"parts":[{"text":"سلام"}]}}]}\n\n' +
+      'data: {"candidates":[{"content":{"parts":[{"text":" معلم"}]}}]}\n\n';
+    return new Response(sse, { status: 200 });
+  };
+  const r = await askGeminiAI(
+    [{ role: 'user', content: 'سلام' }, { role: 'assistant', content: 'قبلی' }, { role: 'user', content: 'ادامه' }],
+    { apiKey: 'AIzaTEST', onDelta: () => {} },
+  );
+  (globalThis as any).fetch = orig;
+  clearGeminiModel();
+  assert.ok(r.ok && r.text === 'سلام معلم', JSON.stringify(r));
+  assert.equal((r as any).modelUsed, 'gemini-3.5-flash-lite');
+  assert.ok(String(sentBody.systemInstruction.parts[0].text).includes('معلم‌یار'), 'دستور نقش نرفت');
+  assert.equal(sentBody.contents[0].role, 'user');
+  assert.equal(sentBody.contents[1].role, 'model', 'نقش assistant به model تبدیل نشد');
+});
+
+test('دستیار ۰٫۷: Gemini — کلید نامعتبر صادقانه اعلام می‌شود و بی‌صدا fallback نمی‌شود', async () => {
+  const orig = (globalThis as any).fetch;
+  setGeminiModel('gemini-3.5-flash-lite');
+  let calls = 0;
+  (globalThis as any).fetch = async () => {
+    calls += 1;
+    return new Response('{"error":{"message":"API key not valid"}}', { status: 400 });
+  };
+  const r = await askTeacherAI([{ role: 'user', content: 'سلام' }], { apiKey: 'AIzaBAD' });
+  (globalThis as any).fetch = orig;
+  clearGeminiModel();
+  assert.ok(!r.ok && r.code === 'key', JSON.stringify(r));
+  assert.ok(r.message.includes('کلید'), 'پیام کلید فارسی نیست');
+  assert.equal(calls, 1, 'نباید بی‌صدا fallback کند');
+});
+
+test('دستیار ۰٫۷: Gemini — مدل منقضی (404) با فهرست مدل‌های کلید جایگزین می‌شود', async () => {
+  const orig = (globalThis as any).fetch;
+  clearGeminiModel();
+  const tried: string[] = [];
+  (globalThis as any).fetch = async (url: any) => {
+    const u = String(url);
+    if (u.toLowerCase().includes('generatecontent')) {
+      const model = (u.match(/models\/([^:]+):/) || [])[1];
+      tried.push(model);
+      if (model === 'gemini-3.5-flash-lite') return new Response('not found', { status: 404 });
+      return new Response('data: {"candidates":[{"content":{"parts":[{"text":"جواب"}]}}]}\n\n', { status: 200 });
+    }
+    return new Response(JSON.stringify({ models: [
+      { name: 'models/gemini-3.5-flash-lite', supportedGenerationMethods: ['generateContent'] },
+      { name: 'models/gemini-3.1-flash-lite', supportedGenerationMethods: ['generateContent'] },
+    ] }), { status: 200 });
+  };
+  const r = await askGeminiAI([{ role: 'user', content: 'سلام' }], { apiKey: 'AIzaTEST', onDelta: () => {} });
+  (globalThis as any).fetch = orig;
+  clearGeminiModel();
+  assert.ok(r.ok && r.text === 'جواب', JSON.stringify(r));
+  assert.ok(tried[0] === 'gemini-3.5-flash-lite' && tried[1] === 'gemini-3.1-flash-lite', `زنجیرهٔ مدل: ${tried.join(',')}`);
+});
+
+test('دستیار ۰٫۷: هماهنگ‌کننده — بدون کلید موتور بدون کلید؛ با سهمیهٔ تمام جمینی، fallback صادقانه', async () => {
+  const orig = (globalThis as any).fetch;
+  setGeminiModel('gemini-3.5-flash-lite');
+  let urls: string[] = [];
+  (globalThis as any).fetch = async (url: any) => {
+    const u = String(url);
+    urls.push(u);
+    if (u.includes('pollinations')) return new Response('data: {"choices":[{"delta":{"content":"جواب بدون کلید"}}]}\n\n', { status: 200 });
+    return new Response('quota', { status: 429, headers: { 'Retry-After': '20' } });
+  };
+  const r1 = await askTeacherAI([{ role: 'user', content: 'سلام' }], { apiKey: null, onDelta: () => {} });
+  assert.ok(r1.ok && r1.engine === 'pollinations' && r1.text === 'جواب بدون کلید', JSON.stringify(r1));
+  assert.ok(urls.every((u) => u.includes('pollinations')), 'بدون کلید نباید به جمینی برود');
+  urls = [];
+  const r2 = await askTeacherAI([{ role: 'user', content: 'سلام' }], { apiKey: 'AIzaTEST', onDelta: () => {} });
+  (globalThis as any).fetch = orig;
+  clearGeminiModel();
+  assert.ok(r2.ok && r2.engine === 'pollinations', JSON.stringify(r2));
+  assert.ok(!!r2.note && r2.note.includes('بدون کلید'), 'یادداشت صادقانه نیست');
+  assert.ok(urls.some((u) => u.includes('generativelanguage')) && urls.some((u) => u.includes('pollinations')), 'fallback انجام نشد');
+});
+
+test('دستیار ۰٫۷: کلید Gemini فقط روی دستگاه ذخیره می‌شود (get/set/clear)', () => {
+  clearGeminiKey();
+  assert.equal(getGeminiKey(), null);
+  setGeminiKey('  AIzaTESTKEY1234567890  ');
+  assert.equal(getGeminiKey(), 'AIzaTESTKEY1234567890');
+  assert.ok(looksLikeGeminiKey('AIzaTESTKEY1234567890'));
+  assert.ok(!looksLikeGeminiKey('foo'));
+  clearGeminiKey();
+  assert.equal(getGeminiKey(), null);
 });
 
 test('دستیار ۰٫۴: کاربرگ واقعی می‌سازد — فضا و حجم هنر هفتم، نه اسکلت', () => {
