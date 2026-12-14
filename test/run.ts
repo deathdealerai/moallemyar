@@ -600,7 +600,7 @@ const KNOWN_TOUR_TARGETS = [
   'menu', 'search',
   'home-stats', 'home-tasks', 'home-classes', 'home-quick',
   'classes-list', 'people-toolbar', 'people-list',
-  'edtools-grid', 'ai-modes', 'ai-form',
+  'edtools-grid', 'ai-modes', 'ai-form', 'ai-actions',
   'gradebook-main', 'exambuilder-main', 'schedule-grid',
   'settings-backup', 'more-list',
   'att-class', 'att-voice', 'att-counts', 'att-quick', 'att-report',
@@ -1256,6 +1256,20 @@ test('دستیار ۰٫۴: کاربرگ ریاضی تمرین واقعی با پ
   const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
   assert.ok(src.includes('result.clarify'), 'پنل شفاف‌سازی به صفحه وصل نیست');
   assert.ok(src.includes('lastPromptRef'), 'جریان بازسازی با پاسخ‌ها به صفحه وصل نیست');
+});
+
+test('دستیار ۰٫۵: صفحهٔ دستیار چت‌باکس است — خوش‌آمد، ورودی، تأیید و افزودن به امتحانات/طرح درس', () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('چه کمکی می‌تونم بکنم؟'), 'پیام خوش‌آمد چت نیست');
+  assert.ok(src.includes('افزودن به طرح درس'));
+  assert.ok(src.includes('افزودن به بانک سؤال'));
+  assert.ok(src.includes('افزودن به امتحانات'));
+  assert.ok(src.includes('ذخیره در بایگانی'));
+  assert.ok(src.includes('تأیید این خروجی'));
+  assert.ok(!src.includes('AI_MODES'), 'فرم/چیپ‌های قدیمی حذف نشده');
+  assert.ok(!src.includes('EXAMPLES'), 'نمونه‌های قدیمی حذف نشده');
+  assert.ok(src.includes("useTourTarget('ai-actions')"), 'هدف تور صفحهٔ جدید نیست');
+  assert.ok(src.includes('addToExams') && src.includes('teacherExams'), 'ذخیره در امتحانات وصل نیست');
 });
 
 test('معلم‌یار: آزمون‌ساز تعداد سؤال درخواستی را می‌سازد', () => {
