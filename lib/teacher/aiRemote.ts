@@ -11,6 +11,7 @@
  */
 import { toFa } from '../persian';
 import { getGeminiModel, setGeminiModel, geminiKeyPool, keyTail, isGeminiKeyEligible, markGeminiKeyLimit, markGeminiKeyBad, geminiKeyState } from './aiKey';
+import { isGroqKeyEligible, markGroqKeyLimit, markGroqKeyBad, groqKeyState } from './groqKey';
 
 export type ChatTurn = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -21,7 +22,11 @@ export const AI_SYSTEM_PROMPT = [
   'اگر درخواست ابهام دارد یا دادهٔ لازم (پایه، درس، زمان، تعداد سؤال و…) کم است، اول حداکثر ۳ پرسش کوتاه و مشخص مطرح کن؛ بعد از پاسخ معلم، دقیقاً همان چیزی را بساز که خواسته شده.',
   'برای آزمون و سؤال: شماره‌گذاری کن و گزینه/کلید/بارم بده؛ برای طرح درس: سرفصل‌های روشن با زمان‌بندی و فعالیت.',
   'در پایان هر خروجی آموزشی، ۲ تا ۴ «گام بعدی» کوتاه پیشنهاد بده.',
-  'ادعا نکن کار واقعی انجام داده‌ای (مثلاً نمره داده‌ای یا پرونده ذخیره کرده‌ای)؛ هر خروجی پیش‌نویس قابل ویرایش برای معلم است.',
+  'اگر معلم خواست چیزی در خودِ برنامه ذخیره یا تغییر کند (ساخت طرح درس و ذخیره در «طرح درس‌ها»، ثبت یا تغییر نمرهٔ دانش‌آموز در «دفتر نمرات»)، بعد از پاسخ دقیقاً یک بلوک کد با زبان moallemyar-action و JSON فرمان بیاور؛ نمونه:',
+  '```moallemyar-action\n{"action":"lesson_plan.save","args":{"grade":"ششم","subject":"علوم تجربی","topic":"درس چهارم — ساختار استخوان","kind":"روزانه","body":"متن کامل طرح درس…"}}\n```',
+  '```moallemyar-action\n{"action":"grade.set","args":{"student":"نام دانش‌آموز","subject":"تاریخ","value":"19"}}\n```',
+  'متن کامل خروجی را همیشه در args.body بیاور تا چیزی جا نماند؛ این فرمان‌ها فقط با زدن دکمهٔ «اجرا» توسط معلم اعمال می‌شوند.',
+  'ادعا نکن کار واقعی انجام داده‌ای؛ به‌جای ادعای ذخیره، بلوک فرمان را بده و بنویس «برای ذخیره، دکمهٔ اجرا را بزن». بقیهٔ خروجی‌ها پیش‌نویس قابل ویرایش برای معلم هستند.',
   'نام تو «دستیار معلم‌یار» است و خود را مدل یا شرکت دیگری معرفی نکن.',
 ].join('\n');
 
@@ -33,7 +38,7 @@ export type RemoteErr = {
   message: string;
 };
 export type RemoteResult = RemoteOk | RemoteErr;
-export type EngineName = 'gemini' | 'pollinations';
+export type EngineName = 'gemini' | 'groq' | 'pollinations';
 
 const ENDPOINT = 'https://text.pollinations.ai/openai';
 
@@ -350,33 +355,220 @@ export async function askGeminiWithKeys(
   return lastErr || { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
 }
 
-/* ---------------- هماهنگ‌کننده: Gemini با کلیدها، وگرنه موتور بدون کلید ---------------- */
+/* ---------------- Groq (پلن رایگان — موتور پشتیبان با کلید) ---------------- */
+
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+/** ترتیب ترجیح مدل‌های رایگان Groq — سریع و سخاوت‌مند؛ پشتیبان زنجیره وقتی Gemini سهمیه‌اش پر است */
+export const GROQ_MODEL_PREFERENCE = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-20b'];
+
+/** گفت‌وگو با Groq (سازگار با OpenAI) — جریانی یا یکجا */
+export async function askGroqAI(
+  turns: ChatTurn[],
+  opts: { apiKey: string; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; excludeModels?: string[] },
+): Promise<RemoteResult & { modelUsed?: string }> {
+  const stream = !!opts.onDelta;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 60000);
+  const onAbort = () => controller.abort();
+  opts.signal?.addEventListener('abort', onAbort);
+
+  try {
+    const tried = new Set(opts.excludeModels || []);
+    let model = GROQ_MODEL_PREFERENCE.find((m) => !tried.has(m)) || GROQ_MODEL_PREFERENCE[0];
+    const call = () =>
+      fetch(GROQ_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${opts.apiKey}` },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: 'system', content: AI_SYSTEM_PROMPT }, ...turns.filter((t) => t.role !== 'system')],
+          stream,
+        }),
+        signal: controller.signal,
+      });
+
+    let res = await call();
+    // مدل حذف‌شده از سرویس → مدل بعدی فهرست (بدون حلقهٔ بی‌نهایت)
+    for (let guard = 0; guard < GROQ_MODEL_PREFERENCE.length && (res.status === 400 || res.status === 404); guard++) {
+      const bodyText = await res.text().catch(() => '');
+      if (!/model|not found|does not exist|decommission/i.test(bodyText)) break;
+      tried.add(model);
+      const next = GROQ_MODEL_PREFERENCE.find((m) => !tried.has(m));
+      if (!next) break;
+      model = next;
+      res = await call();
+    }
+
+    if (res.status === 429) {
+      const ra = Number(res.headers.get('Retry-After') || 0);
+      return {
+        ok: false,
+        code: 'limit',
+        retryAfterSec: Number.isFinite(ra) && ra > 0 ? ra : undefined,
+        message: remoteErrorFa('limit', ra),
+      };
+    }
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, code: 'key', message: 'کلید Groq معتبر نیست؛ کلید را اصلاح یا حذف کن.' };
+    }
+    if (!res.ok) return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+
+    if (stream && res.body) {
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let full = '';
+      let buf = '';
+      const feed = (chunk: string) => {
+        for (const line of chunk.split('\n')) {
+          const d = parseSseData(line);
+          if (d) {
+            full += d;
+            opts.onDelta?.(full);
+          }
+        }
+      };
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const nl = buf.lastIndexOf('\n');
+        if (nl >= 0) {
+          feed(buf.slice(0, nl));
+          buf = buf.slice(nl + 1);
+        }
+      }
+      feed(buf);
+      if (full.trim()) return { ok: true, text: full, modelUsed: model };
+      return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+    }
+
+    const j = await res.json();
+    const text = j?.choices?.[0]?.message?.content;
+    if (typeof text === 'string' && text.trim()) return { ok: true, text, modelUsed: model };
+    return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+  } catch {
+    return { ok: false, code: 'network', message: remoteErrorFa('network') };
+  } finally {
+    clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', onAbort);
+  }
+}
+
+export type GroqPoolResult = RemoteResult & { modelUsed?: string; keyTail?: string };
+
+/**
+ * گفت‌وگو با فهرست کلیدهای Groq و چرخش خودکار — مانند استخر Gemini:
+ * سهمیهٔ کلید تمام‌شده تا شارژ بعدی کنار می‌رود، کلید نامعتبر کنار گذاشته می‌شود.
+ */
+export async function askGroqWithKeys(
+  turns: ChatTurn[],
+  keys: string[],
+  opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
+): Promise<GroqPoolResult> {
+  const pool = (keys || []).map((k) => (k || '').trim()).filter(Boolean);
+  const eligible = pool.filter(isGroqKeyEligible);
+
+  if (!pool.length) return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+  if (!eligible.length) {
+    const anyLimit = pool.some((k) => groqKeyState(k).status === 'limit');
+    return anyLimit
+      ? { ok: false, code: 'limit', message: 'سهمیهٔ همهٔ کلیدهای Groq موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' }
+      : { ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای Groq معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' };
+  }
+
+  let sawLimit = false;
+  let sawBad = false;
+  let lastErr: RemoteErr | null = null;
+  let first = true;
+
+  for (const key of eligible) {
+    if (!first) opts?.onDelta?.('');
+    first = false;
+    const r = await askGroqAI(turns, { apiKey: key, onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
+    if (r.ok) return { ok: true, text: r.text, modelUsed: r.modelUsed, keyTail: keyTail(key) };
+    if (r.code === 'key') {
+      markGroqKeyBad(key);
+      sawBad = true;
+      lastErr = r;
+      continue;
+    }
+    if (r.code === 'limit') {
+      markGroqKeyLimit(key, r.retryAfterSec);
+      sawLimit = true;
+      lastErr = r;
+      continue;
+    }
+    lastErr = r;
+  }
+
+  if (sawLimit) return { ok: false, code: 'limit', retryAfterSec: lastErr?.retryAfterSec, message: 'سهمیهٔ کلیدهای Groq موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' };
+  if (sawBad && (!lastErr || lastErr.code === 'key')) return { ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای Groq معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' };
+  return lastErr || { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+}
+
+/* ---------------- هماهنگ‌کننده: زنجیرهٔ چندموتوره — کار معلم هرگز متوقف نمی‌شود ---------------- */
 
 export type TeacherAiResult = (RemoteOk & { engine: EngineName; note?: string; keyTail?: string }) | (RemoteErr & { engine?: EngineName });
 
 /**
- * ترتیب: اگر کلید Gemini هست، اول جمینی (سهمیهٔ بالا) با چرخش خودکار بین کلیدها؛
- * در خطای موقت/سهمیه، خودکار به موتور بدون کلید برمی‌گردد (با اعلام صادقانه).
- * فقط خطای «کلید نامعتبر» بی‌صدا fallback نمی‌شود تا معلم کلیدها را اصلاح کند.
+ * زنجیرهٔ چندموتوره: Gemini (سهمیهٔ بالا) ← Groq (موتور پشتیبان) ← موتور بدون کلید.
+ * - خطای «سهمیه/شبکه» هرگز کار معلم را متوقف نمی‌کند؛ خودکار موتور بعدی امتحان می‌شود.
+ * - فقط اگر همهٔ موتورهای کلیددار «کلید نامعتبر» داشتند، همان خطای کلید صادقانه برمی‌گردد
+ *   (بی‌صدا به موتور بدون کلید نمی‌افتیم تا معلم کلیدها را اصلاح کند).
  */
 export async function askTeacherAI(
   turns: ChatTurn[],
-  opts?: { apiKey?: string | null; apiKeys?: string[] | null; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
+  opts?: { apiKey?: string | null; apiKeys?: string[] | null; groqKeys?: string[] | null; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
 ): Promise<TeacherAiResult> {
   const keys = (opts?.apiKeys ?? (opts?.apiKey ? [opts.apiKey] : [])).map((k) => (k || '').trim()).filter(Boolean);
+  const groqKeys = (opts?.groqKeys ?? []).map((k) => (k || '').trim()).filter(Boolean);
   const askKeyless = () => askRemoteAI(turns, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
+
+  let keyErr: RemoteErr | null = null;
+  let keyErrEngine: EngineName | undefined;
+  let limitErr: RemoteErr | null = null;
 
   if (keys.length) {
     const g = await askGeminiWithKeys(turns, keys, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
     if (g.ok) return { ok: true, text: g.text, engine: 'gemini', keyTail: g.keyTail };
-    if (g.code === 'key') return { ok: false, code: 'key', message: g.message, engine: 'gemini' };
-    // خطای موقت جمینی → تلاش با موتور بدون کلید (پاک‌کردن متن نیمه‌کارهٔ جریانی)
-    opts?.onDelta?.('');
-    const p = await askKeyless();
-    if (p.ok) return { ok: true, text: p.text, engine: 'pollinations', note: 'پاسخ از موتور بدون کلید ساخته شد (سهمیهٔ کلیدهای Gemini موقتاً در دسترس نبود).' };
-    return { ok: false, code: p.code, retryAfterSec: p.retryAfterSec, message: g.code === 'limit' ? g.message : p.message, engine: 'pollinations' };
+    if (g.code === 'key') { keyErr = g; keyErrEngine = 'gemini'; }
+    else limitErr = g;
+    opts?.onDelta?.(''); // پاک‌کردن متن نیمه‌کارهٔ تلاش قبلی
   }
 
+  if (groqKeys.length) {
+    const q = await askGroqWithKeys(turns, groqKeys, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
+    if (q.ok) {
+      return {
+        ok: true,
+        text: q.text,
+        engine: 'groq',
+        keyTail: q.keyTail,
+        note: keys.length ? 'پاسخ از موتور پشتیبان Groq ساخته شد (موتور قبلی در دسترس نبود).' : undefined,
+      };
+    }
+    if (q.code === 'key') { keyErr = keyErr || q; keyErrEngine = keyErrEngine || 'groq'; }
+    else limitErr = q;
+    opts?.onDelta?.('');
+  }
+
+  // اگر همهٔ موتورهای کلیددار فقط «کلید نامعتبر» داشتند، خطای کلید را صادقانه برگردان
+  if (keyErr && !limitErr) {
+    return { ok: false, code: 'key', message: keyErr.message, engine: keyErrEngine };
+  }
+
+  // موتور بدون کلید — آخرین پله؛ هرگز به‌خاطر سهمیه کار معلم نمی‌ایستد
   const p = await askKeyless();
-  return p.ok ? { ok: true, text: p.text, engine: 'pollinations' } : { ok: false, code: p.code, retryAfterSec: p.retryAfterSec, message: p.message, engine: 'pollinations' };
+  if (p.ok) {
+    const note = keys.length || groqKeys.length
+      ? limitErr?.code === 'limit'
+        ? 'پاسخ از موتور بدون کلید ساخته شد (سهمیهٔ کلیدها موقتاً در دسترس نبود).'
+        : 'پاسخ از موتور بدون کلید ساخته شد.'
+      : undefined;
+    return { ok: true, text: p.text, engine: 'pollinations', note };
+  }
+  if (limitErr?.code === 'limit') {
+    return { ok: false, code: 'limit', retryAfterSec: limitErr.retryAfterSec ?? p.retryAfterSec, message: limitErr.message, engine: 'pollinations' };
+  }
+  return { ok: false, code: p.code, retryAfterSec: p.retryAfterSec, message: p.message, engine: 'pollinations' };
 }

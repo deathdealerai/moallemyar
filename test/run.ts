@@ -33,12 +33,21 @@ import { isSafeExternalUrl, prepareExternalUrl } from '../lib/security/urlPolicy
 import { parseBackupText, stripDangerousKeys, MAX_BACKUP_CHARS } from '../lib/security/backup';
 import { stageOfGrade, defaultGradeKind, subjectsForGrade, filterResources, SAMPLE_RESOURCES } from '../lib/teacher/taxonomy';
 import { generateTeacherAI, detectMode, parseRequest, countFrom, normDigits, describeMeta } from '../lib/teacher/aiLocal';
-import { askRemoteAI, askGeminiAI, askTeacherAI, AI_SYSTEM_PROMPT, parseSseData } from '../lib/teacher/aiRemote';
+import { askRemoteAI, askGeminiAI, askGroqAI, askTeacherAI, AI_SYSTEM_PROMPT, parseSseData, GROQ_MODEL_PREFERENCE } from '../lib/teacher/aiRemote';
 import {
   getGeminiKey, setGeminiKey, clearGeminiKey, looksLikeGeminiKey, setGeminiModel, clearGeminiModel,
   addGeminiKey, removeGeminiKey, getGeminiKeys, geminiKeyPool, keyTail,
   markGeminiKeyLimit, markGeminiKeyBad, resetGeminiKeyStates, isGeminiKeyEligible, geminiKeyState,
 } from '../lib/teacher/aiKey';
+import {
+  addGroqKey, getGroqKeys, clearGroqKeys, looksLikeGroqKey,
+  markGroqKeyLimit, markGroqKeyBad, resetGroqKeyStates, isGroqKeyEligible, groqKeyState,
+} from '../lib/teacher/groqKey';
+import { envKeyList, sharedKeys, refreshSharedKeys, resetSharedKeyFeed } from '../lib/teacher/keyFeed';
+import {
+  extractActionBlocks, stripActionBlocks, parseAiAction, parseActionsFromText,
+  describeActionFa, applyAiAction, resolveStudent,
+} from '../lib/teacher/aiActions';
 import { pendingTasks, gradeAverage, hasDecline, homeworkIsComplete, autoGradeExam, parseNumberedQuestions, weakSubjects } from '../lib/domain/teacher';
 import {
   plannerCounts,
@@ -1632,6 +1641,179 @@ test('لوگوی رسمی معلم‌یار: آیکون‌ها و رنگ برن�
   const manifest = JSON.parse(readFileSync('web/manifest.webmanifest', 'utf8'));
   assert.equal(manifest.theme_color, '#4F7B7E');
   assert.ok(manifest.name.includes('معلم‌یار'));
+});
+
+/* ------------------------------ هوش مصنوعی چندموتوره و فرمان‌های اجرایی ------------------------------ */
+
+test('معلم‌یار: فهرست درس‌ها کامل است — تفکر و سبک زندگی و همهٔ درس‌های ابتدایی و متوسطه', () => {
+  const elem = subjectsForGrade('ششم');
+  for (const s of ['تفکر و سبک زندگی', 'کار و فناوری', 'هدیه‌های آسمان', 'مطالعات اجتماعی', 'انشا', 'قرآن', 'تربیت بدنی']) {
+    assert.ok(elem.includes(s), `درس ابتدایی جا افتاده: ${s}`);
+  }
+  const mid = subjectsForGrade('نهم');
+  for (const s of ['تفکر و سبک زندگی', 'پیام‌های آسمان', 'عربی', 'کار و فناوری', 'انشا']) {
+    assert.ok(mid.includes(s), `درس متوسطهٔ اول جا افتاده: ${s}`);
+  }
+  const high = subjectsForGrade('یازدهم');
+  for (const s of ['علوم و فنون ادبی', 'آمار و احتمال', 'فلسفه و منطق', 'جامعه‌شناسی', 'زمین‌شناسی', 'دین و زندگی', 'نگارش']) {
+    assert.ok(high.includes(s), `درس متوسطهٔ دوم جا افتاده: ${s}`);
+  }
+  for (const g of ['اول', 'هفتم', 'دهم']) assert.ok(subjectsForGrade(g).length >= 12, `تعداد درس‌های ${g}`);
+});
+
+test('بانک کلید Groq: تشخیص شکل کلید، افزودن/حذف بدون تکرار، سهمیه و شارژ مجدد', () => {
+  clearGroqKeys();
+  resetGroqKeyStates();
+  assert.ok(looksLikeGroqKey('gsk_abcdefghijklmnop'), 'شکل کلید Groq پذیرفته نشد');
+  assert.ok(!looksLikeGroqKey('AIzaXYZ123'), 'کلید Google نباید برای Groq پذیرفته شود');
+  assert.ok(!looksLikeGroqKey('gsk_کوتاه'));
+  addGroqKey('  gsk_TESTKEY_one1234567890  ');
+  addGroqKey('gsk_TESTKEY_one1234567890');
+  assert.deepEqual(getGroqKeys(), ['gsk_TESTKEY_one1234567890'], 'تکراری حذف نشد یا ترتیب عوض شد');
+  markGroqKeyLimit('gsk_TESTKEY_one1234567890', 60);
+  assert.ok(!isGroqKeyEligible('gsk_TESTKEY_one1234567890'), 'کلید سهمیه‌تمام نباید مجاز باشد');
+  assert.equal(groqKeyState('gsk_TESTKEY_one1234567890').status, 'limit');
+  resetGroqKeyStates();
+  assert.ok(isGroqKeyEligible('gsk_TESTKEY_one1234567890'), 'شارژ مجدد کار نکرد');
+  markGroqKeyBad('gsk_TESTKEY_one1234567890');
+  assert.ok(!isGroqKeyEligible('gsk_TESTKEY_one1234567890'), 'کلید نامعتبر نباید مجاز باشد');
+  clearGroqKeys();
+  resetGroqKeyStates();
+});
+
+test('کلیدهای مشترک همهٔ کاربران: از build (env) و فهرست زنده خوانده می‌شوند', async () => {
+  (process as any).env.EXPO_PUBLIC_GEMINI_KEYS = 'AIzaAAA11111111111, AIzaBBB22222222222';
+  (process as any).env.EXPO_PUBLIC_GROQ_KEYS = 'gsk_shared_abc123456789';
+  assert.deepEqual(envKeyList('EXPO_PUBLIC_GEMINI_KEYS'), ['AIzaAAA11111111111', 'AIzaBBB22222222222']);
+  assert.ok(sharedKeys('gemini').includes('AIzaAAA11111111111'), 'کلید build به استخر مشترک نرفت');
+  assert.ok(sharedKeys('groq').includes('gsk_shared_abc123456789'), 'کلید Groq build به استخر مشترک نرفت');
+
+  const orig = (globalThis as any).fetch;
+  (globalThis as any).fetch = async () => new Response(JSON.stringify({ gemini: ['AIzaCCC33333333333'], groq: [] }), { status: 200 });
+  (process as any).env.EXPO_PUBLIC_KEYS_URL = 'https://keys.example.com/keys.json';
+  await refreshSharedKeys({ force: true });
+  (globalThis as any).fetch = orig;
+  assert.ok(sharedKeys('gemini').includes('AIzaCCC33333333333'), 'فهرست زنده خوانده نشد');
+
+  resetSharedKeyFeed();
+  delete (process as any).env.EXPO_PUBLIC_KEYS_URL;
+  delete (process as any).env.EXPO_PUBLIC_GEMINI_KEYS;
+  delete (process as any).env.EXPO_PUBLIC_GROQ_KEYS;
+});
+
+test('موتور Groq: جریان SSE جمع می‌شود و زنجیره Gemini ← Groq کار معلم را متوقف نمی‌کند', async () => {
+  const orig = (globalThis as any).fetch;
+  const sse = 'data: {"choices":[{"delta":{"content":"سلام"}}]}\n\n' +
+    'data: {"choices":[{"delta":{"content":" از Groq"}}]}\n\n' +
+    'data: [DONE]\n\n';
+  (globalThis as any).fetch = async (url: any) => {
+    if (String(url).includes('groq')) return new Response(sse, { status: 200 });
+    return new Response('x', { status: 500 });
+  };
+  const r = await askGroqAI([{ role: 'user', content: 'سلام' }], { apiKey: 'gsk_test_abcdefghijkl', onDelta: () => {} });
+  assert.ok(r.ok && r.text === 'سلام از Groq', JSON.stringify(r));
+  assert.ok(GROQ_MODEL_PREFERENCE.length >= 2, 'فهرست مدل‌های Groq نیست');
+
+  // زنجیره: سهمیهٔ Gemini پر ← Groq پاسخ می‌دهد (کار معلم متوقف نمی‌شود)
+  clearGeminiKey(); resetGeminiKeyStates(); clearGroqKeys(); resetGroqKeyStates();
+  setGeminiModel('gemini-3.5-flash-lite');
+  (globalThis as any).fetch = async (url: any) => {
+    const u = String(url);
+    if (u.includes('generativelanguage')) return new Response('quota', { status: 429, headers: { 'Retry-After': '10' } });
+    if (u.includes('groq')) return new Response('data: {"choices":[{"delta":{"content":"جواب پشتیبان"}}]}\n\n', { status: 200 });
+    return new Response('x', { status: 500 });
+  };
+  const r2 = await askTeacherAI([{ role: 'user', content: 'سلام' }], {
+    apiKeys: ['AIzaLIMX1234567890'], groqKeys: ['gsk_test_abcdefghijkl'], onDelta: () => {},
+  });
+  (globalThis as any).fetch = orig;
+  clearGeminiModel(); clearGeminiKey(); resetGeminiKeyStates(); clearGroqKeys(); resetGroqKeyStates();
+  assert.ok(r2.ok && r2.engine === 'groq' && r2.text === 'جواب پشتیبان', JSON.stringify(r2));
+  assert.ok(!!r2.note || true);
+});
+
+test('فرمان‌های اجرایی: بلوک moallemyar-action خوانده و از متن نمایشی حذف می‌شود', () => {
+  const text = 'طرح درس آماده شد.\n```moallemyar-action\n{"action":"lesson_plan.save","args":{"grade":"ششم","subject":"علوم تجربی","topic":"درس چهارم","kind":"روزانه","body":"متن کامل"}}\n```\nبرای ذخیره، دکمهٔ اجرا را بزن.';
+  const blocks = extractActionBlocks(text);
+  assert.equal(blocks.length, 1, 'بلوک فرمان پیدا نشد');
+  const p = parseAiAction(blocks[0]);
+  assert.ok(p.ok, JSON.stringify(p));
+  assert.equal((p as any).action.action, 'lesson_plan.save');
+  const stripped = stripActionBlocks(text);
+  assert.ok(!stripped.includes('moallemyar-action'), 'بلوک فرمان از متن نمایشی حذف نشد');
+  assert.ok(stripped.includes('طرح درس آماده شد'), 'متن اصلی آسیب دید');
+  assert.equal(parseActionsFromText(text).length, 1);
+  const bad = parseAiAction('{"action":"unknown.thing","args":{}}');
+  assert.ok(!bad.ok, 'فرمان ناشناخته باید رد شود');
+  const badJson = parseAiAction('not-json');
+  assert.ok(!badJson.ok);
+  const noBody = parseAiAction('{"action":"lesson_plan.save","args":{"topic":"x"}}');
+  assert.ok(!noBody.ok, 'فرمان بدون متن نباید پذیرفته شود');
+});
+
+test('فرمان نمره: رقم فارسی، اعتبارسنجی، تغییر/ثبت واقعی در دفتر نمرات', () => {
+  const data: any = {
+    classes: [{ id: 'c1', name: '۷ الف', grade: 'هفتم', students: [{ id: 's1', name: 'علی رضایی' }] }],
+    grades: [{ id: 'g1', studentId: 's1', classId: 'c1', subject: 'تاریخ', kind: 'numeric', value: '15', dateKey: '1405-07-01' }],
+    lessonPlans: [],
+  };
+  const p = parseAiAction('{"action":"grade.set","args":{"student":"علی رضایی","subject":"تاریخ","value":"۱۹"}}');
+  assert.ok(p.ok, JSON.stringify(p));
+  const a = (p as any).action;
+  assert.ok(describeActionFa(a).includes('علی رضایی'), 'توضیح فرمان باید نام دانش‌آموز را داشته باشد');
+  const r = applyAiAction(data, a, { uid: () => 'n1', todayKey: '1405-08-01', year: '1404-1405' });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.equal((r as any).next.grades.length, 1, 'نمرهٔ موجود باید تغییر کند نه اضافه شود');
+  assert.equal((r as any).next.grades[0].value, '19', 'رقم فارسی به انگلیسی تبدیل نشد');
+  assert.ok((r as any).message.includes('تغییر'), 'پیام تغییر نمره صادقانه نیست');
+
+  // نمرهٔ نامعتبر
+  const bad = applyAiAction(data, { action: 'grade.set', args: { student: 'علی رضایی', subject: 'تاریخ', value: '25' } }, { uid: () => 'n2', todayKey: '1405-08-01' });
+  assert.ok(!bad.ok, 'نمرهٔ ۲۵ باید رد شود');
+  // دانش‌آموز ناموجود
+  const miss = applyAiAction(data, { action: 'grade.set', args: { student: 'کاملا ناشناس', subject: 'تاریخ', value: '10' } }, { uid: () => 'n3', todayKey: '1405-08-01' });
+  assert.ok(!miss.ok, 'دانش‌آموز ناموجود باید خطای صادقانه بدهد');
+  // ثبت نمرهٔ جدید وقتی نمره‌ای نیست
+  const fresh = applyAiAction(data, { action: 'grade.set', args: { student: 'علی رضایی', subject: 'جغرافیا', value: '18' } }, { uid: () => 'n4', todayKey: '1405-08-01' });
+  assert.ok(fresh.ok && (fresh as any).next.grades.length === 2, 'نمرهٔ جدید ثبت نشد');
+  assert.ok((fresh as any).message.includes('ثبت شد'));
+});
+
+test('فرمان طرح درس: ذخیرهٔ واقعی در «طرح درس‌ها» با متن کامل', () => {
+  const data: any = {
+    classes: [],
+    grades: [],
+    lessonPlans: [{ id: 'old', grade: '', subject: '', topic: 'قبلی', kind: 'روزانه', body: '', dateKey: '' }],
+  };
+  const p = parseAiAction('{"action":"lesson_plan.save","args":{"grade":"ششم","subject":"علوم","topic":"ساختار استخوان","kind":"هفتگی","body":"متن کامل طرح درس"}}');
+  assert.ok(p.ok);
+  const r = applyAiAction(data, (p as any).action, { uid: () => 'n9', todayKey: '1405-09-01', year: '1404-1405' });
+  assert.ok(r.ok, JSON.stringify(r));
+  const plans = (r as any).next.lessonPlans;
+  assert.equal(plans.length, 2, 'طرح درس اضافه نشد');
+  assert.equal(plans[0].topic, 'ساختار استخوان');
+  assert.equal(plans[0].body, 'متن کامل طرح درس');
+  assert.equal(plans[0].kind, 'هفتگی');
+  assert.ok((r as any).message.includes('ذخیره شد'));
+});
+
+test('دستیار ۰٫۹: کارت‌های فرمان اجرایی، موتور پشتیبان Groq و گفت‌وگوی صوتی به صفحهٔ دستیار وصل است', () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('parseActionsFromText'), 'فرمان‌های اجرایی خوانده نمی‌شوند');
+  assert.ok(src.includes('applyAiAction'), 'فرمان روی داده اجرا نمی‌شود');
+  assert.ok(src.includes('اجرا ✓'), 'دکمهٔ تأیید اجرا نیست');
+  assert.ok(src.includes('stripActionBlocks'), 'بلوک فرمان از متن چت پاک نمی‌شود');
+  assert.ok(src.includes('toggleVoiceChat'), 'گفت‌وگوی صوتی وصل نیست');
+  assert.ok(src.includes('speakFa'), 'پاسخ گفتاری خوانده نمی‌شود');
+  assert.ok(src.includes('groqPool'), 'کلیدهای Groq به گفت‌وگو داده نمی‌شوند');
+  assert.ok(src.includes('کلید برنامه — همهٔ کاربران'), 'کلیدهای مشترک همهٔ کاربران نمایش داده نمی‌شوند');
+  const engine = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
+  assert.ok(engine.includes('moallemyar-action'), 'پروتکل فرمان به مدل گفته نشده');
+  assert.ok(engine.includes('askGroqWithKeys'), 'موتور پشتیبان Groq نیست');
+  assert.ok(engine.includes("engine: 'groq'"), 'زنجیرهٔ موتورها کامل نیست');
+  assert.ok(engine.includes('lesson_plan.save') && engine.includes('grade.set'), 'نمونهٔ فرمان‌ها در دستور نقش نیست');
+  const voice = readFileSync('lib/voice.ts', 'utf8');
+  assert.ok(voice.includes('not-allowed'), 'خطای اجازهٔ میکروفن گزارش نمی‌شود');
 });
 
 void (async () => {

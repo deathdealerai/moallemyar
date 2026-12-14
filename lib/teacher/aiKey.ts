@@ -5,6 +5,8 @@
  * هرگز در مخزن عمومی GitHub یا نسخهٔ پشتیبان داده‌ها ذخیره نمی‌شوند.
  */
 
+import { sharedKeys } from './keyFeed';
+
 const LS_KEYS = 'moallemyar.gemini.keys';
 const LS_KEY_STATE = 'moallemyar.gemini.keyState';
 const LS_KEY = 'moallemyar.gemini.key'; // تک‌کلید قدیمی — مهاجرت داده می‌شود
@@ -97,9 +99,9 @@ export function removeGeminiKey(key: string) {
   saveKeys(loadKeys().filter((x) => x !== key));
 }
 
-/** استخر چرخش: کلیدهای شخصی + کلید پیش‌فرض برنامه (بدون تکرار) */
+/** استخر چرخش: کلیدهای شخصی + کلیدهای مشترک برنامه برای همهٔ کاربران (بدون تکرار) */
 export function geminiKeyPool(): string[] {
-  const all = [...loadKeys(), envGeminiKey()].map((k) => (k || '').trim()).filter(Boolean);
+  const all = [...loadKeys(), ...sharedKeys('gemini')].map((k) => (k || '').trim()).filter(Boolean);
   return [...new Set(all)];
 }
 

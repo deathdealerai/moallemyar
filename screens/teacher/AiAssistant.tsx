@@ -21,9 +21,16 @@ import { parseNumberedQuestions } from '../../lib/domain/teacher';
 import { todayKeyJ, toFa } from '../../lib/persian';
 import { askTeacherAI, type ChatTurn, type EngineName } from '../../lib/teacher/aiRemote';
 import {
-  geminiKeyPool, getGeminiKeys, addGeminiKey, removeGeminiKey, looksLikeGeminiKey, envGeminiKey,
+  geminiKeyPool, getGeminiKeys, addGeminiKey, removeGeminiKey, looksLikeGeminiKey,
   keyTail, resetGeminiKeyStates, geminiKeyState,
 } from '../../lib/teacher/aiKey';
+import {
+  addGroqKey, getGroqKeys, removeGroqKey, looksLikeGroqKey, groqKeyPool,
+  resetGroqKeyStates, groqKeyState,
+} from '../../lib/teacher/groqKey';
+import { sharedKeys, refreshSharedKeys } from '../../lib/teacher/keyFeed';
+import { parseActionsFromText, describeActionFa, applyAiAction, stripActionBlocks, type AiAction } from '../../lib/teacher/aiActions';
+import { speakFa, stopSpeak, isTtsSupported } from '../../lib/tts';
 import { generateTeacherAI, parseRequest, type AiMeta } from '../../lib/teacher/aiLocal';
 import { startVoice, isVoiceSupported, voiceErrorFa, type VoiceHandle } from '../../lib/voice';
 import { copyText } from '../../lib/clipboard';
@@ -63,12 +70,23 @@ export function AiAssistant() {
   const [keyInput, setKeyInput] = useState('');
   const [keyVer, setKeyVer] = useState(0);
   const pool = useMemo(() => geminiKeyPool(), [keyVer]);
+  const groqPool = useMemo(() => groqKeyPool(), [keyVer]);
   const personalKeys = useMemo(() => getGeminiKeys(), [keyVer]);
-  const hasKey = pool.length > 0;
+  const personalGroq = useMemo(() => getGroqKeys(), [keyVer]);
+  const sharedGemini = useMemo(() => sharedKeys('gemini'), [keyVer]);
+  const sharedGroq = useMemo(() => sharedKeys('groq'), [keyVer]);
+  const hasKey = pool.length > 0 || groqPool.length > 0;
   const [listening, setListening] = useState(false);
+  const [voiceChat, setVoiceChat] = useState(false);
+  const voiceChatRef = useRef(false);
+  const listeningRef = useRef(false);
+  const gotVoiceRef = useRef(false);
+  const busyRef = useRef(false);
   const handleRef = useRef<VoiceHandle | null>(null);
   const voiceOk = isVoiceSupported();
   const historyRef = useRef<ChatTurn[]>([]);
+  const sendRef = useRef<() => void>(() => {});
+  const [actionState, setActionState] = useState<Record<string, { status: 'done' | 'error' | 'canceled'; msg?: string }>>({});
   const scrollRef = useRef<ScrollView>(null);
 
   const tGreeting = useTourTarget('ai-modes');
@@ -81,14 +99,30 @@ export function AiAssistant() {
     return () => clearTimeout(t);
   }, [messages.length]);
 
+  // کلیدهای مشترک همهٔ کاربران (تعبیه‌شده در نسخه یا فهرست زنده) — بی‌صدا و بدون وقفه
+  useEffect(() => {
+    refreshSharedKeys().then(() => setKeyVer((v) => v + 1)).catch(() => {});
+  }, []);
+
   /* ---------------- گفت‌وگو با هوش مصنوعی واقعی ---------------- */
+
+  /** پاسخ گفتاری در حالت «گفت‌وگوی صوتی» — پس از پایان خواندن، دوباره گوش می‌دهد */
+  const speakReply = (text: string) => {
+    if (!voiceChatRef.current) return;
+    if (!isTtsSupported()) { flash('پاسخ گفتاری روی این دستگاه/مرورگر پشتیبانی نمی‌شود؛ متن را بخوان.'); return; }
+    speakFa(text, () => {
+      if (voiceChatRef.current && !busyRef.current) startListening(true);
+    });
+  };
 
   const runAssistant = async (prompt: string, keyless = false) => {
     const aid = uid();
+    busyRef.current = true;
     setBusy(true);
     setMessages((m) => [...m, { id: aid, role: 'assistant', text: '', prompt, status: 'pending' }]);
     const res = await askTeacherAI(historyRef.current, {
       apiKeys: keyless ? [] : pool,
+      groqKeys: keyless ? [] : groqPool,
       onDelta: (full) => setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: full } : x))),
     });
     if (res.ok) {
@@ -96,12 +130,16 @@ export function AiAssistant() {
       setMessages((m) => m.map((x) => (x.id === aid ? {
         ...x, text: res.text, status: 'done' as const, engine: res.engine, note: res.note, keyTail: res.keyTail,
       } : x)));
+      busyRef.current = false;
+      setBusy(false);
+      speakReply(res.text);
     } else {
       setMessages((m) => m.map((x) => (x.id === aid ? {
         ...x, text: res.message, status: 'error' as const, errorCode: res.code, retryAfterSec: res.retryAfterSec, engine: res.engine,
       } : x)));
+      busyRef.current = false;
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   const send = () => {
@@ -113,6 +151,7 @@ export function AiAssistant() {
     historyRef.current = [...historyRef.current, { role: 'user', content: t }];
     runAssistant(t);
   };
+  sendRef.current = send;
 
   const retry = (m: ChatMsg) => {
     if (busy) return;
@@ -136,27 +175,38 @@ export function AiAssistant() {
 
   const saveKey = () => {
     const k = keyInput.trim();
-    if (!looksLikeGeminiKey(k)) { flash('شکل کلید درست نیست؛ کلید Google با AIza یا AQ شروع می‌شود.'); return; }
-    addGeminiKey(k);
-    setKeyInput('');
-    setKeyVer((v) => v + 1);
-    flash('کلید به بانک اضافه شد ✓ در چرخش خودکار قرار گرفت.');
+    if (looksLikeGroqKey(k)) {
+      addGroqKey(k);
+      setKeyInput('');
+      setKeyVer((v) => v + 1);
+      flash('کلید Groq به بانک اضافه شد ✓ در چرخش خودکار قرار گرفت.');
+      return;
+    }
+    if (looksLikeGeminiKey(k)) {
+      addGeminiKey(k);
+      setKeyInput('');
+      setKeyVer((v) => v + 1);
+      flash('کلید Gemini به بانک اضافه شد ✓ در چرخش خودکار قرار گرفت.');
+      return;
+    }
+    flash('شکل کلید درست نیست؛ کلید Google با AIza/AQ و کلید Groq با gsk_ شروع می‌شود.');
   };
 
-  const removeKey = (key: string) => {
-    removeGeminiKey(key);
+  const removeKey = (key: string, bank: 'gemini' | 'groq') => {
+    if (bank === 'groq') removeGroqKey(key);
+    else removeGeminiKey(key);
     setKeyVer((v) => v + 1);
     flash('کلید حذف شد.');
   };
 
   const rechargeAll = () => {
     resetGeminiKeyStates();
-    setKeyVer((v) => v + 1);
+    resetGroqKeyStates();
+    refreshSharedKeys({ force: true }).finally(() => setKeyVer((v) => v + 1));
     flash('همهٔ کلیدها شارژ شدند و دوباره در چرخش قرار گرفتند ✓');
   };
 
-  const keyStatusFa = (key: string): { label: string; color: string } => {
-    const st = geminiKeyState(key);
+  const keyStatusFa = (st: { status: string; retryAt?: number }): { label: string; color: string } => {
     if (st.status === 'bad') return { label: 'نامعتبر', color: theme.danger };
     if (st.status === 'limit' && st.retryAt && Date.now() < st.retryAt) {
       const min = Math.max(1, Math.ceil((st.retryAt - Date.now()) / 60000));
@@ -165,15 +215,60 @@ export function AiAssistant() {
     return { label: 'فعال', color: theme.success };
   };
 
-  const toggleVoice = () => {
-    if (listening) { handleRef.current?.stop(); setListening(false); return; }
+  /** شروع گوش‌دادن — در حالت «گفت‌وگوی صوتی» پس از پایان گفتارِ معلم، خودکار ارسال می‌شود */
+  const startListening = (auto = false) => {
+    if (busyRef.current || listeningRef.current) return;
     if (!voiceOk) { flash('تشخیص صوت روی این دستگاه/مرورگر فعال نیست؛ متن را بنویس.'); return; }
+    gotVoiceRef.current = false;
+    stopSpeak();
     const h = startVoice(
-      (text) => setInput(text),
-      () => setListening(false),
-      (code) => { setListening(false); flash(voiceErrorFa(code)); },
+      (text) => { gotVoiceRef.current = true; setInput(text); },
+      () => {
+        setListening(false);
+        listeningRef.current = false;
+        if (voiceChatRef.current && gotVoiceRef.current) {
+          setTimeout(() => sendRef.current(), 250); // ارسال خودکار در گفت‌وگوی صوتی
+        }
+      },
+      (code) => {
+        setListening(false);
+        listeningRef.current = false;
+        flash(voiceErrorFa(code));
+        if (voiceChatRef.current) { setVoiceChat(false); voiceChatRef.current = false; }
+      },
     );
-    if (h) { handleRef.current = h; setListening(true); flash('گوش می‌دهم… درخواستت را بگو 🎙️'); }
+    if (h) {
+      handleRef.current = h;
+      listeningRef.current = true;
+      setListening(true);
+      if (!auto) flash('گوش می‌دهم… درخواستت را بگو 🎙️');
+    } else {
+      flash('تشخیص صوت شروع نشد؛ متن را بنویس.');
+    }
+  };
+
+  const toggleVoice = () => {
+    if (listening) { handleRef.current?.stop(); setListening(false); listeningRef.current = false; return; }
+    startListening(false);
+  };
+
+  const toggleVoiceChat = () => {
+    const on = !voiceChat;
+    setVoiceChat(on);
+    voiceChatRef.current = on;
+    stopSpeak();
+    if (on) {
+      if (!voiceOk) {
+        flash('تشخیص صوت روی این دستگاه/مرورگر فعال نیست؛ متن را بنویس.');
+        setVoiceChat(false);
+        voiceChatRef.current = false;
+        return;
+      }
+      flash('گفت‌وگوی صوتی روشن شد؛ درخواستت را بگو و پاسخ را بشنو 🎙️');
+      startListening(true);
+    } else {
+      flash('گفت‌وگوی صوتی خاموش شد.');
+    }
   };
 
   /* ---------------- تأیید و ذخیرهٔ خروجی ---------------- */
@@ -259,6 +354,104 @@ export function AiAssistant() {
       }, ...(d.plans || [])],
     }));
     flash('به «کارهای من» اضافه شد ✓');
+  };
+
+  /* ---------------- فرمان‌های اجرایی هوش مصنوعی (با تأیید معلم) ---------------- */
+
+  const runAction = (m: ChatMsg, a: AiAction, idx: number) => {
+    const key = `${m.id}:${idx}`;
+    const r = applyAiAction(data, a, { uid, todayKey: todayKeyJ(), year: data.academicYear });
+    if (r.ok) {
+      update(() => r.next);
+      setActionState((s) => ({ ...s, [key]: { status: 'done', msg: r.message } }));
+      flash(r.message);
+    } else {
+      setActionState((s) => ({ ...s, [key]: { status: 'error', msg: r.message } }));
+      flash(r.message);
+    }
+  };
+
+  const renderActions = (m: ChatMsg) => {
+    const acts = parseActionsFromText(m.text);
+    if (!acts.length) return null;
+    return (
+      <View style={{ gap: 8, marginTop: 6 }}>
+        {acts.map((a, i) => {
+          const key = `${m.id}:${i}`;
+          const st = actionState[key];
+          return (
+            <View key={key} style={{ backgroundColor: theme.primarySoft, borderRadius: 14, padding: 11, gap: 8, borderWidth: 1, borderColor: theme.primary + '33' }}>
+              <Row gap={6} style={{ alignItems: 'flex-start' }}>
+                <Ionicons name="flash-outline" size={15} color={theme.primary} style={{ marginTop: 2 }} />
+                <T size={12} weight="800" color={theme.primary} style={{ flex: 1, textAlign: 'right', lineHeight: 21 }}>{describeActionFa(a)}</T>
+              </Row>
+              {st?.status === 'done' ? (
+                <Row gap={5}><Ionicons name="checkmark-circle" size={15} color={theme.success} /><T size={11.5} weight="700" color={theme.success} style={{ flex: 1, textAlign: 'right' }}>{st.msg}</T></Row>
+              ) : st?.status === 'error' ? (
+                <Row gap={5}><Ionicons name="alert-circle" size={15} color={theme.danger} /><T size={11.5} weight="700" color={theme.danger} style={{ flex: 1, textAlign: 'right' }}>{st.msg}</T></Row>
+              ) : st?.status === 'canceled' ? (
+                <T size={11.5} weight="700" color={theme.muted} style={{ textAlign: 'right' }}>انصراف داده شد؛ تغییری در برنامه داده نشد.</T>
+              ) : (
+                <Row gap={8}>
+                  <Pressable onPress={() => runAction(m, a, i)} accessibilityLabel="اجرای فرمان"
+                    style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                    <Ionicons name="play" size={13} color="#fff" /><T size={11.5} weight="800" color="#fff">اجرا ✓</T>
+                  </Pressable>
+                  <Pressable onPress={() => setActionState((s) => ({ ...s, [key]: { status: 'canceled' } }))} accessibilityLabel="انصراف از فرمان"
+                    style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                    <Ionicons name="close" size={13} color={theme.subtext} /><T size={11.5} weight="700" color={theme.subtext}>انصراف</T>
+                  </Pressable>
+                </Row>
+              )}
+            </View>
+          );
+        })}
+      </View>
+    );
+  };
+
+  /** ردیف‌های کلیدهای یک بانک — کلیدهای مشترک برنامه (همهٔ کاربران) + کلیدهای شخصی این دستگاه */
+  const bankRows = (bank: 'gemini' | 'groq') => {
+    const shared = bank === 'gemini' ? sharedGemini : sharedGroq;
+    const personal = (bank === 'gemini' ? personalKeys : personalGroq).filter((k) => !shared.includes(k));
+    const stateOf = (k: string) => (bank === 'groq' ? groqKeyState(k) : geminiKeyState(k));
+    return (
+      <>
+        {shared.map((k) => {
+          const st = keyStatusFa(stateOf(k));
+          return (
+            <Row key={`s-${bank}-${k}`} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.primarySoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
+              <Row gap={6}>
+                <Ionicons name="key-outline" size={14} color={theme.primary} />
+                <T size={11.5} weight="700" color={theme.primary} style={{ textAlign: 'left' }}>{keyTail(k)}</T>
+                <Pill label="کلید برنامه — همهٔ کاربران" color={theme.primary} bg={theme.primary + '18'} />
+                <Pill label={st.label} color={st.color} bg={st.color + '18'} />
+              </Row>
+            </Row>
+          );
+        })}
+        {personal.map((k) => {
+          const st = keyStatusFa(stateOf(k));
+          return (
+            <Row key={`p-${bank}-${k}`} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.cardAlt, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
+              <Row gap={6}>
+                <Ionicons name="key-outline" size={14} color={theme.subtext} />
+                <T size={11.5} weight="700" color={theme.text} style={{ textAlign: 'left' }}>{keyTail(k)}</T>
+                <Pill label={st.label} color={st.color} bg={st.color + '18'} />
+              </Row>
+              <Pressable onPress={() => removeKey(k, bank)} hitSlop={8} accessibilityLabel={`حذف کلید ${keyTail(k)}`}>
+                <Ionicons name="trash-outline" size={15} color={theme.danger} />
+              </Pressable>
+            </Row>
+          );
+        })}
+        {!shared.length && !personal.length && (
+          <T size={11} color={theme.muted} style={{ textAlign: 'right' }}>
+            {bank === 'gemini' ? 'هنوز کلید Gemini در چرخش نیست.' : 'هنوز کلید Groq در چرخش نیست (اختیاری — موتور پشتیبان).'}
+          </T>
+        )}
+      </>
+    );
   };
 
   /* ---------------- رندر پیام‌ها ---------------- */
@@ -354,12 +547,14 @@ export function AiAssistant() {
           </Row>
         ) : (
           <>
-            <T size={13.5} color={theme.text} style={{ lineHeight: 26, textAlign: 'right' }} selectable>{m.text}</T>
+            <T size={13.5} color={theme.text} style={{ lineHeight: 26, textAlign: 'right' }} selectable>{stripActionBlocks(m.text)}</T>
             {m.status === 'pending' && <T size={11} color={theme.muted}>▍</T>}
             {m.status === 'done' && m.engine === 'gemini' && <Row gap={5}><Pill label="Google Gemini" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
+            {m.status === 'done' && m.engine === 'groq' && <Row gap={5}><Pill label="Groq — موتور پشتیبان" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
             {m.status === 'done' && m.engine === 'pollinations' && <Pill label="موتور بدون کلید" color={theme.accent} bg={theme.accent + '1A'} />}
             {!!m.note && <T size={10.5} color={theme.muted} style={{ lineHeight: 18 }}>{m.note}</T>}
             {m.status === 'offline' && <Pill label="پاسخ آفلاین — بدون هوش مصنوعی" color={theme.warning} bg={theme.warning + '1A'} />}
+            {m.status === 'done' && renderActions(m)}
             {(m.status === 'done' || m.status === 'offline') && renderFooter(m)}
           </>
         )}
@@ -373,7 +568,7 @@ export function AiAssistant() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="دستیار هوشمند" subtitle={`گفت‌وگوی آنلاین با هوش مصنوعی واقعی${data.profile?.teacherName ? ` • ${data.profile.teacherName}` : ''}`} />
 
-      {/* پنل بانک کلیدهای هوش مصنوعی — چرخش خودکار؛ کلیدها فقط روی همین دستگاه */}
+      {/* پنل بانک کلیدهای هوش مصنوعی — چرخش خودکار بین Gemini ← Groq؛ کلیدهای شخصی فقط روی همین دستگاه */}
       {showEngine && (
         <View style={{ marginHorizontal: gutter, marginTop: 10, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 12, gap: 9, maxWidth: 640, alignSelf: 'center', width: '100%' }}>
           <Row gap={7} style={{ justifyContent: 'space-between' }}>
@@ -387,41 +582,23 @@ export function AiAssistant() {
           </Row>
           <T size={11.5} color={theme.subtext} style={{ lineHeight: 21, textAlign: 'right' }}>
             {hasKey
-              ? `✅ ${toFa(pool.length)} کلید در چرخش خودکار است؛ اگر سهمیهٔ یکی تمام شود، خودکار کلید بعدی فعال می‌شود و با «شارژ» سهمیه‌ها دوباره برمی‌گردند.`
-              : 'الان از «موتور بدون کلید» با سهمیهٔ محدود استفاده می‌شود. کلیدهای رایگان Google Gemini را اضافه کن تا سهمیهٔ بسیار بالاتری داشته باشی.'}
+              ? `✅ ${toFa(pool.length + groqPool.length)} کلید در چرخش خودکار است (Gemini ← Groq ← موتور بدون کلید). اگر سهمیهٔ موتوری پر شود، خودکار موتور بعدی فعال می‌شود و کار تو متوقف نمی‌شود.`
+              : 'الان از «موتور بدون کلید» با سهمیهٔ محدود استفاده می‌شود. کلیدهای رایگان Google Gemini یا Groq را اضافه کن تا سهمیهٔ بسیار بالاتری داشته باشی.'}
           </T>
 
-          {/* کلیدها */}
-          {!!envGeminiKey() && (
-            <Row gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.primarySoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
-              <Row gap={6}>
-                <Ionicons name="key-outline" size={14} color={theme.primary} />
-                <T size={11.5} weight="700" color={theme.primary} style={{ textAlign: 'left' }}>{keyTail(envGeminiKey())}</T>
-                <Pill label="کلید پیش‌فرض برنامه" color={theme.primary} bg={theme.primary + '18'} />
-              </Row>
-            </Row>
-          )}
-          {personalKeys.map((k) => {
-            const st = keyStatusFa(k);
-            return (
-              <Row key={k} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.cardAlt, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
-                <Row gap={6}>
-                  <Ionicons name="key-outline" size={14} color={theme.subtext} />
-                  <T size={11.5} weight="700" color={theme.text} style={{ textAlign: 'left' }}>{keyTail(k)}</T>
-                  <Pill label={st.label} color={st.color} bg={st.color + '18'} />
-                </Row>
-                <Pressable onPress={() => removeKey(k)} hitSlop={8} accessibilityLabel={`حذف کلید ${keyTail(k)}`}>
-                  <Ionicons name="trash-outline" size={15} color={theme.danger} />
-                </Pressable>
-              </Row>
-            );
-          })}
+          {/* Google Gemini */}
+          <Row gap={6}><Ionicons name="logo-google" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>Google Gemini — موتور اصلی</T></Row>
+          {bankRows('gemini')}
+
+          {/* Groq */}
+          <Row gap={6}><Ionicons name="flash-outline" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>Groq — موتور پشتیبان</T></Row>
+          {bankRows('groq')}
 
           {/* افزودن کلید */}
           <TextInput
             value={keyInput}
             onChangeText={setKeyInput}
-            placeholder="کلید جدید را بچسبان (AIza… یا AQ.…) و «افزودن» بزن"
+            placeholder="کلید جدید را بچسبان (AIza… / AQ.… / gsk_…) و «افزودن» بزن"
             placeholderTextColor={theme.muted}
             autoCapitalize="none"
             autoCorrect={false}
@@ -436,7 +613,7 @@ export function AiAssistant() {
             </Pressable>
           </Row>
           <T size={10.5} color={theme.muted} style={{ lineHeight: 19, textAlign: 'right' }}>
-            دریافت کلید رایگان: aistudio.google.com/apikey — با حساب گوگل، بدون کارت بانکی. می‌توانی چند کلید بسازی و همه را اینجا اضافه کنی. کلیدها فقط روی همین دستگاه ذخیره می‌شوند.
+            دریافت کلید رایگان: aistudio.google.com/apikey (Google) و console.groq.com (Groq) — با حساب کاربری، بدون کارت بانکی. کلیدهای شخصی فقط روی همین دستگاه می‌مانند؛ «کلیدهای برنامه» کلیدهایی هستند که برای همهٔ کاربرانِ نسخهٔ برنامه فعالند.
           </T>
         </View>
       )}
@@ -451,7 +628,7 @@ export function AiAssistant() {
           <Pressable onPress={() => setShowEngine((v) => !v)} accessibilityLabel="موتور هوش مصنوعی"
             style={{ flexDirection: 'row-reverse', gap: 6, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, marginTop: 6 }}>
             <Ionicons name="hardware-chip-outline" size={15} color={hasKey ? theme.success : theme.subtext} />
-            <T size={11} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? 'Google Gemini — فعال (سهمیهٔ بالا)' : 'موتور بدون کلید — افزایش سهمیه با Gemini'}</T>
+            <T size={11} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? `موتورهای کلیددار فعال${groqPool.length ? ' — Gemini + Groq' : ' — Gemini'}` : 'موتور بدون کلید — افزودن کلید برای سهمیهٔ بالا'}</T>
           </Pressable>
         </View>
       ) : (
@@ -466,10 +643,15 @@ export function AiAssistant() {
               <Ionicons name="add" size={15} color={theme.subtext} />
               <T size={11.5} weight="700" color={theme.subtext}>گفت‌وگوی جدید</T>
             </Pressable>
+            <Pressable onPress={toggleVoiceChat} accessibilityLabel="گفت‌وگوی صوتی"
+              style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: voiceChat ? theme.primarySoft : theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+              <Ionicons name={voiceChat ? 'volume-high-outline' : 'volume-mute-outline'} size={15} color={voiceChat ? theme.primary : theme.subtext} />
+              <T size={11.5} weight="700" color={voiceChat ? theme.primary : theme.subtext}>گفت‌وگوی صوتی</T>
+            </Pressable>
             <Pressable onPress={() => setShowEngine((v) => !v)} accessibilityLabel="موتور هوش مصنوعی"
               style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
               <Ionicons name="hardware-chip-outline" size={15} color={hasKey ? theme.success : theme.subtext} />
-              <T size={11.5} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? 'Gemini' : 'موتور بدون کلید'}</T>
+              <T size={11.5} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? (groqPool.length ? 'Gemini + Groq' : 'Gemini') : 'موتور بدون کلید'}</T>
             </Pressable>
           </Row>
           {messages.map((m) => (
