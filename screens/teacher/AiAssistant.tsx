@@ -41,6 +41,8 @@ export function AiAssistant() {
   const [className, setClassName] = useState('');
   const [prompt, setPrompt] = useState('');
   const [result, setResult] = useState<AiResult | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const lastPromptRef = useRef('');
   const [msg, setMsg] = useState('');
   const [listening, setListening] = useState(false);
   const handleRef = useRef<VoiceHandle | null>(null);
@@ -49,11 +51,12 @@ export function AiAssistant() {
   const subjects = useMemo(() => subjectsForGrade(grade), [grade]);
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(''), 3500); };
 
-  const run = (text?: string) => {
+  const run = (text?: string, ans?: Record<string, string>) => {
     const t = (text ?? prompt).trim();
     if (!t) { flash('اول درخواستت را بنویس یا بگو؛ مثلاً: «آزمون ۱۰ سؤالی علوم پایهٔ پنجم طراحی کن»'); return; }
     setPrompt(t);
-    setResult(generateTeacherAI(t, mode, { grade, subject, studentName: studentName.trim() || undefined, className: className.trim() || undefined, teacherName: data.profile?.teacherName || undefined }));
+    lastPromptRef.current = t;
+    setResult(generateTeacherAI(t, mode, { grade, subject, studentName: studentName.trim() || undefined, className: className.trim() || undefined, teacherName: data.profile?.teacherName || undefined, answers: ans || answers }));
   };
 
   const toggleVoice = () => {
@@ -179,6 +182,31 @@ export function AiAssistant() {
                   <Pill key={c} label={c} color={i % 2 ? theme.accent : theme.primary} bg={(i % 2 ? theme.accent : theme.primary) + '18'} />
                 ))}
               </View>
+              {!!result.clarify.length && (
+                <View style={{ borderWidth: 1, borderColor: theme.warning + '66', borderRadius: 12, padding: 10, marginBottom: 10, gap: 10 }}>
+                  <Row gap={6}>
+                    <Ionicons name="help-circle-outline" size={16} color={theme.warning} />
+                    <T size={11.5} weight="800" color={theme.warning}>برای خروجی دقیق‌تر، چند پاسخ کوتاه بده</T>
+                  </Row>
+                  {result.clarify.map((q) => (
+                    <View key={q.id} style={{ gap: 6 }}>
+                      <T size={11.5} weight="700" color={theme.text}>{q.question}</T>
+                      {!!q.options.length && (
+                        <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 }}>
+                          {q.options.map((o) => (
+                            <Pressable key={o} onPress={() => setAnswers((a) => ({ ...a, [q.id]: o }))} accessibilityRole="button" accessibilityLabel={o}
+                              style={{ backgroundColor: answers[q.id] === o ? theme.primary : theme.primarySoft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
+                              <T size={11} weight="700" color={answers[q.id] === o ? '#fff' : theme.primary}>{o}</T>
+                            </Pressable>
+                          ))}
+                        </View>
+                      )}
+                      <Field label="پاسخ دلخواه" value={answers[q.id] || ''} onChangeText={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} placeholder="یا پاسخ خودت را بنویس…" />
+                    </View>
+                  ))}
+                  <Button label="ساخت خروجی دقیق با این پاسخ‌ها ✨" icon="sparkles-outline" onPress={() => run(lastPromptRef.current, answers)} />
+                </View>
+              )}
               {!!result.data.length && (
                 <View style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, padding: 10, marginBottom: 10, gap: 5 }}>
                   <T size={11.5} weight="800" color={theme.subtext}>داده‌های دقیق</T>

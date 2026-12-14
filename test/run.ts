@@ -1219,6 +1219,45 @@ test('دستیار ۰٫۳: جدول داده و گام‌ها در صفحهٔ د
   assert.ok(src.includes('teacherName'), 'امضای معلم به صفحه وصل نیست');
 });
 
+test('دستیار ۰٫۴: کاربرگ واقعی می‌سازد — فضا و حجم هنر هفتم، نه اسکلت', () => {
+  const r = generateTeacherAI('کاربرگ تمرین دانش‌آموز درس فضا و حجم', 'auto', { grade: 'هفتم', subject: 'هنر' });
+  assert.equal(r.mode, 'content');
+  assert.equal(r.meta.contentKind, 'worksheet');
+  assert.equal(r.meta.topic, 'فضا و حجم');
+  assert.ok(r.body.includes('نکتهٔ آموزشی')); // تعریف واقعی فضا/حجم
+  assert.ok(r.body.includes('فضای مثبت')); // تمرین واقعی هنر
+  assert.ok(r.body.includes('یک حجم ساده')); // تمرین ساخت
+  assert.ok(r.body.includes('تمرین 1)') || r.body.includes('تمرین ۱)'));
+  assert.ok(r.body.includes('سربرگ'));
+  assert.ok(r.body.includes('خودارزیابی'));
+  assert.ok(!r.body.includes('ساختار پیشنهادی')); // دیگر اسکلت خالی نیست
+});
+
+test('دستیار ۰٫۴: شفاف‌سازی — می‌پرسد، با پاسخ معلم خروجی دقیق می‌سازد', () => {
+  const r = generateTeacherAI('کاربرگ تمرین دانش‌آموز درس فضا و حجم', 'auto', { grade: 'هفتم', subject: 'هنر' });
+  assert.ok(r.clarify.length >= 2, 'پرسش شفاف‌سازی ندارد');
+  assert.ok(r.clarify.some((q) => q.id === 'minutes'));
+  assert.ok(r.clarify.some((q) => q.id === 'level'));
+  assert.ok(r.body.includes('پرسش‌های شفاف‌سازی'));
+  const r2 = generateTeacherAI('کاربرگ تمرین دانش‌آموز درس فضا و حجم', 'auto', {
+    grade: 'هفتم', subject: 'هنر', answers: { minutes: '۳۰ دقیقه', format: 'چاپی (A4)', level: 'متوسط' },
+  });
+  assert.equal(r2.clarify.length, 0);
+  assert.equal(r2.meta.minutes, 30);
+  assert.ok(r2.body.includes('پاسخ‌های معلم'));
+  assert.ok(r2.body.includes('سطح کلاس: متوسط'));
+});
+
+test('دستیار ۰٫۴: کاربرگ ریاضی تمرین واقعی با پاسخ محاسبه‌شده می‌سازد', () => {
+  const r = generateTeacherAI('کاربرگ تمرین ریاضی', 'content', { grade: 'سوم', subject: 'ریاضی' });
+  assert.ok(r.body.includes('حل کن'));
+  assert.ok(r.body.includes('14 + 6 = ؟'));
+  assert.ok(r.body.includes('پاسخ: 20'));
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('result.clarify'), 'پنل شفاف‌سازی به صفحه وصل نیست');
+  assert.ok(src.includes('lastPromptRef'), 'جریان بازسازی با پاسخ‌ها به صفحه وصل نیست');
+});
+
 test('معلم‌یار: آزمون‌ساز تعداد سؤال درخواستی را می‌سازد', () => {
   const r = generateTeacherAI('برای درس سوم علوم پایهٔ پنجم یک آزمون ۱۰ سؤالی طراحی کن', 'auto', { grade: 'پنجم', subject: 'علوم تجربی' });
   assert.equal(r.mode, 'quiz');

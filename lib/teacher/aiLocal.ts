@@ -26,7 +26,7 @@ export const AI_MODES: { key: Exclude<AiMode, 'auto'>; label: string; icon: stri
   { key: 'analysis', label: 'تحلیل تربیتی و کلاس', icon: 'analytics-outline', hint: 'پیشنهاد راهکار مدیریت کلاس و تحلیل مباحث دشوار' },
 ];
 
-export type AiContext = { grade?: string; subject?: string; studentName?: string; className?: string; teacherName?: string };
+export type AiContext = { grade?: string; subject?: string; studentName?: string; className?: string; teacherName?: string; answers?: Record<string, string> };
 
 export type AiTone = 'positive' | 'absence' | 'homework' | 'decline' | 'neutral';
 
@@ -53,6 +53,9 @@ export type AiMeta = {
   scenario: boolean;
 };
 
+/** پرسش شفاف‌سازی — دستیار وقتی چیزی مبهم است می‌پرسد، بعد خروجی می‌دهد */
+export type AiClarify = { id: string; question: string; options: string[] };
+
 /** یک ردیف از «داده‌های دقیق» — عدد/مقدار واقعی، نه پیش‌نویس */
 export type AiDataRow = { label: string; value: string };
 
@@ -66,6 +69,8 @@ export type AiResult = {
   data: AiDataRow[];
   /** گام‌های بعدی پیشنهادی دستیار به معلم */
   nextSteps: string[];
+  /** پرسش‌های شفاف‌سازی باقی‌مانده — با پاسخ به آن‌ها خروجی دقیق می‌شود */
+  clarify: AiClarify[];
 };
 
 /* ---------------- درک متن: نرمال‌سازی و اعداد ---------------- */
@@ -174,7 +179,7 @@ const TOPIC_PATTERNS = [
   /موضوع\s+([^،.!؟\n]{2,50})/,
   /بخش\s+([^،.!؟\n]{2,50})/,
   /فصل\s+([^،.!؟\n]{2,50})/,
-  /درس\s+((?:[آ-ی]{2,12}\s*){1,3})/,
+  /درس\s+([^،.!؟\n]{2,50})/,
 ];
 
 const ORDINALS = /^(اول|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم|یازدهم|دوازدهم)\s+/;
@@ -196,6 +201,24 @@ function topicFrom(text: string, grade?: string, subject?: string): string {
     if (t.length >= 2) return t.slice(0, 60);
   }
   return '';
+}
+
+/* ---------------- دانش‌نامهٔ موضوعی: تعریف‌های واقعی برای محتوای ملموس ---------------- */
+
+const TOPIC_NOTES: [string, string][] = [
+  ['فضا', 'فضا در هنر یعنی جایی که شکل‌ها در آن قرار می‌گیرند: فضای مثبت، خودِ شکل اصلی است و فضای منفی، اطراف و فضای خالیِ دور آن.'],
+  ['حجم', 'حجم به شکل سه‌بُعدی‌ای گفته می‌شود که طول، عرض و ارتفاع دارد و از جهت‌های مختلف دیده می‌شود؛ مثل مکعب، کره و هرم.'],
+  ['پرسپکتیو', 'پرسپکتیو یعنی رسم عمق و فاصله روی سطح صاف؛ در پرسپکتیو یک‌نقطه‌ای، خطوط امتداد به یک نقطهٔ گریز روی خط افق می‌رسند.'],
+  ['رنگ', 'رنگ‌ها به اصلی، فرعی و خنثی تقسیم می‌شوند؛ چرخهٔ رنگ برای انتخاب رنگ‌های مکمل و هماهنگ به کار می‌رود.'],
+  ['نور', 'نور و سایه به اشیا حجم و عمق می‌دهند؛ با تشخیص جهت تابش نور می‌توان سایهٔ روشن و تاریک را پیدا کرد.'],
+  ['تقارن', 'تقارن یعنی تکرار هماهنگ اجزا حول یک محور؛ در طبیعت و معماری ایرانی نمونه‌های فراوانی دارد.'],
+];
+
+/** تعریف‌های واقعی هر موضوع که در متن می‌آید — برای محتوای ملموس، نه اسکلت خالی */
+function noteFor(topic: string, subject?: string): string {
+  if (subject && subject.includes('ریاضی')) return '';
+  const notes = TOPIC_NOTES.filter(([k]) => topic.includes(k)).map(([, v]) => v);
+  return notes.join(' ');
 }
 
 /* ---------------- درک متن: نیت‌های ریز ---------------- */
@@ -433,19 +456,21 @@ ${rows.join('\n')}
 }
 
 function content(prompt: string, ctx: AiContext, meta: AiMeta): string {
+  if (meta.contentKind === 'worksheet') return realWorksheet(prompt, ctx, meta);
   const kindTitle: Record<AiContentKind, string> = {
     notes: 'جزوه و محتوای آموزشی', worksheet: 'کاربرگ و تمرین', poster: 'پوستر و اینفوگرافیک', slides: 'اسلاید و ارائه', script: 'فیلم‌نامه و کلیپ آموزشی',
   };
   const outlines: Record<AiContentKind, string> = {
     notes: `۱) عنوان و هدف یادگیری (یک جمله)\n۲) نکته‌های کلیدی به ترتیب یادگیری — هر نکته با یک مثال از زندگی روزمره\n۳) جمع‌بندی یک‌صفحه‌ای برای نصب در کلاس یا ارسال به خانواده`,
-    worksheet: `۱) سربرگ: نام، پایه، درس، تاریخ\n۲) گرم‌کننده: ۲ تمرین آسان مروری\n۳) تمرین‌های اصلی: ۳ فعالیت از آسان به دشوار\n۴) فعالیت خلاقانه (اختیاری)\n۵) بخش خودارزیابی: «چه چیزی یاد گرفتم؟»`,
+    worksheet: `۱) سربرگ: نام، پایه، درس، تاریخ`,
     poster: `۱) تیتر بزرگ و جذاب (حداکثر ۵ واژه)\n۲) ۳ پیام کوتاه کلیدی\n۳) یک تصویر یا نمودار سادهٔ مرتبط\n۴) رنگ‌بندی محدود و خوانا + نام معلم/کلاس در پایین`,
     slides: `۱) اسلاید عنوان: یک پرسش آغازین\n۲) هر اسلاید دقیقاً یک پیام + یک تصویر\n۳) اسلاید فعالیت یا کار گروهی\n۴) اسلاید جمع‌بندی و تکلیف`,
     script: `۱) صحنهٔ ۱ (مشکل/پرسش): …\n۲) صحنهٔ ۲ (کشف/آزمایش): …\n۳) صحنهٔ ۳ (نتیجه/جمع‌بندی): …\n• مدت پیشنهادی هر صحنه: کوتاه و متمرکز`,
   };
+  const note = noteFor(meta.topic, meta.subject || ctx.subject);
   return `${head(`پیش‌نویس ${kindTitle[meta.contentKind]}`, ctx, meta)}
 درخواست معلم: ${prompt}
-
+${note ? `\nنکتهٔ آموزشی: ${note}\n` : ''}
 ساختار پیشنهادی
 ${outlines[meta.contentKind]}
 
@@ -550,6 +575,89 @@ ${steps}
 توجه مهم: این بخش «پیشنهاددهنده» است و جای تشخیص تخصصی یا نظر مشاور و روان‌شناس را نمی‌گیرد؛ دربارهٔ شخصیت دانش‌آموز حکم صادر نمی‌کند.`;
 }
 
+/* ---------------- پرسش‌های شفاف‌سازی: قبل از خروجی، دقیق می‌پرسد ---------------- */
+
+/** وقتی درخواست ابهام دارد، دستیار به‌جای حدس زدن، سؤال مشخص می‌پرسد */
+export function clarifyFor(m: Exclude<AiMode, 'auto'>, meta: AiMeta, text: string, ctx: AiContext): AiClarify[] {
+  const answered = (id: string) => !!(ctx.answers && (ctx.answers[id] || '').trim());
+  const qs: AiClarify[] = [];
+  const push = (id: string, question: string, options: string[]) => { if (!answered(id)) qs.push({ id, question, options }); };
+  if (!meta.topic) push('topic', 'تمرکز اصلی روی چه موضوع یا بخشی از درس باشد؟', []);
+  if (!meta.minutes && (m === 'lesson' || m === 'quiz' || m === 'content')) {
+    push('minutes', 'چند دقیقه از زمان کلاس به این کار اختصاص دارد؟', ['۱۵ دقیقه', '۳۰ دقیقه', '۴۵ دقیقه', 'یک جلسه کامل']);
+  }
+  if (m === 'content') push('format', 'خروجی برای چاپ باشد یا نمایش در کلاس؟', ['چاپی (A4)', 'نمایش کلاسی', 'هر دو']);
+  if (m === 'content' && meta.contentKind === 'worksheet') {
+    push('level', 'سطح کلی دانش‌آموزان کلاس چگونه است؟', ['ضعیف', 'متوسط', 'قوی', 'ترکیبی']);
+  }
+  if (/(عکس|تصویر|پوستر|اینفوگرافیک)/.test(text)) {
+    push('use', 'این تصویر/پوستر برای چه کاربردی است؟', ['تابلوی کلاس', 'اسلاید تدریس', 'کاربرگ', 'ارسال به خانواده']);
+  }
+  if (m === 'quiz' && !/\d|سؤال|سوال|پرسش|WORDNUM/.test(normDigits(text)) && !(ctx.answers && ctx.answers['count'])) {
+    push('count', 'چند سؤال طراحی کنم؟', ['۵', '۱۰', '۱۵', '۲۰']);
+  }
+  if (m === 'parent') push('tone', 'لحن پیام رسمی باشد یا صمیمانه؟', ['رسمی و مؤدبانه', 'صمیمانه و گرم']);
+  return qs.slice(0, 4);
+}
+
+/* ---------------- کاربرگ واقعی: تمرین‌های آماده، نه اسکلت ---------------- */
+
+function realWorksheet(prompt: string, ctx: AiContext, meta: AiMeta): string {
+  const topic = meta.topic || 'مبحث درس';
+  const subject = meta.subject || ctx.subject || '';
+  const grade = meta.grade || ctx.grade || '';
+  const note = noteFor(topic, subject);
+  const math = isMathSubject(subject);
+  const art = subject.includes('هنر');
+  const level = (ctx.answers && ctx.answers['level']) || 'متوسط';
+  const focus = (topic.includes('فضا') || topic.includes('حجم'));
+
+  const warmups = [
+    `یک مثال واقعی از «${topic}» در زندگی روزمره یا اطراف خودت نام ببر و در یک جمله توضیح بده.`,
+    `«${topic}» را با کلمات خودت در یک جمله تعریف کن.`,
+  ];
+
+  let main: string[];
+  if (math) {
+    const lv = mathLevelOf(grade);
+    main = [1, 2, 3, 4].map((i) => {
+      const q = mathQuestion(i, lv);
+      return `حل کن: ${q.text}\n   فضای حل: …    پاسخ: ${q.correct}`;
+    });
+  } else if (art && focus) {
+    main = [
+      `مشاهده: یک تصویر یا شیء ساده انتخاب کن و «فضای مثبت» (شکل اصلی) و «فضای منفی» (اطراف آن) را با دو رنگ متفاوت مشخص کن.`,
+      `مقایسه: در دو تصویر متفاوت، نحوهٔ نمایش «حجم» را مقایسه کن و شباهت و تفاوت‌ها را در دو سطر بنویس.`,
+      `بساز: یک حجم ساده (مکعب، کره یا هرم) با کاغذ یا خمیر بساز و آن را از سه زاویهٔ مختلف طراحی کن.`,
+      `خلاقیت: با استفاده از «فضای منفی»، یک طرح ساده برای کارت تبریک یا تابلوی کلاس بکش.`,
+    ];
+  } else {
+    main = [
+      `کوتاه: «${topic}» را در سه جمله توضیح بده.`,
+      `مثال: دو مثال از «${topic}» بیاور و یکی را کامل‌تر شرح بده.`,
+      `درست/نادرست: دربارهٔ «${topic}» دو جملهٔ درست و یک جملهٔ نادرست بنویس و دلیل جملهٔ نادرست را توضیح بده.`,
+      `خلاقیت: «${topic}» را با یک نقاشی، نمودار یا داستان کوتاه نشان بده.`,
+    ];
+  }
+
+  return `${head('کاربرگ تمرین دانش‌آموز', ctx, meta)}
+درخواست معلم: ${prompt}
+${note ? `\nنکتهٔ آموزشی: ${note}\n` : ''}
+سربرگ: نام: ………………   پایه: ${grade || '……'}   درس: ${subject || '……'}   تاریخ: ${todayKeyJ()}   کلاس: ${ctx.className || '……'}
+
+گرم‌کننده (۲ تمرین مروری)
+۱) ${warmups[0]}
+۲) ${warmups[1]}
+
+تمرین‌های اصلی (سطح کلاس: ${level})
+${main.map((x, i) => `تمرین ${i + 1}) ${x}`).join('\n')}
+
+خودارزیابی
+□ می‌توانم «${topic}» را با کلمات خودم توضیح بدهم.
+□ می‌توانم یک مثال تازه از «${topic}» بسازم یا بیاورم.
+□ هنوز یک سؤال دارم: …`;
+}
+
 /* ---------------- داده‌های دقیق و گام‌های بعدی ---------------- */
 
 const WRITING_LABEL: Record<AiWritingKind, string> = {
@@ -649,6 +757,10 @@ export function generateTeacherAI(prompt: string, mode: AiMode = 'auto', ctx: Ai
   const meta = parseRequest(text, ctx);
   const m: Exclude<AiMode, 'auto'> = mode === 'auto' ? detectMode(text) : mode;
   if (m === 'quiz') meta.count = countFrom(text, 10);
+  // اعمال پاسخ‌های شفاف‌سازی معلم روی برداشت‌ها
+  const ans = ctx.answers || {};
+  if (!meta.minutes && ans['minutes']) meta.minutes = minutesFrom(ans['minutes']);
+  if (m === 'quiz' && ans['count']) meta.count = countFrom(`${ans['count']} سؤال`, meta.count ?? 10);
   const body = m === 'lesson' ? lessonPlan(text, ctx, meta)
     : m === 'quiz' ? quiz(text, ctx, meta)
     : m === 'content' ? content(text, ctx, meta)
@@ -657,10 +769,20 @@ export function generateTeacherAI(prompt: string, mode: AiMode = 'auto', ctx: Ai
     : analysis(text, ctx, meta);
   const data = dataFor(m, meta, ctx);
   const nextSteps = nextStepsFor(m);
+  const clarify = clarifyFor(m, meta, text, ctx);
+  const ANSWER_LABEL: Record<string, string> = {
+    topic: 'موضوع', minutes: 'زمان', format: 'قالب خروجی', level: 'سطح کلاس', use: 'کاربرد', count: 'تعداد سؤال', tone: 'لحن',
+  };
+  const ansBlock = Object.keys(ans).length
+    ? `\n\nپاسخ‌های معلم به پرسش‌های شفاف‌سازی\n${Object.entries(ans).filter(([, v]) => (v || '').trim()).map(([k, v]) => `• ${ANSWER_LABEL[k] || k}: ${v}`).join('\n')}`
+    : '';
+  const clarifyBlock = clarify.length
+    ? `\n\nپرسش‌های شفاف‌سازی (با پاسخ به این‌ها، خروجی دقیقاً مطابق نیازت ساخته می‌شود)\n${clarify.map((q, i) => `${i + 1}) ${q.question}${q.options.length ? `\n   گزینه‌ها: ${q.options.join(' | ')}` : ''}`).join('\n')}`
+    : '';
   const dataBlock = `\n\nداده‌های دقیق\n${data.map((d) => `• ${d.label}: ${d.value}`).join('\n')}`;
   const stepsBlock = `\n\nگام‌های بعدی پیشنهادی\n${nextSteps.map((x, i) => `${i + 1}) ${x}`).join('\n')}`;
   const baseTitle = AI_MODES.find((x) => x.key === m)?.label || 'دستیار هوشمند';
   const title = m === 'quiz' ? `آزمونک ${meta.count ?? 10} سؤالی` : baseTitle;
-  const branded = `${body}${dataBlock}${stepsBlock}\n\n———————————————\nمعلم‌یار — دستیار هوشمند معلمان ایران\nطراحی و توسعه: مهدی همتی علمدارلو\n© تمامی حقوق محفوظ است.`;
-  return { title, body: branded, mode: m, needsReview: true, meta, data, nextSteps };
+  const branded = `${body}${ansBlock}${clarifyBlock}${dataBlock}${stepsBlock}\n\n———————————————\nمعلم‌یار — دستیار هوشمند معلمان ایران\nطراحی و توسعه: مهدی همتی علمدارلو\n© تمامی حقوق محفوظ است.`;
+  return { title, body: branded, mode: m, needsReview: true, meta, data, nextSteps, clarify };
 }
