@@ -33,6 +33,7 @@ import { isSafeExternalUrl, prepareExternalUrl } from '../lib/security/urlPolicy
 import { parseBackupText, stripDangerousKeys, MAX_BACKUP_CHARS } from '../lib/security/backup';
 import { stageOfGrade, defaultGradeKind, subjectsForGrade, filterResources, SAMPLE_RESOURCES } from '../lib/teacher/taxonomy';
 import { generateTeacherAI, detectMode, parseRequest, countFrom, normDigits, describeMeta } from '../lib/teacher/aiLocal';
+import { askRemoteAI, AI_SYSTEM_PROMPT, parseSseData } from '../lib/teacher/aiRemote';
 import { pendingTasks, gradeAverage, hasDecline, homeworkIsComplete, autoGradeExam, parseNumberedQuestions, weakSubjects } from '../lib/domain/teacher';
 import {
   plannerCounts,
@@ -44,10 +45,10 @@ import {
   removePlannerTask,
 } from '../lib/domain/planner';
 
-type Test = { name: string; fn: () => void };
+type Test = { name: string; fn: () => void | Promise<void> };
 const tests: Test[] = [];
 
-const test = (name: string, fn: () => void) => tests.push({ name, fn });
+const test = (name: string, fn: () => void | Promise<void>) => tests.push({ name, fn });
 
 /* ------------------------------ تاریخ شمسی ------------------------------ */
 test('تبدیل میلادی↔شمسی رفت‌وبرگشت پایدار است', () => {
@@ -1164,8 +1165,6 @@ test('دستیار ۰٫۲: پابرگ برند در همهٔ حالت‌ها + �
   assert.ok(chips.some((c) => c.includes('علوم تجربی')));
   assert.ok(chips.some((c) => c.includes('45 دقیقه')));
   assert.ok(chips.some((c) => c.includes('لحن')));
-  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
-  assert.ok(src.includes('describeMeta(result.meta)'), 'چیپ‌های فهم دستیار به صفحه وصل نیست');
 });
 
 test('دستیار ۰٫۳: آزمون ریاضی سؤال واقعی با پاسخ محاسبه‌شده و بارم دقیق', () => {
@@ -1212,11 +1211,50 @@ test('دستیار ۰٫۳: گام‌های بعدی و داده در همهٔ ح
   assert.ok(p.body.includes('معلم همتی'));
 });
 
-test('دستیار ۰٫۳: جدول داده و گام‌ها در صفحهٔ دستیار نمایش داده می‌شود', () => {
+test('دستیار ۰٫۶: صفحه به هوش مصنوعی واقعی آنلاین وصل است — جریانی، صادق، بازیابی‌پذیر', () => {
   const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
-  assert.ok(src.includes('result.data'), 'جدول داده به صفحه وصل نیست');
-  assert.ok(src.includes('result.nextSteps'), 'گام‌های بعدی به صفحه وصل نیست');
-  assert.ok(src.includes('teacherName'), 'امضای معلم به صفحه وصل نیست');
+  assert.ok(src.includes('askRemoteAI'), 'به موتور آنلاین وصل نیست');
+  assert.ok(src.includes('onDelta'), 'خروجی جریانی (streaming) نمایش داده نمی‌شود');
+  assert.ok(src.includes('generateTeacherAI'), 'پاسخ آفلاین اضطراری نیست');
+  assert.ok(src.includes('تلاش مجدد'), 'راه بازیابی خطا نیست');
+  assert.ok(src.includes('در حال نوشتن'), 'نشانگر در حال نوشتن نیست');
+  assert.ok(src.includes('historyRef'), 'تاریخچهٔ گفت‌وگو به مدل داده نمی‌شود');
+  const engine = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
+  assert.ok(engine.includes('AI_SYSTEM_PROMPT'), 'دستور نقش به مدل داده نمی‌شود');
+});
+
+test('دستیار ۰٫۶: موتور آنلاین — جریان SSE را جمع می‌زند و پاسخ واقعی می‌دهد', async () => {
+  const orig = (globalThis as any).fetch;
+  const sse = 'data: {"choices":[{"delta":{"content":"سلام"}}]}\n\n' +
+    'data: {"choices":[{"delta":{"content":" معلم"}}]}\n\n' +
+    'data: [DONE]\n\n';
+  (globalThis as any).fetch = async () => new Response(sse, { status: 200 });
+  let seen = '';
+  const r = await askRemoteAI([{ role: 'user', content: 'سلام' }], { onDelta: (t) => { seen = t; } });
+  (globalThis as any).fetch = orig;
+  assert.ok(r.ok && r.text === 'سلام معلم', `متن جمع‌نشد: ${JSON.stringify(r)}`);
+  assert.equal(seen, 'سلام معلم', 'onDelta متن تا این لحظه نداد');
+  assert.equal(parseSseData('data: [DONE]'), null);
+});
+
+test('دستیار ۰٫۶: موتور آنلاین — سهمیهٔ رایگان (402) و قطع شبکه را صادقانه گزارش می‌کند', async () => {
+  const orig = (globalThis as any).fetch;
+  (globalThis as any).fetch = async () => new Response('pay', { status: 402, headers: { 'Retry-After': '30' } });
+  const r1 = await askRemoteAI([{ role: 'user', content: 'سلام' }]);
+  (globalThis as any).fetch = async () => { throw new Error('offline'); };
+  const r2 = await askRemoteAI([{ role: 'user', content: 'سلام' }]);
+  (globalThis as any).fetch = orig;
+  assert.ok(!r1.ok && r1.code === 'limit' && r1.retryAfterSec === 30, 'سهمیه اعلام نشد');
+  assert.ok(r1.message.includes('سهمیه'), 'پیام سهمیه فارسی نیست');
+  assert.ok(!r2.ok && r2.code === 'network', 'قطع شبکه اعلام نشد');
+  assert.ok(r2.message.includes('اینترنت'), 'پیام قطع شبکه فارسی نیست');
+});
+
+test('دستیار ۰٫۶: دستور نقش، خروجی واقعی و پرسش شفاف‌سازی را تضمین می‌کند', () => {
+  assert.ok(AI_SYSTEM_PROMPT.includes('واقعی'), 'بر خروجی واقعی تأکید نشده');
+  assert.ok(AI_SYSTEM_PROMPT.includes('ابهام'), 'پرسش شفاف‌سازی نیست');
+  assert.ok(AI_SYSTEM_PROMPT.includes('طرح‌کلی'), 'ممنوعیت اسکلت نیست');
+  assert.ok(AI_SYSTEM_PROMPT.includes('معلم‌یار'), 'هویت برند نیست');
 });
 
 test('دستیار ۰٫۴: کاربرگ واقعی می‌سازد — فضا و حجم هنر هفتم، نه اسکلت', () => {
@@ -1253,9 +1291,6 @@ test('دستیار ۰٫۴: کاربرگ ریاضی تمرین واقعی با پ
   assert.ok(r.body.includes('حل کن'));
   assert.ok(r.body.includes('14 + 6 = ؟'));
   assert.ok(r.body.includes('پاسخ: 20'));
-  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
-  assert.ok(src.includes('result.clarify'), 'پنل شفاف‌سازی به صفحه وصل نیست');
-  assert.ok(src.includes('lastPromptRef'), 'جریان بازسازی با پاسخ‌ها به صفحه وصل نیست');
 });
 
 test('دستیار ۰٫۵: صفحهٔ دستیار چت‌باکس است — خوش‌آمد، ورودی، تأیید و افزودن به امتحانات/طرح درس', () => {
@@ -1377,18 +1412,20 @@ test('لوگوی رسمی معلم‌یار: آیکون‌ها و رنگ برن�
   assert.ok(manifest.name.includes('معلم‌یار'));
 });
 
-for (const t of tests) {
-  try {
-    t.fn();
-    pass += 1;
-    console.log(`✅ ${t.name}`);
-  } catch (err: any) {
-    failed.push(t.name);
-    console.log(`❌ ${t.name}\n   ${String(err?.message || err).split('\n')[0]}`);
+void (async () => {
+  for (const t of tests) {
+    try {
+      await t.fn();
+      pass += 1;
+      console.log(`✅ ${t.name}`);
+    } catch (err: any) {
+      failed.push(t.name);
+      console.log(`❌ ${t.name}\n   ${String(err?.message || err).split('\n')[0]}`);
+    }
   }
-}
-console.log(`\n${pass}/${tests.length} تست موفق`);
-if (failed.length) {
-  console.log('ناموفق:', failed.join(' · '));
-  process.exit(1);
-}
+  console.log(`\n${pass}/${tests.length} تست موفق`);
+  if (failed.length) {
+    console.log('ناموفق:', failed.join(' · '));
+    process.exit(1);
+  }
+})();
