@@ -51,6 +51,31 @@ function sanitize(list: unknown): string[] {
   return Array.isArray(list) ? list.map((x) => String((x as any) ?? '').trim()).filter(Boolean).slice(0, 50) : [];
 }
 
+/** تحلیل تحمل‌پذیر متن فهرست: JSON سخت‌گیرانه، سپس نادیده‌گرفتن خطوط // (JSONC)،
+ *  و بازکردن بدنهٔ نقل‌قول‌شده. هر چیز دیگری → null */
+export function parseManifestText(raw: string): { gemini: string[]; groq: string[] } | null {
+  const attempt = (text: string): { gemini: string[]; groq: string[] } | null => {
+    let j: unknown;
+    try {
+      j = JSON.parse(text);
+    } catch {
+      return null;
+    }
+    if (typeof j === 'string') {
+      try {
+        j = JSON.parse(j);
+      } catch {
+        return null;
+      }
+    }
+    if (!j || typeof j !== 'object') return null;
+    const m = j as { gemini?: unknown; groq?: unknown };
+    return { gemini: sanitize(m.gemini), groq: sanitize(m.groq) };
+  };
+  const t = raw.trim();
+  return attempt(t) ?? attempt(t.replace(/^\s*\/\/.*$/gm, ''));
+}
+
 /** دریافت فهرست کلیدهای مشترک از نشانی مخزن زنده؛ بی‌صدا و بدون وقفه در کار معلم */
 export async function refreshSharedKeys(opts?: { force?: boolean }): Promise<void> {
   const url = keysUrl();
@@ -59,8 +84,9 @@ export async function refreshSharedKeys(opts?: { force?: boolean }): Promise<voi
   try {
     const res = await fetch(url, { headers: { Accept: 'application/json' } });
     if (!res.ok) return;
-    const j: any = await res.json();
-    feed = { banks: { gemini: sanitize(j?.gemini), groq: sanitize(j?.groq) }, at: Date.now() };
+    const m = parseManifestText(await res.text());
+    if (!m) return;
+    feed = { banks: { gemini: m.gemini, groq: m.groq }, at: Date.now() };
   } catch {
     /* شبکه در دسترس نیست — از همان کلیدهای تعبیه‌شده استفاده می‌شود */
   }

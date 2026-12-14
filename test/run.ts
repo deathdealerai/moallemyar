@@ -43,7 +43,7 @@ import {
   addGroqKey, getGroqKeys, clearGroqKeys, looksLikeGroqKey,
   markGroqKeyLimit, markGroqKeyBad, resetGroqKeyStates, isGroqKeyEligible, groqKeyState,
 } from '../lib/teacher/groqKey';
-import { envKeyList, sharedKeys, refreshSharedKeys, resetSharedKeyFeed } from '../lib/teacher/keyFeed';
+import { envKeyList, sharedKeys, refreshSharedKeys, resetSharedKeyFeed, parseManifestText } from '../lib/teacher/keyFeed';
 import {
   extractActionBlocks, stripActionBlocks, parseAiAction, parseActionsFromText,
   describeActionFa, applyAiAction, resolveStudent,
@@ -1699,6 +1699,15 @@ test('کلیدهای مشترک همهٔ کاربران: از build (env) و ف�
   delete (process as any).env.EXPO_PUBLIC_KEYS_URL;
   delete (process as any).env.EXPO_PUBLIC_GEMINI_KEYS;
   delete (process as any).env.EXPO_PUBLIC_GROQ_KEYS;
+});
+
+test('فهرست کلیدها با خطوط نظر (JSONC) و بدنهٔ نقل‌قول‌شده هم خوانده می‌شود', () => {
+  const jsonc = '// moallemyar keys\n// ویرایش آرایه‌ها\n{\n  "gemini": ["AIzaDDD44444444444"],\n  "groq": []\n}\n';
+  assert.deepEqual(parseManifestText(jsonc), { gemini: ['AIzaDDD44444444444'], groq: [] });
+  const quoted = JSON.stringify(JSON.stringify({ gemini: [], groq: ['gsk_quoted_abc1234567'] }));
+  assert.deepEqual(parseManifestText(quoted), { gemini: [], groq: ['gsk_quoted_abc1234567'] });
+  assert.equal(parseManifestText('not json at all'), null);
+  assert.deepEqual(parseManifestText('{"gemini": "bad", "groq": null}'), { gemini: [], groq: [] });
 });
 
 test('موتور Groq: جریان SSE جمع می‌شود و زنجیره Gemini ← Groq کار معلم را متوقف نمی‌کند', async () => {
