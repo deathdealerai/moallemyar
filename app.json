@@ -1,0 +1,138 @@
+{
+  "expo": {
+    "name": "معلم‌یار",
+    "slug": "moallemyar",
+    "scheme": "moallemyar",
+    "version": "0.3.0",
+    "description": "معلم‌یار — دستیار هوشمند معلم؛ حضور و غیاب، دفتر نمرات توصیفی و عددی، تکالیف، برنامه هفتگی، تقویم آموزشی، دستیار هوش مصنوعی و ارتباط با والدین. طراحی و توسعه: مهدی همتی علمدارلو",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "ir.moallemaneha.moallemyar",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIViewControllerBasedStatusBarAppearance": true,
+        "NSSpeechRecognitionUsageDescription": "معلم‌یار گفتار شما را فقط برای فرمان صوتی و تشخیص نام دانش‌آموز پردازش می‌کند.",
+        "NSMicrophoneUsageDescription": "معلم‌یار برای ثبت غیبت و حضور با صدا به میکروفن نیاز دارد."
+      }
+    },
+    "android": {
+      "package": "ir.moallemaneha.moallemyar",
+      "versionCode": 3,
+      "predictiveBackGestureEnabled": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#4F7B7E",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.VIBRATE",
+        "android.permission.WAKE_LOCK"
+      ],
+      "softwareKeyboardLayoutMode": "resize",
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.CAMERA",
+        "android.permission.READ_CONTACTS",
+        "android.permission.READ_PHONE_STATE",
+        "android.permission.GET_ACCOUNTS",
+        "android.permission.USE_EXACT_ALARM"
+      ],
+      "allowBackup": false
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "name": "معلم‌یار",
+      "shortName": "معلم‌یار",
+      "lang": "fa",
+      "themeColor": "#4F7B7E",
+      "backgroundColor": "#F5F4FB"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "imageWidth": 360,
+          "resizeMode": "contain",
+          "backgroundColor": "#4F7B7E"
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "معلم‌یار برای خواندن تصاویر فاکتور از گالری به دسترسی نیاز دارد.",
+          "savePhotosPermission": "معلم‌یار تصویر فاکتور خرید را در گالری دستگاه ذخیره می‌کند.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "معلم‌یار برای ثبت غیبت و حضور با صدا به میکروفن نیاز دارد.",
+          "speechRecognitionPermission": "معلم‌یار گفتار شما را فقط برای فرمان صوتی و تشخیص نام دانش‌آموز پردازش می‌کند.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.as"
+          ]
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "معلم‌یار برای ضبط یادداشت صوتی جلسات با اولیا به میکروفن نیاز دارد."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/alarm.wav"
+          ],
+          "color": "#4F7B7E",
+          "defaultChannel": "moallemyar-alarm-v2"
+        }
+      ]
+    ],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "extra": {
+      "distribution": "bazaar",
+      "store": {
+        "name": "cafebazaar",
+        "package": "ir.moallemaneha.moallemyar",
+        "url": "https://cafebazaar.ir/app/ir.moallemaneha.moallemyar"
+      }
+    },
+    "updates": {
+      "enabled": false
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "owner": "mahdihematis-team"
+  }
+}

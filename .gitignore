@@ -1,0 +1,44 @@
+# dependencies
+node_modules/
+# expo
+.expo/
+dist/
+web-build/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+# native (اگر prebuild می‌کنی، از حالت managed استفاده می‌کنیم)
+/android
+/ios
+# secrets
+.env
+.env.local
+.env*.local
+secrets/
+google-services.json
+GoogleService-Info.plist
+# system
+.DS_Store
+*.log
+npm-debug.*
+
+# کلیدهای انتشار
+.deploy.env
+site/
+logs/
+builds/
+
+# eas local credentials
+credentials.json
+.vercel
+
+.env.android.sdk
+keystore/
+dist-apk/
+.gradle-home/
+
+# ورک‌فلوها با توکن فعلی قابل push نیستند؛ منبع در tools/*.src.yml
+.github/workflows/

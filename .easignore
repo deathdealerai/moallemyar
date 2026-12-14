@@ -1,0 +1,13 @@
+node_modules/
+dist/
+site/
+logs/
+android/
+ios/
+.expo/
+.eas/
+*.log
+.deploy.env
+credentials.json
+tools/
+scripts/
