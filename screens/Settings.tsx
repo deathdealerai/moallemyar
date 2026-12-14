@@ -200,180 +200,34 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
             })}
           </Row>
         </Card>
-        <View style={{ marginTop: 10, flexDirection: 'row-reverse', flexWrap: 'wrap', rowGap: 14, justifyContent: 'space-between' }}>
-          {AVATARS.map((a) => {
-            const active = (data.profile.avatarId || (data.profile.gender === 'female' ? 'female-happy' : 'male-happy')) === a.id;
-            const pair = THEME_BY_AVATAR[a.id];
-            const ringColor = active ? theme.primary : theme.border;
-            return (
-              <Pressable
-                key={a.id}
-                onPress={() => setAvatar(a.id, a.gender)}
-                accessibilityLabel={`انتخاب آواتار ${a.id}`}
-                style={{ width: '31%', alignItems: 'center' }}
-              >
-                <View style={{ width: '100%', aspectRatio: 1, borderRadius: 999, borderWidth: active ? 3.5 : 2, borderColor: ringColor, padding: 3, backgroundColor: theme.card }}>
-                  <Image source={a.source} style={{ width: '100%', height: '100%', borderRadius: 999 }} />
-                </View>
-                {/* نشانهٔ کوچک رنگ تمِ همان آواتار */}
-                <View style={{ flexDirection: 'row-reverse', gap: 4, marginTop: 6 }}>
-                  <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: pair.light.primary, borderWidth: active ? 2 : 0, borderColor: theme.text }} />
-                  <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: pair.light.accent }} />
-                  <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: pair.dark.primary }} />
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <SectionHeader icon="calendar-outline" title="تقویم و آلارم‌ها" subtitle="نمایش تاریخ، شروع هفته و هشدار آلارم‌ها" />
-        <ListRow
-          icon="options-outline"
-          title="تنظیم تقویم"
-          subtitle={`تقویم ${data.calendarSettings?.mode === 'gregorian' ? 'میلادی' : 'شمسی'} • شروع هفته از ${data.calendarSettings?.weekStart === 'sunday' ? 'یکشنبه' : 'شنبه'}${data.calendarSettings?.showOccasions ? ' • مناسبت‌ها روشن' : ''}`}
-          onPress={() => setCalOpen(true)}
-          right={<Ionicons name="chevron-back" size={20} color={theme.muted} />}
-          style={{ marginBottom: 8 }}
-        />
-
-        <SectionHeader
-          icon="alarm-outline"
-          title="آلارم و اعلان"
-          subtitle={
-            alarmsSupported()
-              ? `آلارم‌ها در گوشی زمان‌بندی می‌شوند و حتی با بسته بودن برنامه زنگ می‌زنند — ${toFa(alarmCount)} آلارم در انتظار`
-              : 'در مرورگر، آلارم فقط تا وقتی این تب باز است کار می‌کند؛ برای آلارم واقعی از نسخهٔ نصب‌شده روی گوشی استفاده کنید'
-          }
-        />
-        <ListRow
-          icon={alarmPerm === 'granted' ? 'notifications' : 'notifications-off-outline'}
-          iconColor={alarmPerm === 'granted' ? theme.success : theme.warning}
-          title={alarmPerm === 'granted' ? 'اجازهٔ اعلان: داده شده' : 'اجازهٔ اعلان: داده نشده'}
-          subtitle={alarmPerm === 'granted' ? 'اعلان متنی + صدا + ویبره روی دستگاه فعال است' : 'برای دریافت آلارم، اجازهٔ اعلان لازم است'}
-          onPress={() => { void ensureAlarmPermission().then(setAlarmPerm); }}
-          right={<Ionicons name="chevron-back" size={20} color={theme.muted} />}
-          style={{ marginBottom: 8 }}
-        />
-        <ListRow
-          icon="sync-outline"
-          iconColor={theme.primary}
-          title="همگام‌سازی آلارم‌ها با گوشی"
-          subtitle="همهٔ آلارم‌های آیندهٔ تقویم از نو زمان‌بندی می‌شوند"
-          onPress={() => void resyncAlarms()}
-          right={<Ionicons name="refresh-outline" size={20} color={theme.muted} />}
-          style={{ marginBottom: 8 }}
-        />
-        {!!alarmsMsg && (
-          <Card style={{ marginBottom: 10, backgroundColor: theme.primarySoft, borderColor: theme.primary + '40' }}>
-            <Row gap={8} style={{ alignItems: 'flex-start' }}>
-              <Ionicons name="alarm-outline" size={18} color={theme.primary} style={{ marginTop: 2 }} />
-              <T size={12.5} color={theme.subtext} style={{ flex: 1, lineHeight: 22 }}>{alarmsMsg}</T>
-            </Row>
-          </Card>
-        )}
-
-        <View ref={tBackup as any} collapsable={false}>
-        <SectionHeader icon="cloud-done-outline" title="داده‌ها و پشتیبان‌گیری" subtitle={`دستگاه فعلی: ${platformLabel()} • حجم داده: ${toFa(storageKB)} کیلوبایت • پشتیبان خودکار: ${autoMeta.lastAt ? faWhen(autoMeta.lastAt) : 'هنوز ساخته نشده'}`} />
-
-        {onStartTour && (
-          <ListRow
-            icon="school-outline"
-            iconColor={theme.accent}
-            title="راهنمای تصویری برنامه"
-            subtitle="آموزش گام‌به‌گام بخش‌های اصلی — هر وقت خواستی دوباره ببین"
-            onPress={onStartTour}
-            right={<Ionicons name="play-circle-outline" size={20} color={theme.muted} />}
-            style={{ marginBottom: 8 }}
-          />
-        )}
-        </View>
-        <ListRow
-          icon="cloud-download-outline"
-          iconColor={theme.success}
-          title={IS_STORE_BUILD ? `به‌روزرسانی از ${STORE_NAME}` : 'دریافت جدیدترین نسخه'}
-          subtitle={IS_STORE_BUILD
-            ? `نسخهٔ نصب‌شده: ${toFa(APP_VERSION)} — نسخهٔ تازه از صفحهٔ برنامه در ${STORE_NAME} نصب می‌شود`
-            : `نسخهٔ نصب‌شده: ${toFa(APP_VERSION)} — بررسی و دریافت آخرین نسخه از سایت رسمی`}
-          onPress={() => openExternalUrl(IS_STORE_BUILD ? STORE_APP_URL : `${APP_URL}?v=${APP_VERSION}`)}
-          right={<Ionicons name="arrow-up-circle-outline" size={20} color={theme.success} />}
-          style={{ marginBottom: 8 }}
-        />
-        <ListRow
-          icon="save-outline"
-          title="ذخیره اطلاعات"
-          subtitle="تهیهٔ نسخهٔ پشتیبان و ذخیره در پوشهٔ دانلودهای دستگاه"
-          onPress={busy ? undefined : doBackup}
-          right={busy === 'backup' ? <T size={11.5} color={theme.muted}>در حال ساخت…</T> : <Ionicons name="download-outline" size={20} color={theme.muted} />}
-          style={{ marginBottom: 8 }}
-        />
-        <ListRow
-          icon="cloud-upload-outline"
-          title="بازیابی اطلاعات"
-          subtitle="بازگردانی اطلاعات از فایل پشتیبان (JSON)"
-          onPress={() => { setRestoreText(''); setRestoreOpen(true); }}
-          right={<Ionicons name="chevron-back" size={20} color={theme.muted} />}
-          style={{ marginBottom: 8 }}
-        />
-        <ListRow
-          icon="shield-checkmark-outline"
-          iconColor={theme.success}
-          title="پشتیبان خودکار روزانه"
-          subtitle={
-            autoMeta.lastAt
-              ? `آخرین نسخه: ${faWhen(autoMeta.lastAt)} • نسخهٔ ${toFa(autoMeta.count)} — هر بار که از برنامه خارج می‌شوی، خودکار به‌روز می‌شود`
-              : 'هنوز نسخه‌ای ساخته نشده — با خارج‌شدن از برنامه، خودکار ساخته می‌شود'
-          }
-          onPress={busy ? undefined : doAutoBackupNow}
-          right={busy === 'auto' ? <T size={11.5} color={theme.muted}>در حال ساخت…</T> : <Ionicons name="refresh-outline" size={20} color={theme.muted} />}
-          style={{ marginBottom: 8 }}
-        />
-        <ListRow
-          icon="time-outline"
-          title="بازگشت به پشتیبان خودکار"
-          subtitle={autoMeta.lastAt ? `بازیابی نسخهٔ ${faWhen(autoMeta.lastAt)} — برای وقتی چیزی اشتباه پاک شده` : 'بدون نسخهٔ خودکار'}
-          onPress={autoMeta.lastAt ? restoreAuto : undefined}
-          right={<Ionicons name="chevron-back" size={20} color={autoMeta.lastAt ? theme.muted : theme.border} />}
-          style={{ marginBottom: 8 }}
-        />
-        {hasPre && (
-          <ListRow
-            icon="time-outline"
-            iconColor={theme.warning}
-            title="بازگشت به وضعیت پیش از بازیابی"
-            subtitle="اگر بازیابی اشتباه بود، اطلاعات قبلی برمی‌گردد"
-            onPress={() => void undoRestore()}
-            right={<Ionicons name="arrow-undo-outline" size={20} color={theme.muted} />}
-            style={{ marginBottom: 8 }}
-          />
-        )}
-        {!!saveError && (
-          <Card style={{ marginBottom: 10, backgroundColor: theme.danger + '14', borderColor: theme.danger + '40' }}>
-            <Row gap={8} style={{ alignItems: 'flex-start' }}>
-              <Ionicons name="warning-outline" size={18} color={theme.danger} style={{ marginTop: 2 }} />
-              <View style={{ flex: 1 }}>
-                <T size={12.5} weight="800" color={theme.danger} style={{ lineHeight: 20 }}>آخرین تغییرات ذخیره نشد</T>
-                <T size={12} color={theme.subtext} style={{ lineHeight: 20 }}>حافظهٔ دستگاه پر شده است؛ ابتدا از اطلاعات پشتیبان بگیرید.</T>
-              </View>
-              <Pressable onPress={clearSaveError} hitSlop={10} accessibilityLabel="بستن هشدار"><Ionicons name="close" size={18} color={theme.muted} /></Pressable>
-            </Row>
-          </Card>
-        )}
-        {!!backupMsg && (
-          <Card style={{ marginBottom: 10, backgroundColor: theme.primarySoft, borderColor: theme.primary + '40' }}>
-            <Row gap={8} style={{ alignItems: 'flex-start' }}>
-              <Ionicons name="information-circle-outline" size={18} color={theme.primary} style={{ marginTop: 2 }} />
-              <T size={13} color={theme.subtext} style={{ flex: 1, lineHeight: 22 }}>{backupMsg}</T>
-            </Row>
-          </Card>
-        )}
-
-        <Card accessibilityLabel="پاک کردن داده‌های نمونه" onPress={() => setConfirmSample(true)} style={{ marginBottom: 10 }}>
-          <Row gap={12}><Ionicons name="layers-outline" size={22} color={theme.primary} /><View style={{ flex: 1 }}><T weight="700">پاک کردن داده‌های نمونه</T><T size={12} color={theme.muted}>فقط کلاس/دانش‌آموز/جلسه/کارهای نمونه حذف می‌شود — اطلاعات خودت می‌ماند</T></View></Row>
-        </Card>
-
-        <Card accessibilityLabel="بازنشانی داده‌ها" onPress={() => setConfirmReset(true)}>
-          <Row gap={12}><Ionicons name="refresh-outline" size={22} color={theme.danger} /><View style={{ flex: 1 }}><T weight="700" color={theme.danger}>بازنشانی داده‌ها</T><T size={12} color={theme.muted}>حذف اطلاعات و بازگرداندن به حالت اولیه</T></View></Row>
-        </Card>
+        {(['male', 'female'] as const).map((g) => (
+          <View key={g} style={{ marginTop: 10, flexDirection: 'row-reverse', flexWrap: 'wrap', rowGap: 12, justifyContent: 'space-between' }}>
+            {AVATARS.filter((a) => a.gender === g).map((a) => {
+              const active = (data.profile.avatarId || (data.profile.gender === 'female' ? 'female-happy' : 'male-happy')) === a.id;
+              const pair = THEME_BY_AVATAR[a.id];
+              const ringColor = active ? theme.primary : theme.border;
+              return (
+                <Pressable
+                  key={a.id}
+                  onPress={() => setAvatar(a.id, a.gender)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`انتخاب آواتار ${a.id}`}
+                  style={{ width: '15.5%', alignItems: 'center' }}
+                >
+                  <View style={{ width: '100%', aspectRatio: 1, borderRadius: 999, borderWidth: active ? 3 : 1.5, borderColor: ringColor, padding: 2, backgroundColor: theme.card }}>
+                    <Image source={a.source} style={{ width: '100%', height: '100%', borderRadius: 999 }} />
+                  </View>
+                  {/* نشانهٔ کوچک رنگ تمِ همان آواتار */}
+                  <View style={{ flexDirection: 'row-reverse', gap: 3, marginTop: 5 }}>
+                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: pair.light.primary, borderWidth: active ? 1.5 : 0, borderColor: theme.text }} />
+                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: pair.light.accent }} />
+                    <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: pair.dark.primary }} />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
 
         <SectionHeader icon="shield-checkmark-outline" title="حریم خصوصی" subtitle="سیاست حریم خصوصی معلم‌یار" />
         <ListRow

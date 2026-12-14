@@ -927,6 +927,28 @@ test('درباره ما: پدیدآورنده، مدارک تحصیلی و را�
   assert.ok(more.includes('درباره ما'), 'برچسب منوی بیشتر به‌روز نشده');
 });
 
+test('آواتارهای نومعلم و معلم مجرب: تصویر، نام، تم اختصاصی و ردیف جنسیت با اندازهٔ ۶تایی', () => {
+  const av = readFileSync('lib/avatars.ts', 'utf8');
+  const files: [string, string][] = [
+    ['male-nomoallem', 'assets/avatar-nomoallem-male.png'],
+    ['male-mojerreb', 'assets/avatar-mojerreb-male.png'],
+    ['female-nomoallem', 'assets/avatar-nomoallem-female.png'],
+    ['female-mojerreb', 'assets/avatar-mojerreb-female.png'],
+  ];
+  for (const [id, file] of files) {
+    assert.ok(av.includes(`'${id}'`), `آواتار ${id} در فهرست نیست`);
+    assert.ok(existsSync(file), `فایل تصویر ${file} نیست`);
+    const th = readFileSync('lib/theme.ts', 'utf8');
+    assert.ok(th.includes(`'${id}':`), `تم اختصاصی ${id} نیست`);
+  }
+  assert.ok(av.includes('نومعلم آقا') && av.includes('نومعلم بانو'), 'نام نومعلم نیست');
+  assert.ok(av.includes('معلم مجرب آقا') && av.includes('معلم مجرب بانو'), 'نام معلم مجرب نیست');
+  // ردیف جنسیت‌ها حفظ شده و اندازه برای ۶ کاراکتر در هر ردیف کوچک و هم‌اندازه است
+  const src = readFileSync('screens/Settings.tsx', 'utf8');
+  assert.ok(src.includes("AVATARS.filter((a) => a.gender === g)"), 'ردیف‌های جنسیتی نیست');
+  assert.ok(src.includes("width: '15.5%'"), 'اندازهٔ ۶تایی هم‌اندازه نیست');
+});
+
 test('تنظیمات: مشخصات معلم به پروفایل رفت، درباره اپلیکیشن حذف شد، حریم خصوصی ماند', () => {
   const src = readFileSync('screens/Settings.tsx', 'utf8');
   assert.ok(!src.includes('t="مشخصات معلم"'), 'مشخصات معلم باید از تنظیمات حذف شود');

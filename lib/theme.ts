@@ -173,6 +173,55 @@ export const amberDarkTheme: Theme = {
 export const FONT = undefined; // system default; Persian renders fine
 
 /** نقشهٔ آواتار → تم: هر شش آواتار یک ظاهر رنگی مجزا دارند */
+
+// تم گرم نارنجی برای «نومعلم آقا»
+export const orangeLightTheme: Theme = {
+  dark: false, bg: '#FDF7F0', card: '#FFFFFF', cardAlt: '#F8EDE0', text: '#33220C', subtext: '#6B5133', muted: '#8A7458',
+  border: '#F0E3D0', primary: '#D97A29', primaryDeep: '#A85A18', primarySoft: '#FAEADB', accent: '#E89A4F',
+  success: '#16A34A', warning: '#D97706', danger: '#E5484D', tabBar: '#FFFFFF', shadow: '#3A2A12',
+};
+export const orangeDarkTheme: Theme = {
+  dark: true, bg: '#17110A', card: '#241A0F', cardAlt: '#302214', text: '#FBF1E4', subtext: '#D4BB99', muted: '#A98F6E',
+  border: '#3A2B1A', primary: '#E8A25E', primaryDeep: '#D97A29', primarySoft: '#33240F', accent: '#F0B878',
+  success: '#34D399', warning: '#FBBF24', danger: '#F2686C', tabBar: '#1C1409', shadow: '#000000',
+};
+
+// تم فیروزه‌ای-خاکستری برای «نومعلم بانو»
+export const slateTealLightTheme: Theme = {
+  dark: false, bg: '#F2F7F9', card: '#FFFFFF', cardAlt: '#E7F1F3', text: '#122A30', subtext: '#41606A', muted: '#62808B',
+  border: '#DFEBEE', primary: '#3E9C96', primaryDeep: '#2A7370', primarySoft: '#DFF0EE', accent: '#6FBDB6',
+  success: '#16A34A', warning: '#D97706', danger: '#E5484D', tabBar: '#FFFFFF', shadow: '#123A40',
+};
+export const slateTealDarkTheme: Theme = {
+  dark: true, bg: '#0B171B', card: '#132429', cardAlt: '#1A3138', text: '#EAF6F8', subtext: '#A8C6CC', muted: '#7FA0A8',
+  border: '#22404A', primary: '#5FBDB6', primaryDeep: '#3E9C96', primarySoft: '#153438', accent: '#84CFC9',
+  success: '#34D399', warning: '#FBBF24', danger: '#F2686C', tabBar: '#0E1D22', shadow: '#000000',
+};
+
+// تم سبز برای «معلم مجرب آقا»
+export const greenLightTheme: Theme = {
+  dark: false, bg: '#F3F8F2', card: '#FFFFFF', cardAlt: '#E9F3E8', text: '#1B2E1A', subtext: '#4A6647', muted: '#6C8768',
+  border: '#DFEDDC', primary: '#2F7D4F', primaryDeep: '#1F5C38', primarySoft: '#DFF0E2', accent: '#5AA375',
+  success: '#16A34A', warning: '#D97706', danger: '#E5484D', tabBar: '#FFFFFF', shadow: '#1C3A22',
+};
+export const greenDarkTheme: Theme = {
+  dark: true, bg: '#0C160D', card: '#152417', cardAlt: '#1D3220', text: '#EFF7EE', subtext: '#B2CBB0', muted: '#88A685',
+  border: '#27452B', primary: '#5FBE82', primaryDeep: '#2F7D4F', primarySoft: '#163421', accent: '#7FD09B',
+  success: '#34D399', warning: '#FBBF24', danger: '#F2686C', tabBar: '#101D12', shadow: '#000000',
+};
+
+// تم آلویی برای «معلم مجرب بانو»
+export const plumLightTheme: Theme = {
+  dark: false, bg: '#F9F4F8', card: '#FFFFFF', cardAlt: '#F4E9F1', text: '#33182B', subtext: '#6E4560', muted: '#8E6680',
+  border: '#EEDFEA', primary: '#92557F', primaryDeep: '#6E3A5F', primarySoft: '#F2E2EE', accent: '#B57BA3',
+  success: '#16A34A', warning: '#D97706', danger: '#E5484D', tabBar: '#FFFFFF', shadow: '#3A1E30',
+};
+export const plumDarkTheme: Theme = {
+  dark: true, bg: '#170D15', card: '#251622', cardAlt: '#321F2E', text: '#F9EDF5', subtext: '#D2B2C7', muted: '#A67E99',
+  border: '#3F2A3A', primary: '#C98CB4', primaryDeep: '#92557F', primarySoft: '#33202E', accent: '#DCA9CC',
+  success: '#34D399', warning: '#FBBF24', danger: '#F2686C', tabBar: '#1C1019', shadow: '#000000',
+};
+
 export type ThemePair = { light: Theme; dark: Theme };
 export const THEME_BY_AVATAR: Record<string, ThemePair> = {
   'male-serious': { light: blueLightTheme, dark: blueDarkTheme },
@@ -181,6 +230,11 @@ export const THEME_BY_AVATAR: Record<string, ThemePair> = {
   'female-serious': { light: roseLightTheme, dark: roseDarkTheme },
   'female-thoughtful': { light: amberLightTheme, dark: amberDarkTheme },
   'female-happy': { light: femaleLightTheme, dark: femaleDarkTheme }, // بانو ۳ = ظاهر فعلی
+  // آواتارهای جدید — «نومعلم» و «معلم مجرب» با تم اختصاصی خودشان
+  'male-nomoallem': { light: orangeLightTheme, dark: orangeDarkTheme },
+  'male-mojerreb': { light: greenLightTheme, dark: greenDarkTheme },
+  'female-nomoallem': { light: slateTealLightTheme, dark: slateTealDarkTheme },
+  'female-mojerreb': { light: plumLightTheme, dark: plumDarkTheme },
 };
 
 /** انتخاب تم بر اساس آواتار (و در صورت نبود آواتار، بر اساس جنس) */
