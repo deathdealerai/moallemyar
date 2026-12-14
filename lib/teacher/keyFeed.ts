@@ -13,12 +13,18 @@
 export type KeyBankName = 'gemini' | 'groq';
 
 function envStr(name: string): string {
+  // دسترسی ایستا به process.env تا Expo هنگام build مقادیر را جایگزین کند
+  // (دسترسی پویا (process.env[name]) در build جاسازی نمی‌شود)
+  let v: unknown = '';
   try {
-    const v = (process as any)?.env?.[name];
-    return typeof v === 'string' ? v : '';
+    if (name === 'EXPO_PUBLIC_GEMINI_KEY') v = process.env.EXPO_PUBLIC_GEMINI_KEY;
+    else if (name === 'EXPO_PUBLIC_GEMINI_KEYS') v = process.env.EXPO_PUBLIC_GEMINI_KEYS;
+    else if (name === 'EXPO_PUBLIC_GROQ_KEYS') v = process.env.EXPO_PUBLIC_GROQ_KEYS;
+    else if (name === 'EXPO_PUBLIC_KEYS_URL') v = process.env.EXPO_PUBLIC_KEYS_URL;
   } catch {
-    return '';
+    /* process در برخی محیط‌ها تعریف نشده */
   }
+  return typeof v === 'string' ? v : '';
 }
 
 /** کلیدهای تعبیه‌شده در build — با ویرگول یا خط جدید از هم جدا می‌شوند */
