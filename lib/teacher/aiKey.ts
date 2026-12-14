@@ -1,14 +1,17 @@
 /**
- * معلم‌یار — ذخیرهٔ محلی کلید Google Gemini و مدل انتخاب‌شده
+ * معلم‌یار — بانک کلیدهای Google Gemini با چرخش خودکار
  * طراحی و توسعه: مهدی همتی علمدارلو — © ۱۴۰۵
- * نکتهٔ امنیتی: کلید فقط روی دستگاه خود معلم (localStorage) می‌ماند؛
- * هرگز در مخزن عمومی GitHub یا نسخهٔ پشتیبان داده‌ها ذخیره نمی‌شود.
+ * نکتهٔ امنیتی: کلیدها فقط روی دستگاه خود معلم (localStorage) می‌مانند؛
+ * هرگز در مخزن عمومی GitHub یا نسخهٔ پشتیبان داده‌ها ذخیره نمی‌شوند.
  */
 
-const LS_KEY = 'moallemyar.gemini.key';
+const LS_KEYS = 'moallemyar.gemini.keys';
+const LS_KEY_STATE = 'moallemyar.gemini.keyState';
+const LS_KEY = 'moallemyar.gemini.key'; // تک‌کلید قدیمی — مهاجرت داده می‌شود
 const LS_MODEL = 'moallemyar.gemini.model';
 
-let memKey: string | null = null;
+let memKeys: string[] | null = null;
+let memState: Record<string, GeminiKeyState> | null = null;
 let memModel: string | null = null;
 
 function lsGet(k: string): string | null {
@@ -28,19 +31,13 @@ function lsSet(k: string, v: string | null) {
   }
 }
 
-export function getGeminiKey(): string | null {
-  const v = lsGet(LS_KEY) ?? memKey;
-  return v && v.trim() ? v.trim() : null;
-}
+export type GeminiKeyStatus = 'ok' | 'limit' | 'bad';
+export type GeminiKeyState = { status: GeminiKeyStatus; retryAt?: number; strikes?: number };
 
-export function setGeminiKey(key: string) {
+/** نمایش امن کلید: فقط ۴ نویسهٔ آخر */
+export function keyTail(key: string): string {
   const k = (key || '').trim();
-  memKey = k || null;
-  lsSet(LS_KEY, k || null);
-}
-
-export function clearGeminiKey() {
-  setGeminiKey('');
+  return k.length <= 6 ? k : `…${k.slice(-4)}`;
 }
 
 /** شکل ظاهری کلید Google AI: قدیمی AIza… یا جدید AQ.… */
@@ -57,6 +54,123 @@ export function envGeminiKey(): string {
     return '';
   }
 }
+
+/* ---------------- فهرست کلیدها ---------------- */
+
+function loadKeys(): string[] {
+  if (memKeys) return memKeys;
+  let list: string[] = [];
+  try {
+    const raw = lsGet(LS_KEYS);
+    if (raw) list = JSON.parse(raw);
+    if (!Array.isArray(list)) list = [];
+  } catch {
+    list = [];
+  }
+  // مهاجرت از تک‌کلید قدیمی
+  const legacy = lsGet(LS_KEY);
+  if (list.length === 0 && legacy && legacy.trim()) list = [legacy.trim()];
+  memKeys = list.map((k) => String(k || '').trim()).filter(Boolean);
+  return memKeys;
+}
+
+function saveKeys(list: string[]) {
+  memKeys = list;
+  lsSet(LS_KEYS, JSON.stringify(list));
+  lsSet(LS_KEY, null);
+}
+
+export function getGeminiKeys(): string[] {
+  return [...loadKeys()];
+}
+
+export function addGeminiKey(key: string) {
+  const k = (key || '').trim();
+  if (!k) return;
+  const list = [...loadKeys()];
+  if (list.includes(k)) return; // تکراری — ترتیب چرخش حفظ می‌شود
+  list.push(k);
+  saveKeys(list);
+}
+
+export function removeGeminiKey(key: string) {
+  saveKeys(loadKeys().filter((x) => x !== key));
+}
+
+/** استخر چرخش: کلیدهای شخصی + کلید پیش‌فرض برنامه (بدون تکرار) */
+export function geminiKeyPool(): string[] {
+  const all = [...loadKeys(), envGeminiKey()].map((k) => (k || '').trim()).filter(Boolean);
+  return [...new Set(all)];
+}
+
+/* --- سازگاری با API تک‌کلید قدیمی --- */
+export function getGeminiKey(): string | null {
+  return loadKeys()[0] ?? null;
+}
+export function setGeminiKey(key: string) {
+  const k = (key || '').trim();
+  saveKeys(k ? [k] : []);
+}
+export function clearGeminiKey() {
+  saveKeys([]);
+  resetGeminiKeyStates();
+}
+
+/* ---------------- وضعیت هر کلید (سهمیه/اعتبار) ---------------- */
+
+function loadState(): Record<string, GeminiKeyState> {
+  if (memState) return memState;
+  try {
+    const raw = lsGet(LS_KEY_STATE);
+    const j = raw ? JSON.parse(raw) : {};
+    memState = j && typeof j === 'object' ? j : {};
+  } catch {
+    memState = {};
+  }
+  return memState!;
+}
+
+function saveState(st: Record<string, GeminiKeyState>) {
+  memState = st;
+  lsSet(LS_KEY_STATE, JSON.stringify(st));
+}
+
+export function geminiKeyState(key: string): GeminiKeyState {
+  return loadState()[keyTail(key)] || { status: 'ok' };
+}
+
+export function isGeminiKeyEligible(key: string): boolean {
+  const st = geminiKeyState(key);
+  if (st.status === 'bad') return false;
+  if (st.status === 'limit' && st.retryAt && Date.now() < st.retryAt) return false;
+  return true;
+}
+
+/** سهمیهٔ کلید تمام شد — تا «شارژ بعدی» کنار می‌رود (با تشدید تدریجی مهلت) */
+export function markGeminiKeyLimit(key: string, retryAfterSec?: number) {
+  const st = loadState();
+  const t = keyTail(key);
+  const prev = st[t] || { status: 'ok' as const };
+  const strikes = (prev.strikes || 0) + 1;
+  const fallbackMs = Math.min(90000 * Math.pow(3, Math.min(strikes - 1, 3)), 30 * 60 * 1000); // ۹۰ ثانیه تا ۳۰ دقیقه
+  const waitMs = retryAfterSec && retryAfterSec > 0 ? retryAfterSec * 1000 : fallbackMs;
+  st[t] = { status: 'limit', retryAt: Date.now() + waitMs, strikes };
+  saveState(st);
+}
+
+/** کلید نامعتبر — تا اصلاح/حذف توسط معلم کنار می‌رود */
+export function markGeminiKeyBad(key: string) {
+  const st = loadState();
+  st[keyTail(key)] = { status: 'bad' };
+  saveState(st);
+}
+
+/** «شارژ مجدد همه» — همهٔ کلیدها دوباره برای چرخش آماده می‌شوند */
+export function resetGeminiKeyStates() {
+  saveState({});
+}
+
+/* ---------------- مدل انتخاب‌شده ---------------- */
 
 export function getGeminiModel(): string | null {
   return lsGet(LS_MODEL) ?? memModel;

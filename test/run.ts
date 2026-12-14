@@ -34,7 +34,11 @@ import { parseBackupText, stripDangerousKeys, MAX_BACKUP_CHARS } from '../lib/se
 import { stageOfGrade, defaultGradeKind, subjectsForGrade, filterResources, SAMPLE_RESOURCES } from '../lib/teacher/taxonomy';
 import { generateTeacherAI, detectMode, parseRequest, countFrom, normDigits, describeMeta } from '../lib/teacher/aiLocal';
 import { askRemoteAI, askGeminiAI, askTeacherAI, AI_SYSTEM_PROMPT, parseSseData } from '../lib/teacher/aiRemote';
-import { getGeminiKey, setGeminiKey, clearGeminiKey, looksLikeGeminiKey, setGeminiModel, clearGeminiModel } from '../lib/teacher/aiKey';
+import {
+  getGeminiKey, setGeminiKey, clearGeminiKey, looksLikeGeminiKey, setGeminiModel, clearGeminiModel,
+  addGeminiKey, removeGeminiKey, getGeminiKeys, geminiKeyPool, keyTail,
+  markGeminiKeyLimit, markGeminiKeyBad, resetGeminiKeyStates, isGeminiKeyEligible, geminiKeyState,
+} from '../lib/teacher/aiKey';
 import { pendingTasks, gradeAverage, hasDecline, homeworkIsComplete, autoGradeExam, parseNumberedQuestions, weakSubjects } from '../lib/domain/teacher';
 import {
   plannerCounts,
@@ -1353,6 +1357,74 @@ test('دستیار ۰٫۷: کلید Gemini فقط روی دستگاه ذخیره
   assert.ok(!looksLikeGeminiKey('foo'));
   clearGeminiKey();
   assert.equal(getGeminiKey(), null);
+});
+
+test('دستیار ۰٫۸: چرخش خودکار — سهمیهٔ کلید اول تمام ← کلید بعدی فعال می‌شود', async () => {
+  const orig = (globalThis as any).fetch;
+  clearGeminiKey(); resetGeminiKeyStates();
+  setGeminiModel('gemini-3.5-flash-lite');
+  const usedKeys: string[] = [];
+  (globalThis as any).fetch = async (_url: any, init: any) => {
+    const k = init.headers['x-goog-api-key'];
+    usedKeys.push(k);
+    if (k === 'AIzaKEY-ONE') return new Response('quota', { status: 429 });
+    return new Response('data: {"candidates":[{"content":{"parts":[{"text":"جواب کلید دوم"}]}}]}\n\n', { status: 200 });
+  };
+  const r = await askTeacherAI([{ role: 'user', content: 'سلام' }], { apiKeys: ['AIzaKEY-ONE', 'AIzaKEY-TWO'], onDelta: () => {} });
+  (globalThis as any).fetch = orig;
+  clearGeminiModel(); clearGeminiKey(); resetGeminiKeyStates();
+  assert.ok(r.ok && r.engine === 'gemini' && r.text === 'جواب کلید دوم', JSON.stringify(r));
+  assert.equal(usedKeys.length, 2, 'چرخش انجام نشد');
+  assert.ok(!!r.keyTail && 'AIzaKEY-TWO'.endsWith(r.keyTail.replace('…', '')), 'دنبالهٔ کلید استفاده‌شده اعلام نشد');
+});
+
+test('دستیار ۰٫۸: همهٔ کلیدها نامعتبر ← خطای صادقانه بدون fallback؛ همه سهمیه‌تمام ← fallback با یادداشت', async () => {
+  const orig = (globalThis as any).fetch;
+  clearGeminiKey(); resetGeminiKeyStates();
+  setGeminiModel('gemini-3.5-flash-lite');
+  let mode = 'bad';
+  let sawPollinations = false;
+  (globalThis as any).fetch = async (url: any) => {
+    const u = String(url);
+    if (u.includes('pollinations')) { sawPollinations = true; return new Response('data: {"choices":[{"delta":{"content":"جواب بدون کلید"}}]}\n\n', { status: 200 }); }
+    return mode === 'bad' ? new Response('bad', { status: 400 }) : new Response('quota', { status: 429 });
+  };
+  const r1 = await askTeacherAI([{ role: 'user', content: 'سلام' }], { apiKeys: ['AIzaBAD1', 'AIzaBAD2'], onDelta: () => {} });
+  assert.ok(!r1.ok && r1.code === 'key', JSON.stringify(r1));
+  assert.ok(!sawPollinations, 'نباید بی‌صدا fallback کند');
+  mode = 'limit';
+  const r2 = await askTeacherAI([{ role: 'user', content: 'سلام' }], { apiKeys: ['AIzaLIM1', 'AIzaLIM2'], onDelta: () => {} });
+  (globalThis as any).fetch = orig;
+  clearGeminiModel(); clearGeminiKey(); resetGeminiKeyStates();
+  assert.ok(r2.ok && r2.engine === 'pollinations' && !!r2.note && r2.note.includes('بدون کلید'), JSON.stringify(r2));
+});
+
+test('دستیار ۰٫۸: کلید سهمیه‌تمام تا شارژ بعدی کنار می‌رود و با «شارژ مجدد» برمی‌گردد', () => {
+  clearGeminiKey(); resetGeminiKeyStates();
+  markGeminiKeyLimit('AIzaXXXX', 300);
+  assert.ok(!isGeminiKeyEligible('AIzaXXXX'), 'باید موقتاً کنار برود');
+  assert.equal(geminiKeyState('AIzaXXXX').status, 'limit');
+  markGeminiKeyBad('AIzaYYYY');
+  assert.ok(!isGeminiKeyEligible('AIzaYYYY'), 'کلید نامعتبر نباید برگردد');
+  resetGeminiKeyStates();
+  assert.ok(isGeminiKeyEligible('AIzaXXXX') && isGeminiKeyEligible('AIzaYYYY'), 'شارژ مجدد انجام نشد');
+  clearGeminiKey();
+});
+
+test('دستیار ۰٫۸: بانک کلیدها — افزودن/حذف/استخر چرخش بدون تکرار', () => {
+  clearGeminiKey();
+  addGeminiKey('  AIzaAAA1  ');
+  addGeminiKey('AIzaBBB2');
+  addGeminiKey('AIzaAAA1'); // تکراری
+  assert.deepEqual(getGeminiKeys(), ['AIzaAAA1', 'AIzaBBB2']);
+  const pool = geminiKeyPool();
+  assert.ok(pool.includes('AIzaAAA1') && pool.includes('AIzaBBB2'));
+  assert.equal(new Set(pool).size, pool.length, 'استخر نباید تکرار داشته باشد');
+  removeGeminiKey('AIzaAAA1');
+  assert.deepEqual(getGeminiKeys(), ['AIzaBBB2']);
+  assert.equal(keyTail('AIzaKEY-ONE'), '…-ONE');
+  clearGeminiKey();
+  assert.deepEqual(getGeminiKeys(), []);
 });
 
 test('دستیار ۰٫۴: کاربرگ واقعی می‌سازد — فضا و حجم هنر هفتم، نه اسکلت', () => {

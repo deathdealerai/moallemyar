@@ -10,7 +10,7 @@
  * • خطاها صادقانه اعلام می‌شوند (+ «تلاش مجدد» و «پاسخ آفلاین محدود»)
  * • پس از «تأیید این خروجی»، دکمه‌های «افزودن به طرح درس / بانک سؤال / امتحانات / بایگانی» ظاهر می‌شود
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, TextInput, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
@@ -20,7 +20,10 @@ import { useStore, uid } from '../../lib/store';
 import { parseNumberedQuestions } from '../../lib/domain/teacher';
 import { todayKeyJ, toFa } from '../../lib/persian';
 import { askTeacherAI, type ChatTurn, type EngineName } from '../../lib/teacher/aiRemote';
-import { getGeminiKey, setGeminiKey, clearGeminiKey, looksLikeGeminiKey, envGeminiKey } from '../../lib/teacher/aiKey';
+import {
+  geminiKeyPool, getGeminiKeys, addGeminiKey, removeGeminiKey, looksLikeGeminiKey, envGeminiKey,
+  keyTail, resetGeminiKeyStates, geminiKeyState,
+} from '../../lib/teacher/aiKey';
 import { generateTeacherAI, parseRequest, type AiMeta } from '../../lib/teacher/aiLocal';
 import { startVoice, isVoiceSupported, voiceErrorFa, type VoiceHandle } from '../../lib/voice';
 import { copyText } from '../../lib/clipboard';
@@ -38,6 +41,7 @@ type ChatMsg = {
   approved?: boolean;
   engine?: EngineName;
   note?: string;
+  keyTail?: string;
 };
 
 const metaFromPrompt = (prompt: string): AiMeta | null => {
@@ -57,7 +61,10 @@ export function AiAssistant() {
   const [flashMsg, setFlashMsg] = useState('');
   const [showEngine, setShowEngine] = useState(false);
   const [keyInput, setKeyInput] = useState('');
-  const [hasKey, setHasKey] = useState(() => !!getGeminiKey() || !!envGeminiKey());
+  const [keyVer, setKeyVer] = useState(0);
+  const pool = useMemo(() => geminiKeyPool(), [keyVer]);
+  const personalKeys = useMemo(() => getGeminiKeys(), [keyVer]);
+  const hasKey = pool.length > 0;
   const [listening, setListening] = useState(false);
   const handleRef = useRef<VoiceHandle | null>(null);
   const voiceOk = isVoiceSupported();
@@ -81,13 +88,13 @@ export function AiAssistant() {
     setBusy(true);
     setMessages((m) => [...m, { id: aid, role: 'assistant', text: '', prompt, status: 'pending' }]);
     const res = await askTeacherAI(historyRef.current, {
-      apiKey: keyless ? null : (getGeminiKey() || envGeminiKey() || null),
+      apiKeys: keyless ? [] : pool,
       onDelta: (full) => setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: full } : x))),
     });
     if (res.ok) {
       historyRef.current = [...historyRef.current, { role: 'assistant', content: res.text }];
       setMessages((m) => m.map((x) => (x.id === aid ? {
-        ...x, text: res.text, status: 'done' as const, engine: res.engine, note: res.note,
+        ...x, text: res.text, status: 'done' as const, engine: res.engine, note: res.note, keyTail: res.keyTail,
       } : x)));
     } else {
       setMessages((m) => m.map((x) => (x.id === aid ? {
@@ -130,17 +137,32 @@ export function AiAssistant() {
   const saveKey = () => {
     const k = keyInput.trim();
     if (!looksLikeGeminiKey(k)) { flash('شکل کلید درست نیست؛ کلید Google با AIza یا AQ شروع می‌شود.'); return; }
-    setGeminiKey(k);
-    setHasKey(true);
+    addGeminiKey(k);
     setKeyInput('');
-    flash('کلید ذخیره شد ✓ حالا پاسخ‌ها با Google Gemini ساخته می‌شود.');
+    setKeyVer((v) => v + 1);
+    flash('کلید به بانک اضافه شد ✓ در چرخش خودکار قرار گرفت.');
   };
 
-  const removeKey = () => {
-    clearGeminiKey();
-    setHasKey(!!envGeminiKey());
-    setKeyInput('');
-    flash(envGeminiKey() ? 'کلید شخصی حذف شد؛ کلید پیش‌فرض برنامه فعال است.' : 'کلید حذف شد؛ موتور بدون کلید فعال است.');
+  const removeKey = (key: string) => {
+    removeGeminiKey(key);
+    setKeyVer((v) => v + 1);
+    flash('کلید حذف شد.');
+  };
+
+  const rechargeAll = () => {
+    resetGeminiKeyStates();
+    setKeyVer((v) => v + 1);
+    flash('همهٔ کلیدها شارژ شدند و دوباره در چرخش قرار گرفتند ✓');
+  };
+
+  const keyStatusFa = (key: string): { label: string; color: string } => {
+    const st = geminiKeyState(key);
+    if (st.status === 'bad') return { label: 'نامعتبر', color: theme.danger };
+    if (st.status === 'limit' && st.retryAt && Date.now() < st.retryAt) {
+      const min = Math.max(1, Math.ceil((st.retryAt - Date.now()) / 60000));
+      return { label: `سهمیه تا ${toFa(min)} دقیقهٔ دیگر`, color: theme.warning };
+    }
+    return { label: 'فعال', color: theme.success };
   };
 
   const toggleVoice = () => {
@@ -334,7 +356,7 @@ export function AiAssistant() {
           <>
             <T size={13.5} color={theme.text} style={{ lineHeight: 26, textAlign: 'right' }} selectable>{m.text}</T>
             {m.status === 'pending' && <T size={11} color={theme.muted}>▍</T>}
-            {m.status === 'done' && m.engine === 'gemini' && <Pill label="Google Gemini" color={theme.success} bg={theme.success + '1A'} />}
+            {m.status === 'done' && m.engine === 'gemini' && <Row gap={5}><Pill label="Google Gemini" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
             {m.status === 'done' && m.engine === 'pollinations' && <Pill label="موتور بدون کلید" color={theme.accent} bg={theme.accent + '1A'} />}
             {!!m.note && <T size={10.5} color={theme.muted} style={{ lineHeight: 18 }}>{m.note}</T>}
             {m.status === 'offline' && <Pill label="پاسخ آفلاین — بدون هوش مصنوعی" color={theme.warning} bg={theme.warning + '1A'} />}
@@ -351,13 +373,13 @@ export function AiAssistant() {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="دستیار هوشمند" subtitle={`گفت‌وگوی آنلاین با هوش مصنوعی واقعی${data.profile?.teacherName ? ` • ${data.profile.teacherName}` : ''}`} />
 
-      {/* پنل موتور هوش مصنوعی — کلید رایگان Google Gemini فقط روی همین دستگاه */}
+      {/* پنل بانک کلیدهای هوش مصنوعی — چرخش خودکار؛ کلیدها فقط روی همین دستگاه */}
       {showEngine && (
         <View style={{ marginHorizontal: gutter, marginTop: 10, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 12, gap: 9, maxWidth: 640, alignSelf: 'center', width: '100%' }}>
           <Row gap={7} style={{ justifyContent: 'space-between' }}>
             <Row gap={7}>
               <Ionicons name="hardware-chip-outline" size={16} color={theme.primary} />
-              <T size={12.5} weight="800" color={theme.text}>موتور هوش مصنوعی</T>
+              <T size={12.5} weight="800" color={theme.text}>بانک کلیدهای هوش مصنوعی</T>
             </Row>
             <Pressable onPress={() => setShowEngine(false)} hitSlop={8} accessibilityLabel="بستن">
               <Ionicons name="close" size={17} color={theme.muted} />
@@ -365,30 +387,56 @@ export function AiAssistant() {
           </Row>
           <T size={11.5} color={theme.subtext} style={{ lineHeight: 21, textAlign: 'right' }}>
             {hasKey
-              ? '✅ Google Gemini فعال است — با کلید رایگان خودت، سهمیهٔ بسیار بالاتر (حدود ۵۰۰ درخواست در روز). کلید فقط روی همین دستگاه ذخیره می‌شود.'
-              : 'الان از «موتور بدون کلید» با سهمیهٔ محدود استفاده می‌شود. با یک کلید رایگان Google Gemini، سهمیهٔ بسیار بالاتری بگیر (رایگان، بدون کارت بانکی).'}
+              ? `✅ ${toFa(pool.length)} کلید در چرخش خودکار است؛ اگر سهمیهٔ یکی تمام شود، خودکار کلید بعدی فعال می‌شود و با «شارژ» سهمیه‌ها دوباره برمی‌گردند.`
+              : 'الان از «موتور بدون کلید» با سهمیهٔ محدود استفاده می‌شود. کلیدهای رایگان Google Gemini را اضافه کن تا سهمیهٔ بسیار بالاتری داشته باشی.'}
           </T>
+
+          {/* کلیدها */}
+          {!!envGeminiKey() && (
+            <Row gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.primarySoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
+              <Row gap={6}>
+                <Ionicons name="key-outline" size={14} color={theme.primary} />
+                <T size={11.5} weight="700" color={theme.primary} style={{ textAlign: 'left' }}>{keyTail(envGeminiKey())}</T>
+                <Pill label="کلید پیش‌فرض برنامه" color={theme.primary} bg={theme.primary + '18'} />
+              </Row>
+            </Row>
+          )}
+          {personalKeys.map((k) => {
+            const st = keyStatusFa(k);
+            return (
+              <Row key={k} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.cardAlt, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
+                <Row gap={6}>
+                  <Ionicons name="key-outline" size={14} color={theme.subtext} />
+                  <T size={11.5} weight="700" color={theme.text} style={{ textAlign: 'left' }}>{keyTail(k)}</T>
+                  <Pill label={st.label} color={st.color} bg={st.color + '18'} />
+                </Row>
+                <Pressable onPress={() => removeKey(k)} hitSlop={8} accessibilityLabel={`حذف کلید ${keyTail(k)}`}>
+                  <Ionicons name="trash-outline" size={15} color={theme.danger} />
+                </Pressable>
+              </Row>
+            );
+          })}
+
+          {/* افزودن کلید */}
           <TextInput
             value={keyInput}
             onChangeText={setKeyInput}
-            placeholder="کلید Gemini را اینجا بچسبان (AIza… یا AQ.…)"
+            placeholder="کلید جدید را بچسبان (AIza… یا AQ.…) و «افزودن» بزن"
             placeholderTextColor={theme.muted}
             autoCapitalize="none"
             autoCorrect={false}
             style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 9, color: theme.text, fontSize: 12.5, textAlign: 'left' }}
           />
           <Row gap={8}>
-            <Pressable onPress={saveKey} accessibilityLabel="ذخیرهٔ کلید" style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
-              <Ionicons name="save-outline" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">ذخیرهٔ کلید</T>
+            <Pressable onPress={saveKey} accessibilityLabel="افزودن کلید" style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+              <Ionicons name="add-circle-outline" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">افزودن کلید</T>
             </Pressable>
-            {hasKey && (
-              <Pressable onPress={removeKey} accessibilityLabel="حذف کلید" style={{ backgroundColor: theme.danger + '16', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
-                <Ionicons name="trash-outline" size={14} color={theme.danger} /><T size={11.5} weight="700" color={theme.danger}>حذف کلید</T>
-              </Pressable>
-            )}
+            <Pressable onPress={rechargeAll} accessibilityLabel="شارژ مجدد همه" style={{ backgroundColor: theme.success + '18', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+              <Ionicons name="refresh" size={14} color={theme.success} /><T size={11.5} weight="700" color={theme.success}>شارژ مجدد همه</T>
+            </Pressable>
           </Row>
           <T size={10.5} color={theme.muted} style={{ lineHeight: 19, textAlign: 'right' }}>
-            دریافت کلید رایگان: aistudio.google.com/apikey — با حساب گوگل، بدون نیاز به کارت بانکی. کلید در هیچ سروری ذخیره نمی‌شود.
+            دریافت کلید رایگان: aistudio.google.com/apikey — با حساب گوگل، بدون کارت بانکی. می‌توانی چند کلید بسازی و همه را اینجا اضافه کنی. کلیدها فقط روی همین دستگاه ذخیره می‌شوند.
           </T>
         </View>
       )}

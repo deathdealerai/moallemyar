@@ -10,7 +10,7 @@
  * خطاها صادقانه به فارسی گزارش می‌شوند؛ هیچ پاسخ ساختگی تولید نمی‌شود.
  */
 import { toFa } from '../persian';
-import { getGeminiModel, setGeminiModel } from './aiKey';
+import { getGeminiModel, setGeminiModel, geminiKeyPool, keyTail, isGeminiKeyEligible, markGeminiKeyLimit, markGeminiKeyBad, geminiKeyState } from './aiKey';
 
 export type ChatTurn = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -293,30 +293,87 @@ export async function askGeminiAI(
   }
 }
 
-/* ---------------- هماهنگ‌کننده: Gemini با کلید، وگرنه موتور بدون کلید ---------------- */
+/* ---------------- چرخش خودکار کلیدها (شارژ شونده) ---------------- */
 
-export type TeacherAiResult = (RemoteOk & { engine: EngineName; note?: string }) | (RemoteErr & { engine?: EngineName });
+export type GeminiPoolResult = RemoteResult & { modelUsed?: string; keyTail?: string };
 
 /**
- * ترتیب: اگر کلید Gemini هست، اول جمینی (سهمیهٔ بالا)؛
+ * با فهرست کلیدها گفت‌وگو می‌کند و خودکار می‌چرخد:
+ * سهمیهٔ کلیدی که تمام شد تا «شارژ بعدی» کنار می‌رود و کلید بعدی فعال می‌شود؛
+ * کلید نامعتبر کنار گذاشته می‌شود. اگر همه سهمیه‌شان پر باشد، خطای صادقانهٔ limit برمی‌گردد.
+ */
+export async function askGeminiWithKeys(
+  turns: ChatTurn[],
+  keys: string[],
+  opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
+): Promise<GeminiPoolResult> {
+  const pool = (keys || []).map((k) => (k || '').trim()).filter(Boolean);
+  const eligible = pool.filter(isGeminiKeyEligible);
+
+  if (!pool.length) {
+    return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+  }
+  if (!eligible.length) {
+    const anyLimit = pool.some((k) => geminiKeyState(k).status === 'limit');
+    return anyLimit
+      ? { ok: false, code: 'limit', message: 'سهمیهٔ همهٔ کلیدها موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' }
+      : { ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای Gemini معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' };
+  }
+
+  let sawLimit = false;
+  let sawBad = false;
+  let lastErr: RemoteErr | null = null;
+  let first = true;
+
+  for (const key of eligible) {
+    if (!first) opts?.onDelta?.(''); // پاک‌کردن متن نیمه‌کارهٔ تلاش قبلی
+    first = false;
+    const r = await askGeminiAI(turns, { apiKey: key, onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
+    if (r.ok) return { ok: true, text: r.text, modelUsed: r.modelUsed, keyTail: keyTail(key) };
+    if (r.code === 'key') {
+      markGeminiKeyBad(key);
+      sawBad = true;
+      lastErr = r;
+      continue;
+    }
+    if (r.code === 'limit') {
+      markGeminiKeyLimit(key, r.retryAfterSec);
+      sawLimit = true;
+      lastErr = r;
+      continue;
+    }
+    lastErr = r; // خطای شبکه/ناشناخته — کلید بعدی را امتحان کن
+  }
+
+  if (sawLimit) return { ok: false, code: 'limit', retryAfterSec: lastErr?.retryAfterSec, message: 'سهمیهٔ کلیدها موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' };
+  if (sawBad && (!lastErr || lastErr.code === 'key')) return { ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای Gemini معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' };
+  return lastErr || { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+}
+
+/* ---------------- هماهنگ‌کننده: Gemini با کلیدها، وگرنه موتور بدون کلید ---------------- */
+
+export type TeacherAiResult = (RemoteOk & { engine: EngineName; note?: string; keyTail?: string }) | (RemoteErr & { engine?: EngineName });
+
+/**
+ * ترتیب: اگر کلید Gemini هست، اول جمینی (سهمیهٔ بالا) با چرخش خودکار بین کلیدها؛
  * در خطای موقت/سهمیه، خودکار به موتور بدون کلید برمی‌گردد (با اعلام صادقانه).
- * فقط خطای «کلید نامعتبر» بی‌صدا fallback نمی‌شود تا معلم کلید را اصلاح کند.
+ * فقط خطای «کلید نامعتبر» بی‌صدا fallback نمی‌شود تا معلم کلیدها را اصلاح کند.
  */
 export async function askTeacherAI(
   turns: ChatTurn[],
-  opts?: { apiKey?: string | null; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
+  opts?: { apiKey?: string | null; apiKeys?: string[] | null; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
 ): Promise<TeacherAiResult> {
-  const key = (opts?.apiKey || '').trim();
+  const keys = (opts?.apiKeys ?? (opts?.apiKey ? [opts.apiKey] : [])).map((k) => (k || '').trim()).filter(Boolean);
   const askKeyless = () => askRemoteAI(turns, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
 
-  if (key) {
-    const g = await askGeminiAI(turns, { apiKey: key, onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
-    if (g.ok) return { ok: true, text: g.text, engine: 'gemini' };
+  if (keys.length) {
+    const g = await askGeminiWithKeys(turns, keys, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
+    if (g.ok) return { ok: true, text: g.text, engine: 'gemini', keyTail: g.keyTail };
     if (g.code === 'key') return { ok: false, code: 'key', message: g.message, engine: 'gemini' };
     // خطای موقت جمینی → تلاش با موتور بدون کلید (پاک‌کردن متن نیمه‌کارهٔ جریانی)
     opts?.onDelta?.('');
     const p = await askKeyless();
-    if (p.ok) return { ok: true, text: p.text, engine: 'pollinations', note: 'پاسخ از موتور بدون کلید ساخته شد (سهمیهٔ Gemini موقتاً در دسترس نبود).' };
+    if (p.ok) return { ok: true, text: p.text, engine: 'pollinations', note: 'پاسخ از موتور بدون کلید ساخته شد (سهمیهٔ کلیدهای Gemini موقتاً در دسترس نبود).' };
     return { ok: false, code: p.code, retryAfterSec: p.retryAfterSec, message: g.code === 'limit' ? g.message : p.message, engine: 'pollinations' };
   }
 
