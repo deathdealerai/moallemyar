@@ -45,3 +45,24 @@ export const SOCIAL_LINKS: SocialLink[] = [
     icon: 'paper-plane',
   },
 ];
+
+/** نشانی ایمیل رسمی پدیدآورنده */
+export const CONTACT_EMAIL = 'mahdihematiedu@gmail.com';
+/** صفحهٔ پژوهشی پدیدآورنده در سیویلیکا */
+export const CIVILICA_URL = 'https://civilica.com/p/78040/';
+
+export type ContactLink = {
+  id: 'instagram' | 'telegram' | 'email' | 'civilica';
+  title: string;
+  subtitle: string;
+  url: string;
+  color: string;
+  icon: string;
+};
+
+/** همهٔ راه‌های ارتباطی — «مرجع واحد» برای صفحهٔ «درباره ما» */
+export const CONTACT_LINKS: ContactLink[] = [
+  ...SOCIAL_LINKS.map((s) => ({ id: s.id, title: s.title, subtitle: `@${s.handle}`, url: s.url, color: s.color, icon: s.icon })),
+  { id: 'email', title: 'ایمیل', subtitle: CONTACT_EMAIL, url: `mailto:${CONTACT_EMAIL}`, color: '#4F7B7E', icon: 'mail-outline' },
+  { id: 'civilica', title: 'سیویلیکا', subtitle: 'civilica.com/p/78040', url: CIVILICA_URL, color: '#2E5AAC', icon: 'school-outline' },
+];

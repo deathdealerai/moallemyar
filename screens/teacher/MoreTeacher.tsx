@@ -33,7 +33,7 @@ export function MoreTeacher({ navigate }: { navigate: (n: string, p?: any) => vo
     { icon: 'folder-outline', title: 'بایگانی اسناد', subtitle: 'اسناد شخصی و آموزشی، گزارش‌ها و فایل‌های تولیدشده', screen: 'Documents' },
     { icon: 'analytics-outline', title: 'گزارش‌ها', subtitle: 'عملکرد کلاس و دانش‌آموز، حضور، تکالیف، آزمون و مباحث نیازمند تقویت', screen: 'Reports' },
     { icon: 'settings-outline', title: 'تنظیمات و پشتیبانی', subtitle: 'اعلان‌ها، پشتیبان‌گیری، حریم خصوصی، راهنما و بازیابی اطلاعات', screen: 'Settings' },
-    { icon: 'information-circle-outline', title: 'دربارهٔ معلم‌یار', subtitle: 'معرفی محصول و مشخصات سازنده', screen: 'About' },
+    { icon: 'information-circle-outline', title: 'درباره ما', subtitle: 'پدیدآورندهٔ معلم‌یار، مدارک تحصیلی و راه‌های ارتباطی', screen: 'About' },
   ];
 
   return (

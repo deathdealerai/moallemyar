@@ -897,17 +897,47 @@ test('نسخهٔ نمایش‌داده‌شده در تنظیمات با نسخ�
 
 test('پیوندهای رسمی معلمانه‌ها در «مرجع واحد» ثبت شده‌اند', () => {
   const socialSrc = readFileSync('lib/social.ts', 'utf8');
-  const settingsSrc = readFileSync('screens/Settings.tsx', 'utf8');
+  const aboutSrc = readFileSync('screens/teacher/About.tsx', 'utf8');
   assert.ok(socialSrc.includes("https://www.instagram.com/moallemaneha'"), 'نشانی اینستاگرام نادرست است');
   assert.ok(socialSrc.includes("https://t.me/moallemaneha_edu'"), 'نشانی تلگرام نادرست است');
   // نشانی‌ها نباید پارامتر ردیابی داشته باشند
   assert.ok(!/instagram\.com\/[^'"?]+\?/.test(socialSrc), 'پارامتر اضافی در نشانی اینستاگرام مانده است');
   assert.ok(!socialSrc.includes('T.me') && !socialSrc.includes('http://'), 'تلگرام باید https و t.me (حروف کوچک) باشد');
-  assert.ok(/from '\.\.\/lib\/social'/.test(settingsSrc), 'تنظیمات باید از lib/social بخواند');
-  // نام و شناسهٔ کاربری هر دو شبکه
+  assert.ok(/from '\.\.\/\.\.\/lib\/social'/.test(aboutSrc), 'صفحهٔ درباره ما باید از lib/social بخواند');
+  // نام و شناسهٔ کاربری هر دو شبکه + ایمیل و سیویلیکا در مرجع واحد
   assert.ok(socialSrc.includes('اینستاگرام معلمانه‌ها') && socialSrc.includes('تلگرام معلمانه‌ها'), 'نام شبکه‌ها کامل نیست');
   assert.ok(socialSrc.includes("handle: 'moallemaneha'") && socialSrc.includes("handle: 'moallemaneha_edu'"), 'شناسهٔ کاربری نادرست است');
-  assert.ok(!/instagram\.com\/moallemaneha\?/.test(settingsSrc), 'نشانی قدیمی دارای پارامتر در تنظیمات مانده است');
+  assert.ok(socialSrc.includes('CONTACT_EMAIL') && socialSrc.includes('mahdihematiedu@gmail.com'), 'ایمیل در مرجع واحد نیست');
+  assert.ok(socialSrc.includes('CIVILICA_URL') && socialSrc.includes('civilica.com/p/78040'), 'سیویلیکا در مرجع واحد نیست');
+  assert.ok(socialSrc.includes('CONTACT_LINKS'), 'فهرست یکپارچهٔ مخاطبین نیست');
+  assert.ok(!/instagram\.com\/moallemaneha\?/.test(aboutSrc), 'نشانی قدیمی دارای پارامتر در درباره ما مانده است');
+});
+
+test('درباره ما: پدیدآورنده، مدارک تحصیلی و راه‌های ارتباطی کامل نمایش داده می‌شود', () => {
+  const src = readFileSync('screens/teacher/About.tsx', 'utf8');
+  assert.ok(src.includes('title="درباره ما"'), 'عنوان صفحه «درباره ما» نیست');
+  assert.ok(src.includes('مهدی همتی علمدارلو'), 'نام پدیدآورنده نیست');
+  assert.ok(src.includes('طراح و توسعه‌دهندهٔ معلم‌یار'), 'عنوان شغلی نیست');
+  assert.ok(src.includes('کارشناس علوم تربیتی دانشگاه فرهنگیان و کارشناس ارشد مدیریت آموزشی'), 'مدارک تحصیلی نیست');
+  assert.ok(src.includes('با احترام، برای معلمان پرتلاش ایران'), 'متن تقدیم نیست');
+  assert.ok(src.includes('راه‌های ارتباطی'), 'بخش راه‌های ارتباطی نیست');
+  assert.ok(src.includes("require('../../assets/avatar.png')"), 'عکس طراح و سازنده نیست');
+  assert.ok(src.includes('CONTACT_LINKS') && src.includes('CONTACT_EMAIL') && src.includes('CIVILICA_URL'), 'مخاطبین از مرجع واحد خوانده نمی‌شوند');
+  const more = readFileSync('screens/teacher/MoreTeacher.tsx', 'utf8');
+  assert.ok(more.includes('درباره ما'), 'برچسب منوی بیشتر به‌روز نشده');
+});
+
+test('تنظیمات: مشخصات معلم به پروفایل رفت، درباره اپلیکیشن حذف شد، حریم خصوصی ماند', () => {
+  const src = readFileSync('screens/Settings.tsx', 'utf8');
+  assert.ok(!src.includes('t="مشخصات معلم"'), 'مشخصات معلم باید از تنظیمات حذف شود');
+  assert.ok(!src.includes('t="درباره اپلیکیشن"'), 'درباره اپلیکیشن باید از تنظیمات حذف شود');
+  assert.ok(src.includes('سیاست حریم خصوصی'), 'سیاست حریم خصوصی باید در تنظیمات بماند');
+  assert.ok(!src.includes('اشتراک‌گذاری برنامه') && !src.includes('اشتراک‌گذاری بک‌آپ'), 'گزینه‌های اشتراک‌گذاری اضافی باید حذف شوند');
+  assert.ok(!src.includes('دسترسی‌های لازم') && !src.includes('آلارم آزمایشی'), 'گزینه‌های تشخیصی اضافی باید حذف شوند');
+  assert.ok(!src.includes('Dropdown'), 'انتخاب سال تحصیلی باید به پروفایل رفته باشد');
+  const profile = readFileSync('screens/teacher/Profile.tsx', 'utf8');
+  assert.ok(profile.includes('سال تحصیلی'), 'سال تحصیلی باید در پروفایل معلم باشد');
+  assert.ok(profile.includes('academicYear'), 'ذخیرهٔ سال تحصیلی در پروفایل نیست');
 });
 
 test('نسخهٔ بازار: مسیر توزیع، خاموشی OTA و نبود خودبه‌روزرسانی بیرونی', () => {

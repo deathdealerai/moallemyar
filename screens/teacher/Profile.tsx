@@ -3,13 +3,14 @@
  * طراحی و توسعه: مهدی همتی علمدارلو (Mahdi Hemmati Alamdarloo)
  * © ۱۴۰۵ — کلیه حقوق محفوظ است.
  */
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
-import { T, Card, Row, Field, Button, useTheme, useLayout, SectionHeader } from '../../components/ui';
-import { useStore } from '../../lib/store';
+import { T, Card, Row, Field, Button, Dropdown, useTheme, useLayout, SectionHeader } from '../../components/ui';
+import { useStore, academicYearOptions } from '../../lib/store';
+import { toFa, todayJalali } from '../../lib/persian';
 import { ALL_GRADES, subjectsForGrade } from '../../lib/teacher/taxonomy';
 
 /** ماژول ۱ PRD — پروفایل معلم (نسخهٔ محلی؛ ورود با OTP در فاز بک‌اند طبق معماری PRD) */
@@ -28,6 +29,14 @@ export function Profile({ onBack }: { onBack: () => void }) {
   const [gradeSet, setGradeSet] = useState<Set<string>>(new Set(String(p.teachingGrades || '').split(/[،,]/).map((x: string) => x.trim()).filter(Boolean)));
   const [subjectSet, setSubjectSet] = useState<Set<string>>(new Set(String(p.teachingSubjects || '').split(/[،,]/).map((x: string) => x.trim()).filter(Boolean)));
   const [msg, setMsg] = useState('');
+
+  const setYear = (y: string) => update((d) => ({ ...d, academicYear: y }));
+  const yearOptions = useMemo(() => {
+    const [jy] = todayJalali();
+    const opts = academicYearOptions(jy);
+    if (!opts.includes(data.academicYear)) opts.unshift(data.academicYear);
+    return opts;
+  }, [data.academicYear]);
 
   const toggle = (set: Set<string>, v: string, apply: (s: Set<string>) => void) => {
     const next = new Set(set);
@@ -81,6 +90,8 @@ export function Profile({ onBack }: { onBack: () => void }) {
           </Row>
           <Field label="مدرسه یا مدارس محل فعالیت (با ویرگول جدا کن)" value={schools} onChangeText={setSchools} placeholder="مثلاً مدرسه شهید رجایی، مدرسه شاهد" />
           <Field label="مقطع تحصیلی" value={level} onChangeText={setLevel} placeholder="مثلاً دوره اول متوسطه" />
+          <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6, textAlign: 'right' }}>سال تحصیلی</T>
+          <Dropdown options={yearOptions.map((y) => ({ label: toFa(y), value: y }))} value={data.academicYear} onChange={setYear} placeholder="انتخاب سال تحصیلی" />
         </Card>
 
         <SectionHeader icon="school-outline" title="پایه‌های تدریس" subtitle="هر پایه‌ای که تدریس می‌کنی را انتخاب کن" />

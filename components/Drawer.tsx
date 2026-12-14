@@ -42,7 +42,7 @@ const MORE_ITEMS: DrawerItem[] = [
   { label: 'پیام به والدین', icon: 'mail-outline', action: { kind: 'screen', name: 'Sms' } },
   { label: 'ملاقات با والدین', icon: 'people-outline', action: { kind: 'screen', name: 'Meetings' } },
   { label: 'تنظیمات و پشتیبانی', icon: 'settings-outline', action: { kind: 'screen', name: 'Settings' } },
-  { label: 'دربارهٔ معلم‌یار', icon: 'information-circle-outline', action: { kind: 'screen', name: 'About' } },
+  { label: 'درباره ما', icon: 'information-circle-outline', action: { kind: 'screen', name: 'About' } },
 ];
 
 const ROW_HEIGHT = 62;
