@@ -11,7 +11,7 @@
  * • پس از «تأیید این خروجی»، دکمه‌های «افزودن به طرح درس / بانک سؤال / امتحانات / بایگانی» ظاهر می‌شود
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, ScrollView, Pressable, TextInput, ActivityIndicator } from 'react-native';
+import { View, ScrollView, Pressable, TextInput, ActivityIndicator, Image, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
@@ -33,6 +33,7 @@ import { parseActionsFromText, describeActionFa, applyAiAction, stripActionBlock
 import { speakFa, stopSpeak, isTtsSupported } from '../../lib/tts';
 import { generateTeacherAI, parseRequest, type AiMeta } from '../../lib/teacher/aiLocal';
 import { startVoice, isVoiceSupported, voiceErrorFa, type VoiceHandle } from '../../lib/voice';
+import { generateTeachingImage, expandImagePrompt, imageEngineLabelFa, type ImageEngineName } from '../../lib/teacher/imageGen';
 import { copyText } from '../../lib/clipboard';
 import { shareText } from '../../lib/share';
 import { useTourTarget } from '../../components/tour/registry';
@@ -49,6 +50,8 @@ type ChatMsg = {
   engine?: EngineName;
   note?: string;
   keyTail?: string;
+  kind?: 'image';
+  image?: { uri: string; engine: ImageEngineName };
 };
 
 const metaFromPrompt = (prompt: string): AiMeta | null => {
@@ -65,6 +68,8 @@ export function AiAssistant() {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [imgBusy, setImgBusy] = useState(false);
+  const imgBusyRef = useRef(false);
   const [flashMsg, setFlashMsg] = useState('');
   const [showEngine, setShowEngine] = useState(false);
   const [keyInput, setKeyInput] = useState('');
@@ -154,6 +159,11 @@ export function AiAssistant() {
   sendRef.current = send;
 
   const retry = (m: ChatMsg) => {
+    if (m.kind === 'image') {
+      setMessages((prev) => prev.filter((x) => x.id !== m.id));
+      runImage(m.prompt || '');
+      return;
+    }
     if (busy) return;
     setMessages((prev) => prev.filter((x) => x.id !== m.id));
     runAssistant(m.prompt || '');
@@ -164,6 +174,57 @@ export function AiAssistant() {
     const prompt = m.prompt || '';
     const r = generateTeacherAI(prompt, 'auto', { teacherName: data.profile?.teacherName || undefined });
     setMessages((prev) => [...prev, { id: uid(), role: 'assistant', text: r.body, prompt, status: 'offline' as const }]);
+  };
+
+  /* ---------------- تصویرسازی آموزشی — Cloudflare FLUX ← SiliconFlow ← Pollinations ---------------- */
+
+  /** ساخت تصویر از روی درخواست معلم؛ پرامپت انگلیسی را خودِ هوش مصنوعی می‌نویسد */
+  const runImage = async (request: string) => {
+    const req = (request || '').trim();
+    if (!req) { flash('اول بنویس چه تصویری می‌خواهی — مثلاً: «تصویر گردش زمین به دور خورشید»'); return; }
+    if (busyRef.current || imgBusyRef.current) { flash('صبر کن تا کار قبلی تمام شود…'); return; }
+    imgBusyRef.current = true;
+    setImgBusy(true);
+    const mid = uid();
+    setMessages((m) => [...m, { id: uid(), role: 'user', text: req }, { id: mid, role: 'assistant', text: '', prompt: req, status: 'pending', kind: 'image' }]);
+    try {
+      const en = await expandImagePrompt(req);
+      const img = await generateTeachingImage(en);
+      setMessages((m) => m.map((x) => (x.id === mid ? {
+        ...x,
+        status: 'done' as const,
+        text: `تصویر آموزشی برای: «${req.slice(0, 90)}»`,
+        image: { uri: img.uri, engine: img.engine },
+        note: `پرامپت تصویر: ${en.slice(0, 150)}`,
+      } : x)));
+    } catch {
+      setMessages((m) => m.map((x) => (x.id === mid ? {
+        ...x,
+        status: 'error' as const,
+        text: 'ساخت تصویر ناموفق بود. دوباره تلاش کن.',
+        errorCode: 'unknown' as const,
+      } : x)));
+    } finally {
+      imgBusyRef.current = false;
+      setImgBusy(false);
+    }
+  };
+
+  /** دانلود تصویر — در وب مستقیم؛ در اندروید فعلاً ذخیرهٔ مستقیم نداریم */
+  const downloadImage = (uri: string) => {
+    if (Platform.OS === 'web') {
+      try {
+        const doc = (globalThis as any).document;
+        const a = doc.createElement('a');
+        a.href = uri;
+        a.download = 'moallemyar-image.png';
+        doc.body.appendChild(a);
+        a.click();
+        a.remove();
+        return;
+      } catch { /* fallthrough */ }
+    }
+    flash('ذخیرهٔ مستقیم تصویر فعلاً در نسخهٔ وب فعال است؛ در اندروید اسکرین‌شات بگیر.');
   };
 
   const newChat = () => {
@@ -477,6 +538,9 @@ export function AiAssistant() {
         </Row>
         {isApproved && (
           <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7 }}>
+            <Pressable onPress={() => runImage(text)} accessibilityLabel="ساخت تصویر برای این درس" style={{ backgroundColor: theme.accent + '18', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+              <Ionicons name="image-outline" size={14} color={theme.accent} /><T size={11.5} weight="700" color={theme.accent}>ساخت تصویر برای این درس</T>
+            </Pressable>
             {lessonLike && (
               <Pressable onPress={() => addToLessonPlan(text, prompt)} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
                 <Ionicons name="school-outline" size={14} color={theme.primary} /><T size={11.5} weight="700" color={theme.primary}>افزودن به طرح درس</T>
@@ -543,11 +607,27 @@ export function AiAssistant() {
         ) : m.status === 'pending' && !m.text ? (
           <Row gap={8}>
             <ActivityIndicator size="small" color={theme.primary} />
-            <T size={12.5} color={theme.muted}>در حال نوشتن…</T>
+            <T size={12.5} color={theme.muted}>{m.kind === 'image' ? 'در حال ساخت تصویر…' : 'در حال نوشتن…'}</T>
           </Row>
         ) : (
           <>
             <T size={13.5} color={theme.text} style={{ lineHeight: 26, textAlign: 'right' }} selectable>{stripActionBlocks(m.text)}</T>
+            {!!m.image && (
+              <View style={{ gap: 7, marginTop: 3 }}>
+                <Image source={{ uri: m.image.uri }} resizeMode="cover" accessibilityLabel="تصویر ساخته‌شده"
+                  style={{ width: '100%', height: 230, borderRadius: 13, backgroundColor: theme.cardAlt }} />
+                <Row gap={6}>
+                  <Pill label={imageEngineLabelFa(m.image.engine)} color={theme.accent} bg={theme.accent + '1A'} />
+                  {Platform.OS === 'web' && (
+                    <Pressable onPress={() => downloadImage(m.image!.uri)} accessibilityLabel="دانلود تصویر"
+                      style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                      <Ionicons name="download-outline" size={13} color={theme.subtext} />
+                      <T size={11} weight="700" color={theme.subtext}>دانلود تصویر</T>
+                    </Pressable>
+                  )}
+                </Row>
+              </View>
+            )}
             {m.status === 'pending' && <T size={11} color={theme.muted}>▍</T>}
             {m.status === 'done' && m.engine === 'gemini' && <Row gap={5}><Pill label="Google Gemini" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
             {m.status === 'done' && m.engine === 'groq' && <Row gap={5}><Pill label="Groq — موتور پشتیبان" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
@@ -652,6 +732,11 @@ export function AiAssistant() {
               style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
               <Ionicons name="hardware-chip-outline" size={15} color={hasKey ? theme.success : theme.subtext} />
               <T size={11.5} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? (groqPool.length ? 'Gemini + Groq' : 'Gemini') : 'موتور بدون کلید'}</T>
+            </Pressable>
+            <Pressable onPress={() => { const t = input.trim(); if (t) setInput(''); runImage(t); }} accessibilityLabel="تصویرسازی" disabled={imgBusy}
+              style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: imgBusy ? theme.primarySoft : theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+              {imgBusy ? <ActivityIndicator size="small" color={theme.primary} /> : <Ionicons name="image-outline" size={15} color={theme.accent} />}
+              <T size={11.5} weight="700" color={theme.accent}>تصویرسازی</T>
             </Pressable>
           </Row>
           {messages.map((m) => (

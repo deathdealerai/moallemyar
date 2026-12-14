@@ -44,6 +44,7 @@ import {
   markGroqKeyLimit, markGroqKeyBad, resetGroqKeyStates, isGroqKeyEligible, groqKeyState,
 } from '../lib/teacher/groqKey';
 import { envKeyList, sharedKeys, refreshSharedKeys, resetSharedKeyFeed, parseManifestText } from '../lib/teacher/keyFeed';
+import { generateTeachingImage, expandImagePrompt, buildPollinationsUrl, imageEngineLabelFa, IMAGE_PROXY_URL } from '../lib/teacher/imageGen';
 import {
   extractActionBlocks, stripActionBlocks, parseAiAction, parseActionsFromText,
   describeActionFa, applyAiAction, resolveStudent,
@@ -1710,6 +1711,44 @@ test('فهرست کلیدها با خطوط نظر (JSONC) و بدنهٔ نقل�
   assert.deepEqual(parseManifestText('{"gemini": "bad", "groq": null}'), { gemini: [], groq: [] });
 });
 
+test('تصویرسازی: پیوند Pollinations، پراکسی مشترک، جایگزینی و برچسب موتورها', async () => {
+  const u = buildPollinationsUrl('a red apple', { width: 512, height: 768, seed: 7 });
+  assert.ok(u.startsWith('https://image.pollinations.ai/prompt/a%20red%20apple'), 'پیوند Pollinations درست نیست');
+  assert.ok(u.includes('width=512') && u.includes('height=768') && u.includes('nologo=true') && u.includes('seed=7'), 'پارامترهای Pollinations ناقص است');
+  assert.equal(imageEngineLabelFa('cloudflare'), 'Cloudflare FLUX');
+  assert.equal(imageEngineLabelFa('pollinations'), 'موتور بدون کلید (Pollinations)');
+  assert.ok(IMAGE_PROXY_URL.endsWith('/api/img'), 'نشانی پراکسی تصویر درست نیست');
+
+  const orig = (globalThis as any).fetch;
+  // پراکسی جواب می‌دهد → data URI با موتور اعلام‌شده
+  (globalThis as any).fetch = async () => new Response(JSON.stringify({ ok: true, engine: 'siliconflow', mime: 'image/png', b64: 'QUJD' }), { status: 200 });
+  const g = await generateTeachingImage('a red apple');
+  assert.equal(g.engine, 'siliconflow');
+  assert.equal(g.uri, 'data:image/png;base64,QUJD');
+  // پراکسی در دسترس نیست → Pollinations بدون کلید
+  (globalThis as any).fetch = async () => { throw new Error('net-down'); };
+  const g2 = await generateTeachingImage('a red apple');
+  assert.equal(g2.engine, 'pollinations');
+  assert.ok(g2.uri.includes('image.pollinations.ai'), 'پشتیبان Pollinations فعال نشد');
+  let threw = false;
+  try { await generateTeachingImage('   '); } catch { threw = true; }
+  assert.ok(threw, 'پرامپت خالی باید خطا بدهد');
+  (globalThis as any).fetch = orig;
+});
+
+test('پرامپت انگلیسی تصویر: با هوش مصنوعی ساخته می‌شود و در صورت قطعی، قالب ساده دارد', async () => {
+  const orig = (globalThis as any).fetch;
+  (globalThis as any).fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: '**A red apple on a wooden table**' } }] }), { status: 200 });
+  const p = await expandImagePrompt('یک سیب قرمز روی میز');
+  assert.equal(p, 'A red apple on a wooden table', 'پرامپت انگلیسی تمیز نشد');
+  (globalThis as any).fetch = async () => { throw new Error('net-down'); };
+  const p2 = await expandImagePrompt('گردش زمین');
+  assert.ok(p2.startsWith('educational flat vector illustration'), 'قالب جایگزین درست نیست');
+  assert.ok(p2.includes('گردش زمین'), 'موضوع در قالب جایگزین نیست');
+  assert.equal(await expandImagePrompt('  '), '');
+  (globalThis as any).fetch = orig;
+});
+
 test('موتور Groq: جریان SSE جمع می‌شود و زنجیره Gemini ← Groq کار معلم را متوقف نمی‌کند', async () => {
   const orig = (globalThis as any).fetch;
   const sse = 'data: {"choices":[{"delta":{"content":"سلام"}}]}\n\n' +
@@ -1823,6 +1862,19 @@ test('دستیار ۰٫۹: کارت‌های فرمان اجرایی، موتو�
   assert.ok(engine.includes('lesson_plan.save') && engine.includes('grade.set'), 'نمونهٔ فرمان‌ها در دستور نقش نیست');
   const voice = readFileSync('lib/voice.ts', 'utf8');
   assert.ok(voice.includes('not-allowed'), 'خطای اجازهٔ میکروفن گزارش نمی‌شود');
+});
+
+test('دستیار: تصویرسازی (FLUX ← SiliconFlow ← Pollinations) به صفحه وصل است', () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('generateTeachingImage'), 'ساخت تصویر به صفحه وصل نیست');
+  assert.ok(src.includes('expandImagePrompt'), 'پرامپت تصویر ساخته نمی‌شود');
+  assert.ok(src.includes('imageEngineLabelFa'), 'برچسب موتور تصویر نمایش داده نمی‌شود');
+  assert.ok(src.includes('تصویرسازی'), 'دکمهٔ تصویرسازی نیست');
+  assert.ok(src.includes('ساخت تصویر برای این درس'), 'دکمهٔ تصویر درس نیست');
+  assert.ok(src.includes('در حال ساخت تصویر'), 'وضعیت ساخت تصویر نیست');
+  const gen = readFileSync('lib/teacher/imageGen.ts', 'utf8');
+  assert.ok(gen.includes('image.pollinations.ai'), 'پشتیبان بدون کلید تصویر نیست');
+  assert.ok(gen.includes('api/img'), 'پراکسی تصویر معرفی نشده');
 });
 
 void (async () => {
