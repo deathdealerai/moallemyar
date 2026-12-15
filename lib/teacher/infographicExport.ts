@@ -5,7 +5,6 @@
 import { Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as FileSystem from 'expo-file-system/legacy';
-import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 import { captureRef } from 'react-native-view-shot';
 import { base64FromPngDataUri, infographicFileName, svgDimensions } from './infographicExportUtils';
@@ -131,6 +130,8 @@ async function saveNativeFile(uri: string, fileName: string, title: string): Pro
   }
 
   if (Platform.OS === 'ios') {
+    // Keep this native-only module out of the initial web bundle: it requires ExpoMediaLibraryNext.
+    const MediaLibrary: any = await import('expo-media-library');
     const permission = await MediaLibrary.requestPermissionsAsync(true, ['photo']);
     if (permission.granted) {
       await MediaLibrary.Asset.create(uri);
