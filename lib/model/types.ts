@@ -184,6 +184,26 @@ export type TeacherExam = {
   classId?: string; dateKey: string; durationMin?: number; questionIds: string[]; year?: string;
 };
 
+/** یک بخش آموزشی در برنامهٔ هفتگی شخصی معلم */
+export type TeacherScheduleAssignment = {
+  school: string;
+  className: string;
+  classId?: string;
+  subject: string;
+  teacher: string;
+};
+
+/** خانهٔ مستقل برنامهٔ معلم؛ زنگ می‌تواند یک بخش یا دو بخش ۴۵ دقیقه‌ای داشته باشد. */
+export type TeacherScheduleCell = {
+  id: string;
+  day: number;      // ۰ = شنبه … ۵ = پنجشنبه
+  period: number;   // ۱ = زنگ اول …
+  year: string;
+  split: boolean;
+  first: TeacherScheduleAssignment;
+  second?: TeacherScheduleAssignment;
+};
+
 export type CalendarSettings = {
   mode: 'jalali' | 'gregorian';      // تقویم پیش‌فرض
   weekStart: 'saturday' | 'sunday';  // شروع هفته
@@ -198,8 +218,12 @@ export type DataShape = {
   classes: SchoolClass[];
   attendance: Record<string, AttendanceDay>; // dateKey -> {classId -> {studentId -> status}}
   schedule: ScheduleItem[];
-  /** تعداد زنگ‌های روز برای هر کلاس (شناسهٔ کلاس → تعداد)؛ پیش‌فرض ۵ */
+  /** تعداد زنگ‌های روز برای هر کلاس (شناسهٔ کلاس → تعداد)؛ مستقل از نمای معلم */
   schedulePeriods?: Record<string, number>;
+  /** برنامهٔ شخصی معلم؛ کاملاً مستقل از برنامهٔ کلاسی/مدیریتی */
+  teacherSchedule?: TeacherScheduleCell[];
+  /** تعداد ستون‌های زنگ در جدول شخصی معلم */
+  teacherSchedulePeriods?: number;
   academicYears: string[];
   academicYear: string;
   exams: Exam[];

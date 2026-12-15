@@ -26,6 +26,10 @@ import {
   periodLabel, periodCountFor, setPeriodCount, clampPeriodCount, DEFAULT_PERIOD_COUNT, MAX_PERIOD_COUNT,
   scheduleCell, upsertScheduleCell, clearScheduleCell, classScheduleStats, copyDaySchedule,
 } from '../lib/domain/schedule';
+import {
+  teacherScheduleCell, teacherScheduleForDay, upsertTeacherScheduleCell, clearTeacherScheduleCell,
+  clampTeacherPeriodCount, teacherScheduleSessionCount,
+} from '../lib/domain/teacherSchedule';
 import { parseTime, formatTime, resolveTime } from '../lib/domain/time';
 import { compareVersions, isNewerVersion, parseUpdateInfo, shouldAnnounce } from '../lib/domain/versions';
 import { readFileSync } from 'node:fs';
@@ -54,6 +58,9 @@ import {
 } from '../lib/teacher/groqKey';
 import { envKeyList, sharedKeys, refreshSharedKeys, resetSharedKeyFeed, parseManifestText } from '../lib/teacher/keyFeed';
 import { generateTeachingImage, expandImagePrompt, expandImagePromptDetailed, buildPollinationsUrl, imageEngineLabelFa, IMAGE_PROXY_URL, isImageRequest, isInfographicRequest, extractImageSubject, canUseFallbackImagePrompt, requestedImageFormat } from '../lib/teacher/imageGen';
+import { lessonPlanDocument, teacherExamDocument, educationalDocumentHtml, escapeEducationalHtml } from '../lib/teacher/educationalDocuments';
+import { makeEducationalDocx } from '../lib/teacher/educationalDocx';
+import { Packer } from 'docx';
 import { buildInfographicContent, buildInfographicSvg, infographicDimensions, knownInfographicFor, parseInfographicResponse } from '../lib/teacher/infographic';
 import { base64FromPngDataUri, infographicFileName, svgDimensions } from '../lib/teacher/infographicExportUtils';
 import { dailyReminderPlan, MORNING_WEEKDAYS, EVENING_WEEKDAYS, GREET_MORNING, GREET_EVENING } from '../lib/dailyReminders';
@@ -301,6 +308,8 @@ test('انتقال XLSX: برگه‌های راست‌به‌چپ و داده‌
   const source = {
     lessonPlans: [{ id: 'lesson-1', grade: 'دوم', subject: 'فارسی', topic: 'دوستی', kind: 'روزانه', body: 'خواندن و نوشتن؛ تمرینِ واژه‌ها', dateKey: '1404-02-18', year: '1399-1400' }],
     exams: [{ id: 'exam-1', subject: 'ریاضی', className: 'هفتم ۱', date: '1404-03-01', time: '۰۹:۰۰', type: 'پایانی', done: false, year: '1403-1404' }],
+    teacherSchedule: [{ id: 'ts-xlsx', day: 2, period: 1, year: '1405-1406', split: true, first: { school: 'مدرسه الف', className: 'هفتم ۱', subject: 'فارسی', teacher: 'دبیر الف' }, second: { school: 'مدرسه ب', className: 'هشتم ۲', subject: 'ریاضی', teacher: 'دبیر ب' } }],
+    teacherSchedulePeriods: 7,
   } as any;
   const rows = buildPortableRows(source);
   const workbook = XLSX.utils.book_new();
@@ -355,6 +364,13 @@ test('CSV فارسی خارجی: جدول کلاس/دانش‌آموز خودک�
   assert.equal(lessons!.data.lessonPlans[1].year, '1405-1406');
   assert.equal(lessons!.data.lessonPlans[1].dateKey, '1405-02-01', 'ارقام فارسی تاریخ شمسی خوانده شوند');
   assert.equal(lessons!.data.lessonPlans[2].dateKey, '1405-01-01', 'تاریخ میلادی به کلید شمسی استاندارد شود');
+
+  const teacherGrid = delimitedTextToGrid('روز,زنگ,مدرسه,کلاس,درس,دبیر,تقسیم,مدرسه بخش دوم,کلاس بخش دوم,درس بخش دوم,دبیر بخش دوم\nسه‌شنبه,۲,مدرسه الف,هفتم ۱,ریاضی,دبیر اول,بله,مدرسه ب,هشتم ۲,علوم,دبیر دوم');
+  const personalSchedule = parseExternalTables([{ name: 'برنامهٔ هفتگی معلم', grid: teacherGrid }]);
+  assert.ok(personalSchedule);
+  assert.equal(personalSchedule!.data.teacherSchedule[0].day, 3);
+  assert.equal(personalSchedule!.data.teacherSchedule[0].split, true);
+  assert.equal(personalSchedule!.data.teacherSchedule[0].second.teacher, 'دبیر دوم');
 });
 
 test('ادغام ورود: سال مقصد نمی‌خواهد، سال را فیلتر نمی‌کند و نقشهٔ حضور را عمیق ادغام می‌کند', () => {
@@ -380,7 +396,13 @@ test('ادغام ورود: سال مقصد نمی‌خواهد، سال را ف�
 });
 
 test('JSON انتقال: پوشش همهٔ بخش‌ها و حذف کلیدهای خطرناک', () => {
-  const source = { classes: [{ id: 'c1', name: 'کلاس امن', students: [] }], questions: [{ id: 'q1', text: 'سؤال فارسی؟', year: '1397-1398' }], academicYear: '1397-1398' } as any;
+  const source = {
+    classes: [{ id: 'c1', name: 'کلاس امن', students: [] }],
+    questions: [{ id: 'q1', text: 'سؤال فارسی؟', year: '1397-1398' }],
+    teacherSchedule: [{ id: 'ts1', day: 1, period: 2, year: '1405-1406', split: true, first: { school: 'مدرسه الف', className: 'هفتم ۱', subject: 'ریاضی', teacher: 'دبیر اول' }, second: { school: 'مدرسه ب', className: 'هشتم ۲', subject: 'علوم', teacher: 'دبیر دوم' } }],
+    teacherSchedulePeriods: 7,
+    academicYear: '1397-1398',
+  } as any;
   const json = buildTransferJson(source, '2026-12-14T00:00:00.000Z');
   const parsed = parseTransferJson(json);
   assert.deepEqual(parsed.data, source);
@@ -431,6 +453,34 @@ test('رمزگشایی CSV: UTF-8 BOM، UTF-16LE و Windows-1256 فارسی خو
   assert.equal(decodeTransferText(utf16), source);
   const cp1256 = new Uint8Array([0x98, 0xe1, 0xc7, 0xd3, 0x20, 0x81, 0xe4, 0xcc, 0xe3]);
   assert.equal(decodeTransferText(cp1256), 'کلاس پنجم');
+});
+
+test('سندهای آموزشی: متن فارسی راست‌به‌چپ، محافظت HTML و تفکیک کلید پاسخ', () => {
+  const plan = lessonPlanDocument({ id: 'lp1', grade: 'پنجم', subject: 'علوم', topic: '<آب>', kind: 'روزانه', body: 'هدف اول\nتمرین دوم', dateKey: '1405-02-01', year: '1405-1406' });
+  assert.ok(plan.fileName.endsWith('-lesson'));
+  assert.equal(escapeEducationalHtml('<script>&"'), '&lt;script&gt;&amp;&quot;');
+  const planHtml = educationalDocumentHtml(plan);
+  assert.ok(planHtml.includes('dir="rtl"'));
+  assert.ok(planHtml.includes('&lt;آب&gt;'));
+  assert.ok(!planHtml.includes('<آب>'));
+  assert.ok(planHtml.includes('هدف اول<br>تمرین دوم'));
+
+  const exam: any = { id: 'e1', title: 'آزمون ریاضی', grade: 'هفتم', subject: 'ریاضی', dateKey: '1405-02-01', durationMin: 45, questionIds: ['q1'] };
+  const questions: any[] = [{ id: 'q1', grade: 'هفتم', subject: 'ریاضی', chapter: '', type: 'چهارگزینه‌ای', text: '۲ + ۲ چند می‌شود؟', options: ['۳', '۴'], answer: '۴', difficulty: 'آسان', score: 1 }];
+  const studentCopy = teacherExamDocument(exam, questions, false);
+  const teacherCopy = teacherExamDocument(exam, questions, true);
+  assert.ok(!studentCopy.blocks.some((block) => block.text.includes('۴') && block.kind === 'answer'));
+  assert.ok(teacherCopy.blocks.some((block) => block.text.includes('کلید پاسخ')));
+  assert.ok(teacherCopy.blocks.some((block) => block.kind === 'answer' && block.text.includes('۴')));
+  assert.ok(teacherCopy.blocks.some((block) => block.pageBreakBefore));
+});
+
+test('DOCX آموزشی: فایل OOXML واقعی ساخته می‌شود', async () => {
+  const source = lessonPlanDocument({ id: 'lp-docx', grade: 'سوم', subject: 'فارسی', topic: 'خواندن', kind: 'روزانه', body: 'متن فارسی', dateKey: '1405-01-01' });
+  const buffer = await Packer.toBuffer(makeEducationalDocx(source));
+  assert.equal(buffer[0], 0x50);
+  assert.equal(buffer[1], 0x4b);
+  assert.ok(buffer.length > 2000);
 });
 
 /* ------------------------ منطق دامنه: برنامه ریزی ------------------------ */
@@ -681,6 +731,29 @@ test('خانهٔ جدول هفتگی افزوده، ویرایش و پاک می�
   assert.equal(schedule.length, 0);
 });
 
+test('برنامهٔ شخصی معلم از برنامهٔ کلاس‌ها مستقل است و دو بخش ۴۵ دقیقه‌ای را نگه می‌دارد', () => {
+  const teacherSchedule: any[] = [];
+  const splitCell: any = {
+    id: 'teacher-1', day: 1, period: 2, year: '1405-1406', split: true,
+    first: { school: 'مدرسه الف', className: 'هفتم ۱', subject: 'ریاضی', teacher: 'معلم اول' },
+    second: { school: 'مدرسه ب', className: 'هشتم ۲', subject: 'علوم', teacher: 'معلم دوم' },
+  };
+  const added = upsertTeacherScheduleCell(teacherSchedule, splitCell);
+  assert.equal(added.length, 1);
+  assert.equal(teacherScheduleCell(added, { day: 1, period: 2, year: '1405-1406' })?.second?.teacher, 'معلم دوم');
+  assert.equal(teacherScheduleSessionCount(added), 2);
+  assert.equal(teacherScheduleSessionCount([{ ...splitCell, second: { school: '', className: '', subject: '', teacher: '' } }]), 1);
+  assert.deepEqual(teacherScheduleForDay(added, 1, '1405-1406').map((x) => x.id), ['teacher-1']);
+  const edited = upsertTeacherScheduleCell(added, { ...splitCell, first: { ...splitCell.first, teacher: 'معلم تازه' } });
+  assert.equal(edited.length, 1);
+  assert.equal(edited[0].first.teacher, 'معلم تازه');
+  assert.equal(added[0].first.teacher, 'معلم اول'); // ورودی دست‌نخورده
+  assert.deepEqual(clearTeacherScheduleCell(edited, { day: 1, period: 2, year: '1405-1406' }), []);
+  assert.equal(clampTeacherPeriodCount(0), 1);
+  assert.equal(clampTeacherPeriodCount(99), 8);
+  assert.equal(clampTeacherPeriodCount(Number.NaN), 6);
+});
+
 test('دادهٔ قدیمی برنامه (فقط نام کلاس) و درصد پر شدن جدول درست خوانده می‌شود', () => {
   const legacy = [
     { id: 'a', day: 0, period: 1, subject: 'ریاضی', className: '۷ الف', room: '', teacher: 'آقای رحیمی', year: '1405-1406' },
@@ -712,6 +785,9 @@ test('hash: تب‌ها و صفحه‌ها رفت‌وبرگشت درست دار
   assert.equal(b?.stack[0].name, 'People');
   const c = parseHash('#/People/cl1');
   assert.equal(c?.stack[0].params.id, 'cl1');
+  const teacherScheduleRoute = parseHash('#/TeacherSchedule');
+  assert.equal(teacherScheduleRoute?.stack[0].name, 'TeacherSchedule');
+  assert.equal(toHash({ tab: 0, stack: [{ name: 'TeacherSchedule' }] }), '#/TeacherSchedule');
 });
 
 test('hash: نشانی نامعتبر بی‌صدا رد می‌شود (سفیدلیست)', () => {
@@ -763,7 +839,7 @@ test('جست‌وجو: مترادف‌های بخش‌های اصلی درست �
     ['گزارش', 'reports'], ['تحلیل عملکرد', 'reports'],
     ['پشتیبان', 'settings'], ['بکاپ', 'settings'],
     ['دانش آموز', 'people'],
-    ['زنگ', 'schedule'], ['تقویم', 'calendar'],
+    ['زنگ', 'schedule'], ['برنامه هفتگی من', 'teacherschedule'], ['برنامه معلم', 'teacherschedule'], ['تقویم', 'calendar'],
     ['برنامه‌ریز', 'planner'], ['بایگانی', 'documents'], ['پروفایل', 'profile'],
   ];
   cases.forEach(([q, key]) => {
@@ -923,6 +999,16 @@ test('مهاجرت: حضور و غیاب پس از بارگذاری دوباره
   // دادهٔ خالی هم ساختار درست می‌گیرد
   const empty = migrate({} as any);
   assert.deepEqual(empty.attendance, {} as any);
+  assert.deepEqual(empty.teacherSchedule, []);
+  assert.equal(empty.teacherSchedulePeriods, 6);
+
+  const managerSchedule = [{ id: 'manager-1', day: 0, period: 1, className: 'هفتم ۱', subject: 'ریاضی', room: '', year: '1405-1406' }];
+  const teacherSchedule = [{ id: 'teacher-1', day: 1, period: 2, year: '1405-1406', split: true, first: { school: 'مدرسه الف', className: 'هفتم ۱', subject: 'علوم', teacher: 'دبیر اول' }, second: { school: 'مدرسه ب', className: 'هشتم ۱', subject: 'ریاضی', teacher: 'دبیر دوم' } }];
+  const separate: any = migrate({ schedule: managerSchedule, schedulePeriods: { c1: 5 }, teacherSchedule, teacherSchedulePeriods: 3 } as any);
+  assert.deepEqual(separate.schedule, managerSchedule);
+  assert.deepEqual(separate.teacherSchedule, teacherSchedule);
+  assert.deepEqual(separate.schedulePeriods, { c1: 5 });
+  assert.equal(separate.teacherSchedulePeriods, 3);
 });
 
 

@@ -15,6 +15,9 @@ import { ALL_GRADES, subjectsForGrade } from '../../lib/teacher/taxonomy';
 import { generateTeacherAI } from '../../lib/teacher/aiLocal';
 import { copyText } from '../../lib/clipboard';
 import { shareText } from '../../lib/share';
+import { EducationalImportSheet } from './EducationalImportSheet';
+import { lessonPlanDocument } from '../../lib/teacher/educationalDocuments';
+import { exportEducationalDocx, exportEducationalPdf } from '../../lib/teacher/educationalExport';
 
 const KINDS: LessonPlanKind[] = ['روزانه', 'هفتگی', 'سالانه', 'سناریوی تدریس'];
 
@@ -26,6 +29,8 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
   const { data, update } = useStore();
   const plans = data.lessonPlans || [];
   const [open, setOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState('');
   const [msg, setMsg] = useState('');
   const [form, setForm] = useState<TeacherLessonPlan>({ id: '', grade: 'پنجم', subject: 'علوم تجربی', topic: '', kind: 'روزانه', body: '', dateKey: todayKeyJ() });
   const subjects = useMemo(() => subjectsForGrade(form.grade), [form.grade]);
@@ -53,11 +58,34 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
     const r = await shareText(`طرح درس ${p.subject}`, p.body);
     flash(r === 'copied' ? 'متن کپی شد؛ در پیام‌رسان بچسبانید.' : r === 'shared' ? 'آمادهٔ اشتراک‌گذاری شد.' : 'اشتراک ممکن نشد.');
   };
+  const exportPlan = async (p: TeacherLessonPlan, format: 'docx' | 'pdf') => {
+    if (exportBusy) return;
+    setExportBusy(`${p.id}-${format}`);
+    const document = lessonPlanDocument(p);
+    const result = format === 'docx'
+      ? await exportEducationalDocx(document)
+      : await exportEducationalPdf(document);
+    setExportBusy('');
+    flash(result === 'saved' ? `فایل ${format === 'docx' ? 'Word' : 'PDF'} در دستگاه ذخیره شد.`
+      : result === 'shared' ? `فایل ${format === 'docx' ? 'Word' : 'PDF'} برای ذخیره یا ارسال آماده است.`
+        : result === 'printed' ? 'پنجرهٔ چاپ باز شد؛ گزینهٔ «ذخیره به‌صورت PDF» را انتخاب کن.'
+          : format === 'pdf' ? 'ساخت PDF کامل نشد؛ پنجرهٔ چاپ را در مرورگر مجاز کن.' : 'ساخت فایل Word کامل نشد.');
+  };
   const openNew = () => { setForm({ id: '', grade: 'پنجم', subject: 'علوم تجربی', topic: '', kind: 'روزانه', body: '', dateKey: todayKeyJ() }); setOpen(true); };
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header onBack={onBack} title="طرح درس" subtitle="روزانه • هفتگی • سالانه • سناریوی تدریس" />
+      <Header
+        onBack={onBack}
+        title="طرح درس"
+        subtitle="روزانه • هفتگی • سالانه • سناریوی تدریس"
+        right={(
+          <Pressable onPress={() => setImportOpen(true)} accessibilityRole="button" accessibilityLabel="ورود طرح درس از فایل"
+            style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
+            <Ionicons name="cloud-download-outline" size={22} color="#fff" />
+          </Pressable>
+        )}
+      />
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         {!!msg && <T size={12.5} weight="700" color={theme.primary} style={{ marginBottom: 10 }}>{msg}</T>}
         {plans.length === 0 ? (
@@ -104,9 +132,22 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
         <Button label="✨ تولید هوشمند پیش‌نویس" icon="sparkles-outline" variant="soft" onPress={generate} />
         <View style={{ height: 10 }} />
         <Field label="متن طرح درس" value={form.body} onChangeText={(t) => setForm({ ...form, body: t })} multiline placeholder="اهداف کلی و جزئی، پیش‌نیاز، روش تدریس، فعالیت معلم و دانش‌آموز، ارزشیابی آغازین و پایانی، تکلیف…" />
+        {!!form.id && (
+          <Row gap={8} style={{ marginBottom: 9 }}>
+            <Button label="ذخیره Word" icon="document-text-outline" variant="soft" disabled={!!exportBusy} onPress={() => void exportPlan(form, 'docx')} style={{ flex: 1 }} />
+            <Button label="ذخیره PDF" icon="document-outline" variant="soft" disabled={!!exportBusy} onPress={() => void exportPlan(form, 'pdf')} style={{ flex: 1 }} />
+          </Row>
+        )}
         <Button label="ذخیرهٔ طرح درس" icon="save-outline" onPress={save} />
         {!!form.id && <View style={{ marginTop: 10 }}><Button label="حذف طرح درس" icon="trash-outline" variant="danger" onPress={() => { remove(form.id); setOpen(false); }} /></View>}
       </Sheet>
+      <EducationalImportSheet
+        visible={importOpen}
+        onClose={() => setImportOpen(false)}
+        sections={['lessonPlans']}
+        title="ورود طرح درس از فایل"
+        onImported={(message) => flash(message)}
+      />
     </View>
   );
 }

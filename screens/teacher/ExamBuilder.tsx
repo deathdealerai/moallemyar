@@ -9,11 +9,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
 import { T, Card, Row, FAB, Sheet, Field, Button, Dropdown, SelectRow, EmptyState, Pill, useTheme, useLayout, SectionHeader, SearchField } from '../../components/ui';
-import { useStore, uid, type QuestionType, type TeacherQuestion } from '../../lib/store';
+import { useStore, uid, type QuestionType, type TeacherExam, type TeacherQuestion } from '../../lib/store';
 import { toFa, todayKeyJ, shortDateLabel } from '../../lib/persian';
 import { ALL_GRADES, subjectsForGrade } from '../../lib/teacher/taxonomy';
 import { autoGradeExam, isObjective, type AutoGradeResult } from '../../lib/domain/teacher';
 import { generateTeacherAI } from '../../lib/teacher/aiLocal';
+import { EducationalImportSheet } from './EducationalImportSheet';
+import { teacherExamDocument } from '../../lib/teacher/educationalDocuments';
+import { exportEducationalDocx, exportEducationalPdf } from '../../lib/teacher/educationalExport';
 
 const QTYPES: QuestionType[] = ['چهارگزینه‌ای', 'صحیح و غلط', 'جای‌خالی', 'پاسخ کوتاه', 'تشریحی', 'جورکردنی', 'تصویری'];
 const DIFFS = ['آسان', 'متوسط', 'دشوار'] as const;
@@ -32,6 +35,8 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
   const [filterType, setFilterType] = useState('');
   const [qOpen, setQOpen] = useState(false);
   const [eOpen, setEOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState('');
   const [gradeOpenId, setGradeOpenId] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
   const [form, setForm] = useState<TeacherQuestion>({ id: '', grade: 'پنجم', subject: 'علوم تجربی', chapter: '', type: 'چهارگزینه‌ای', text: '', options: ['', '', '', ''], answer: '', difficulty: 'متوسط', score: 1 });
@@ -41,6 +46,19 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
   const [approved, setApproved] = useState(false);
 
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(''), 4000); };
+  const exportExam = async (exam: TeacherExam, format: 'docx' | 'pdf') => {
+    if (exportBusy) return;
+    setExportBusy(`${exam.id}-${format}`);
+    const document = teacherExamDocument(exam, questions);
+    const result = format === 'docx'
+      ? await exportEducationalDocx(document)
+      : await exportEducationalPdf(document);
+    setExportBusy('');
+    flash(result === 'saved' ? `فایل ${format === 'docx' ? 'Word' : 'PDF'} آزمون در دستگاه ذخیره شد.`
+      : result === 'shared' ? `فایل آزمون برای ذخیره یا ارسال آماده است.`
+        : result === 'printed' ? 'پنجرهٔ چاپ باز شد؛ گزینهٔ «ذخیره به‌صورت PDF» را انتخاب کن.'
+          : format === 'pdf' ? 'ساخت PDF کامل نشد؛ پنجرهٔ چاپ مرورگر را مجاز کن.' : 'ساخت فایل Word کامل نشد.');
+  };
   const subjects = useMemo(() => subjectsForGrade(form.grade), [form.grade]);
   const filtered = useMemo(() => {
     const s = q.trim();
@@ -98,7 +116,17 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header onBack={onBack} title="آزمون‌ساز" subtitle="بانک سؤال • پاسخ‌نامه • بارم‌بندی • تصحیح" />
+      <Header
+        onBack={onBack}
+        title="آزمون‌ساز"
+        subtitle="بانک سؤال • پاسخ‌نامه • بارم‌بندی • تصحیح"
+        right={(
+          <Pressable onPress={() => setImportOpen(true)} accessibilityRole="button" accessibilityLabel="ورود آزمون و بانک سؤال از فایل"
+            style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
+            <Ionicons name="cloud-download-outline" size={22} color="#fff" />
+          </Pressable>
+        )}
+      />
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 150, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         {!!msg && <T size={12.5} weight="700" color={theme.primary} style={{ marginBottom: 10 }}>{msg}</T>}
         <View ref={tMain as any} collapsable={false}>
@@ -128,6 +156,12 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
                 </View>
               </Row>
               <Pill label="تصحیح/تحلیل" color={theme.accent} bg={theme.accent + '18'} />
+              <Pressable onPress={() => void exportExam(e, 'docx')} disabled={!!exportBusy} hitSlop={8} accessibilityRole="button" accessibilityLabel={`ذخیرهٔ Word آزمون ${e.title}`}>
+                <Ionicons name="document-text-outline" size={19} color={theme.primary} />
+              </Pressable>
+              <Pressable onPress={() => void exportExam(e, 'pdf')} disabled={!!exportBusy} hitSlop={8} accessibilityRole="button" accessibilityLabel={`ذخیرهٔ PDF آزمون ${e.title}`}>
+                <Ionicons name="document-outline" size={19} color={theme.primary} />
+              </Pressable>
             </Row>
           </Card>
         ))}
@@ -235,6 +269,13 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
           </>
         )}
       </Sheet>
+      <EducationalImportSheet
+        visible={importOpen}
+        onClose={() => setImportOpen(false)}
+        sections={['teacherExams', 'questions']}
+        title="ورود آزمون و بانک سؤال از فایل"
+        onImported={(message) => flash(message)}
+      />
     </View>
   );
 }

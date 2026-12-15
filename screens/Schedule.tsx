@@ -317,8 +317,8 @@ export function Schedule({ embedded, onBack }: { embedded?: boolean; onBack?: ()
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {!embedded && (
         <Header
-          title="برنامه کلاسی"
-          subtitle={cls ? `${cls.name} — سال ${toFa(year)}` : `سال تحصیلی ${toFa(year)}`}
+          title="برنامهٔ کلاس‌های مدرسه"
+          subtitle={cls ? `نمای مدیر • ${cls.name} — سال ${toFa(year)}` : `نمای مدیر • سال تحصیلی ${toFa(year)}`}
           onBack={cls ? () => setOpenClassId(null) : onBack}
           right={exportButton(true)}
         />

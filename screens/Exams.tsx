@@ -9,6 +9,7 @@ import { DatePickerJalali } from '../components/DatePickerJalali';
 import { useStore, uid, Exam, filterYear } from '../lib/store';
 import { toFa, weekDayNameOfKey, shortDateLabel, todayKeyJ } from '../lib/persian';
 import { shareText } from '../lib/share';
+import { EducationalImportSheet } from './teacher/EducationalImportSheet';
 
 const EXAM_TYPES = ['میان‌ترم', 'پایان‌ترم', 'کوئیز', 'مستمر'];
 
@@ -18,6 +19,7 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
   const { data, update } = useStore();
   const { contentWidth, gutter } = useLayout();
   const [open, setOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [pickDate, setPickDate] = useState(false);
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState('');
@@ -100,9 +102,22 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {!embedded && <Header title="برنامه امتحانی" subtitle="برنامه و زمان‌بندی آزمون‌ها" onBack={onBack} />}
+      {!embedded && (
+        <Header
+          title="برنامه امتحانی"
+          subtitle="برنامه و زمان‌بندی آزمون‌ها"
+          onBack={onBack}
+          right={(
+            <Pressable onPress={() => setImportOpen(true)} accessibilityRole="button" accessibilityLabel="ورود برنامهٔ آزمون از فایل"
+              style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
+              <Ionicons name="cloud-download-outline" size={22} color="#fff" />
+            </Pressable>
+          )}
+        />
+      )}
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: embedded ? 12 : 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <SearchField value={q} onChangeText={setQ} placeholder="جستجوی درس، کلاس یا نوع آزمون" />
+        {embedded && <Button label="ورود برنامهٔ آزمون از فایل" icon="cloud-download-outline" variant="soft" onPress={() => setImportOpen(true)} style={{ marginTop: 9 }} />}
         {filtered.length === 0 ? (
           <EmptyState icon="document-text-outline" title={q ? 'نتیجه‌ای پیدا نشد' : 'امتحانی ثبت نشده'} subtitle={q ? 'عبارت دیگری را امتحان کنید' : 'با دکمه + امتحان جدید اضافه کنید'} />
         ) : (
@@ -188,6 +203,13 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
         onClose={() => setPickDate(false)}
         onPick={(k) => { setForm({ ...form, date: k }); setPickDate(false); }}
         title="تاریخ برگزاری امتحان"
+      />
+      <EducationalImportSheet
+        visible={importOpen}
+        onClose={() => setImportOpen(false)}
+        sections={['exams']}
+        title="ورود برنامهٔ آزمون از فایل"
+        onImported={(message) => flash(message)}
       />
     </View>
   );

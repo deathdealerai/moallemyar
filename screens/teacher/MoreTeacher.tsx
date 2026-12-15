@@ -25,6 +25,8 @@ export function MoreTeacher({ navigate }: { navigate: (n: string, p?: any) => vo
 
   const items = [
     { icon: 'person-outline', title: 'پروفایل معلم', subtitle: 'اطلاعات شخصی، مدارس، پایه‌ها و دروس تدریسی', screen: 'Profile' },
+    { icon: 'calendar-outline', title: 'برنامهٔ هفتگی من (معلم)', subtitle: 'برنامهٔ شخصی روزها و زنگ‌ها؛ مستقل از برنامهٔ کلاس‌های مدرسه', screen: 'TeacherSchedule' },
+    { icon: 'grid-outline', title: 'برنامهٔ کلاسی مدرسه (نمای مدیر)', subtitle: 'جدول هر کلاس و زنگ‌های آن؛ جدا از برنامهٔ شخصی معلم', screen: 'Schedule' },
     { icon: 'library-outline', title: 'کتابخانه منابع', subtitle: 'کتاب درسی، راهنمای معلم، کاربرگ، نمونه سؤال و محتوای آموزشی', screen: 'Library' },
     { icon: 'chatbubbles-outline', title: 'ارتباط با والدین', subtitle: 'پیام هوشمند، اطلاعیه، دعوت جلسه و سوابق ارتباطات (فقط برای معلم)', screen: 'ParentComm' },
     { icon: 'calendar-outline', title: 'برنامه‌ریز شخصی', subtitle: 'تقویم شمسی، رویدادها، یادآورها، جلسات و اهداف شخصی', screen: 'Planner' },

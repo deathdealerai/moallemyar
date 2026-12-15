@@ -13,10 +13,10 @@ import type { DataShape } from './types';
 const AVATAR_ID_SET = ['male-serious', 'male-thoughtful', 'male-happy', 'female-serious', 'female-thoughtful', 'female-happy'];
 
 /** بخش‌هایی که «پیکربندی»اند و اگر نبودند، مقدار پیش‌فرض می‌گیرند */
-const CONFIG_KEYS = ['calendarSettings', 'academicYears', 'profile', 'schedulePeriods'] as const;
+const CONFIG_KEYS = ['calendarSettings', 'academicYears', 'profile', 'schedulePeriods', 'teacherSchedulePeriods'] as const;
 /** بخش‌هایی که «رکورد کاربر»اند؛ برای کاربر قدیمی هرگز با داده‌ی نمونه پر نمی‌شوند */
 const RECORD_KEYS = [
-  'classes', 'attendance', 'schedule', 'exams', 'meetings',
+  'classes', 'attendance', 'schedule', 'teacherSchedule', 'exams', 'meetings',
   'events', 'sms', 'documents', 'plans', 'moduleOrder', 'grades', 'homework', 'portfolio', 'lessonPlans', 'questions', 'teacherExams',
 ] as const;
 
@@ -55,6 +55,10 @@ export function migrate(loaded: Partial<DataShape> & Record<string, any>): DataS
     const v = (loaded as any)[k];
     (base as any)[k] = v != null ? v : (defaults as any)[k];
   });
+  const teacherPeriodCount = Number(base.teacherSchedulePeriods);
+  base.teacherSchedulePeriods = Number.isFinite(teacherPeriodCount)
+    ? Math.min(8, Math.max(1, Math.floor(teacherPeriodCount)))
+    : 6;
   // سایر کلیدهای ناشناخته (سازگاری به‌جلو) — به‌جز بخش‌های حذف‌شدهٔ مدیریار
   Object.keys(loaded || {}).forEach((k) => {
     if ((DROP_KEYS as readonly string[]).includes(k)) return;
@@ -70,7 +74,8 @@ export function migrate(loaded: Partial<DataShape> & Record<string, any>): DataS
     base.profile = {
       school: typeof rawProfile.school === 'string' ? rawProfile.school : '',
       teacherName,
-      province: rawProfile.province, city: rawProfile.city, schools: rawProfile.schools,
+      province: rawProfile.province, city: rawProfile.city,
+      schools: Array.isArray(rawProfile.schools) ? rawProfile.schools.filter((school: unknown) => typeof school === 'string') : undefined,
       teachingGrades: rawProfile.teachingGrades, teachingSubjects: rawProfile.teachingSubjects,
       level: rawProfile.level, gender: rawProfile.gender, avatarId: rawProfile.avatarId,
       degreeLevel: rawProfile.degreeLevel, degreeField: rawProfile.degreeField,

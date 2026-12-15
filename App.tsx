@@ -28,6 +28,7 @@ import { Drawer } from './components/Drawer';
 import { T, useLayout, Sheet, Button } from './components/ui';
 import { Attendance } from './screens/Attendance';
 import { Schedule } from './screens/Schedule';
+import { TeacherSchedule } from './screens/teacher/TeacherSchedule';
 import { Planner } from './screens/Planner';
 import { Calendar } from './screens/Calendar';
 import { Exams } from './screens/Exams';
@@ -242,6 +243,7 @@ function Shell() {
     switch (top.name) {
       case 'Exams': return <Exams onBack={goBack} />;
       case 'Schedule': return <Schedule onBack={goBack} />;
+      case 'TeacherSchedule': return <TeacherSchedule onBack={goBack} />;
       case 'Meetings': return <Meetings onBack={goBack} />;
       case 'Sms': return <Sms onBack={goBack} />;
       case 'People': return <People onBack={goBack} navigate={navigate} initialClassId={top.params?.classId} focusStudentId={top.params?.studentId} />;

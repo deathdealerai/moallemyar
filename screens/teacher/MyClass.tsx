@@ -39,7 +39,7 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
     { icon: 'checkmark-done-outline', label: 'حضور و غیاب سریع', screen: 'Attendance' },
     { icon: 'document-text-outline', label: 'دفتر نمرات', screen: 'GradeBook' },
     { icon: 'book-outline', label: 'تکالیف و تحویل', screen: 'Homework' },
-    { icon: 'calendar-outline', label: 'برنامه هفتگی', screen: 'Schedule' },
+    { icon: 'calendar-outline', label: 'برنامه هفتگی من', screen: 'TeacherSchedule' },
     { icon: 'document-outline', label: 'اسناد و طرح درس‌ها', screen: 'Documents' },
     { icon: 'people-outline', label: 'پرونده دانش‌آموز', screen: 'People' },
   ];

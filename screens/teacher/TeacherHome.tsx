@@ -13,6 +13,7 @@ import { T, Card, Row, useTheme, useLayout, SectionHeader, StatTile, Pill, Empty
 import { useStore } from '../../lib/store';
 import { toFa, todayKeyJ, todayJalali, jalaliWeekDay, shortDateLabel, weekDayNameOfKey } from '../../lib/persian';
 import { pendingTasks, classSummaries } from '../../lib/domain/teacher';
+import { teacherScheduleForDay } from '../../lib/domain/teacherSchedule';
 import { useTourTarget } from '../../components/tour/registry';
 
 const KIND_ICON: Record<string, string> = {
@@ -50,10 +51,17 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
 
   const tasks = useMemo(() => pendingTasks(data, today), [data, today]);
   const summaries = useMemo(() => classSummaries(data, today), [data, today]);
-  const todaySchedule = useMemo(
-    () => (data.schedule || []).filter((s) => s.day === dow && (!s.year || s.year === data.academicYear)).sort((a, b) => a.period - b.period),
-    [data.schedule, data.academicYear, dow],
-  );
+  const todaySchedule = useMemo(() => {
+    const cells = teacherScheduleForDay(data.teacherSchedule, dow, data.academicYear);
+    return cells.flatMap((cell) => {
+      const entries = cell.split
+        ? [{ assignment: cell.first, part: 1 }, { assignment: cell.second, part: 2 }]
+        : [{ assignment: cell.first, part: 0 }];
+      return entries
+        .filter(({ assignment }) => assignment && [assignment.className, assignment.subject].some((v) => String(v || '').trim()))
+        .map(({ assignment, part }) => ({ id: `${cell.id}-${part || 1}`, period: cell.period, segment: part, split: cell.split, assignment: assignment! }));
+    });
+  }, [data.teacherSchedule, data.academicYear, dow]);
   const upcomingEvents = useMemo(
     () => (data.events || []).filter((e) => e.dateKey >= today).sort((a, b) => a.dateKey.localeCompare(b.dateKey)).slice(0, 4),
     [data.events, today],
@@ -75,7 +83,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
 
   const quick = [
     { icon: 'checkmark-done-outline', label: 'حضور و غیاب', detail: 'ثبت وضعیت کلاس', color: theme.success, screen: 'Attendance' },
-    { icon: 'calendar-outline', label: 'برنامهٔ امروز', detail: 'کلاس‌ها و زنگ‌ها', color: theme.primary, screen: 'Schedule' },
+    { icon: 'calendar-outline', label: 'برنامهٔ امروز', detail: 'مدرسه‌ها و زنگ‌های من', color: theme.primary, screen: 'TeacherSchedule' },
     { icon: 'sparkles-outline', label: 'دستیار هوشمند', detail: 'طرح درس و محتوای آموزشی', color: theme.accent, tab: 3 },
     { icon: 'school-outline', label: 'کلاس‌های من', detail: `${toFa(summaries.length)} کلاس • ${toFa(studentCount)} دانش‌آموز`, color: theme.warning, tab: 1 },
     { icon: 'book-outline', label: 'تکالیف', detail: 'پیگیری تمرین‌ها', color: theme.primary, screen: 'Homework' },
@@ -204,7 +212,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
 
         {/* برنامهٔ امروز به شکل خط زمانی */}
         <View ref={tClasses as any} collapsable={false}>
-          <SectionHeader icon="time-outline" title="برنامهٔ امروز" subtitle="زنگ‌ها و کلاس‌های ثبت‌شده برای امروز" actionLabel="ویرایش برنامه" onAction={() => navigate('Schedule')} />
+          <SectionHeader icon="time-outline" title="برنامهٔ امروز" subtitle="مدرسه‌ها، کلاس‌ها و زنگ‌های ثبت‌شده برای امروز" actionLabel="ویرایش برنامهٔ من" onAction={() => navigate('TeacherSchedule')} />
           {todaySchedule.length === 0 ? (
             <Card>
               <Row gap={11}>
@@ -215,29 +223,31 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
                   <T weight="700">هنوز زنگی برای امروز ثبت نشده</T>
                   <T size={11.5} color={theme.muted} style={{ marginTop: 3, lineHeight: 18 }}>برنامه را تکمیل کن تا این‌جا خلاصهٔ روزت را ببینی.</T>
                 </View>
-                <Pressable onPress={() => navigate('Schedule')} hitSlop={8} accessibilityLabel="تکمیل برنامهٔ هفتگی">
+                <Pressable onPress={() => navigate('TeacherSchedule')} hitSlop={8} accessibilityLabel="تکمیل برنامهٔ هفتگی معلم">
                   <Ionicons name="chevron-back" size={18} color={theme.primary} />
                 </Pressable>
               </Row>
             </Card>
           ) : (
             <View style={{ gap: 8 }}>
-              {todaySchedule.map((s, index) => {
-                const cls = summaries.find((c) => c.name === s.className);
+              {todaySchedule.map((entry, index) => {
+                const assignment = entry.assignment;
+                const cls = summaries.find((c) => c.name === assignment.className);
                 const color = index % 2 === 0 ? theme.primary : theme.accent;
+                const partLabel = entry.split ? `بخش ${toFa(entry.segment)}` : '';
                 return (
-                  <Pressable key={s.id} onPress={() => navigate('Schedule')} accessibilityRole="button" accessibilityLabel={`${s.subject} کلاس ${s.className}`}>
+                  <Pressable key={entry.id} onPress={() => navigate('TeacherSchedule')} accessibilityRole="button" accessibilityLabel={`${assignment.subject || 'برنامه'} ${assignment.className ? `کلاس ${assignment.className}` : ''}`}>
                     <Row gap={10} style={{ alignItems: 'stretch' }}>
-                      <View style={{ width: 47, minHeight: 68, borderRadius: 16, backgroundColor: color + '16', alignItems: 'center', justifyContent: 'center' }}>
-                        <T size={10} weight="700" color={color}>زنگ</T>
-                        <T size={18} weight="800" color={color}>{toFa(s.period)}</T>
+                      <View style={{ width: 52, minHeight: 68, borderRadius: 16, backgroundColor: color + '16', alignItems: 'center', justifyContent: 'center' }}>
+                        <T size={9.5} weight="700" color={color}>{partLabel || 'زنگ'}</T>
+                        <T size={18} weight="800" color={color}>{toFa(entry.period)}</T>
                       </View>
                       <View style={{ flex: 1, backgroundColor: theme.card, borderRadius: 17, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 13, paddingVertical: 10, flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }}>
                         <View style={{ width: 4, height: 42, borderRadius: 4, backgroundColor: color }} />
                         <View style={{ flex: 1 }}>
-                          <T size={13} weight="800" numberOfLines={1}>{s.subject}</T>
+                          <T size={13} weight="800" numberOfLines={1}>{assignment.subject || 'درس تعیین نشده'}</T>
                           <T size={11.5} color={theme.muted} numberOfLines={1} style={{ marginTop: 3 }}>
-                            کلاس {s.className}{cls?.grade ? ` • پایهٔ ${cls.grade}` : ''}{cls ? ` • ${toFa(cls.studentCount)} دانش‌آموز` : ''}{s.room ? ` • اتاق ${s.room}` : ''}
+                            {[assignment.className ? `کلاس ${assignment.className}${cls?.grade ? ` • پایهٔ ${cls.grade}` : ''}` : '', assignment.school, assignment.teacher].filter(Boolean).join(' • ') || 'جزئیات برنامه ثبت نشده'}
                           </T>
                         </View>
                         <Ionicons name="chevron-back" size={16} color={theme.muted} />

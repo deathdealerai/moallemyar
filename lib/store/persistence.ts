@@ -15,7 +15,7 @@ const LEGACY_KEY = 'moallemyar.data.v1';
 const THEME_KEY = 'moallemyar.theme.v1';
 /** کلیدهایی که جدا ذخیره می‌شوند (بقیهٔ کلیدهای DataShape خودکار پوشش داده می‌شوند) */
 const SECTION_KEYS = [
-  'classes', 'attendance', 'schedule', 'schedulePeriods', 'academicYears', 'academicYear',
+  'classes', 'attendance', 'schedule', 'schedulePeriods', 'teacherSchedule', 'teacherSchedulePeriods', 'academicYears', 'academicYear',
   'exams', 'meetings', 'events', 'sms', 'documents',
   'calendarSettings', 'plans', 'moduleOrder', 'profile',
   'grades', 'homework', 'portfolio', 'lessonPlans', 'questions', 'teacherExams',

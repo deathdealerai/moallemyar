@@ -27,7 +27,8 @@ export function EdTools({ navigate, goTab }: { navigate: (n: string, p?: any) =>
     { icon: 'document-text-outline', title: 'دفتر نمرات و ارزشیابی', subtitle: 'مستمر و پایانی؛ توصیفی برای ابتدایی و عددی برای متوسطه، با روند پیشرفت', badge: `${toFa((data.grades || []).length)} نمره`, go: () => navigate('GradeBook') },
     { icon: 'book-outline', title: 'تکالیف و تحویل', subtitle: 'تعیین تکلیف با مهلت شمسی و پیگیری تحویل تک‌تک دانش‌آموزان', badge: `${toFa((data.homework || []).length)} تکلیف`, go: () => navigate('Homework') },
     { icon: 'checkmark-done-outline', title: 'حضور و غیاب', subtitle: 'حاضر، غایب، تأخیر، غیبت موجه و غیرموجه؛ ثبت گروهی و صوتی', badge: '', go: () => navigate('Attendance') },
-    { icon: 'calendar-outline', title: 'برنامهٔ هفتگی و کلاسی', subtitle: 'جدول هفتگی هر کلاس با درس، اتاق و زنگ؛ چاپ و اشتراک‌گذاری', badge: '', go: () => navigate('Schedule') },
+    { icon: 'calendar-outline', title: 'برنامهٔ هفتگی من (معلم)', subtitle: 'جدول روزها و زنگ‌ها؛ تعیین مدرسه، کلاس، درس و دبیر؛ امکان تقسیم هر زنگ به دو بخش ۴۵ دقیقه‌ای', badge: '', go: () => navigate('TeacherSchedule') },
+    { icon: 'grid-outline', title: 'برنامهٔ کلاسی مدرسه (نمای مدیر)', subtitle: 'جدول هفتگی هر کلاس؛ جدا و بدون تغییر در برنامهٔ شخصی معلم', badge: '', go: () => navigate('Schedule') },
     { icon: 'create-outline', title: 'کاربرگ، جزوه و محتوای کمک‌آموزشی', subtitle: 'با دستیار هوشمند بساز، ویرایش کن و در کتابخانهٔ شخصی نگه دار', badge: '', go: () => goTab(3) },
     { icon: 'document-outline', title: 'آزمون‌های برنامه‌ریزی‌شده', subtitle: 'تقویم آزمون‌ها، کوئیز و پایانی در کنار مناسبت‌ها و جلسات', badge: `${toFa((data.exams || []).filter((e) => !e.done).length)} پیش رو`, go: () => navigate('Exams') },
   ], [data, navigate, goTab]);

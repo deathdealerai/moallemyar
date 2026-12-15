@@ -28,8 +28,10 @@ export const TRANSFER_HEADERS = ['بخش', 'شناسه', 'ترتیب', 'عنوا
 export const TRANSFER_SECTIONS: TransferSection[] = [
   { key: 'classes', label: 'کلاس‌ها', shape: 'array' },
   { key: 'attendance', label: 'حضور و غیاب', shape: 'map' },
-  { key: 'schedule', label: 'برنامه هفتگی', shape: 'array' },
-  { key: 'schedulePeriods', label: 'تعداد زنگ‌ها', shape: 'map' },
+  { key: 'schedule', label: 'برنامه هفتگی کلاس‌ها', shape: 'array' },
+  { key: 'schedulePeriods', label: 'تعداد زنگ‌های کلاس‌ها', shape: 'map' },
+  { key: 'teacherSchedule', label: 'برنامهٔ هفتگی معلم', shape: 'array' },
+  { key: 'teacherSchedulePeriods', label: 'تعداد زنگ‌های برنامهٔ معلم', shape: 'single' },
   { key: 'academicYears', label: 'سال‌های تحصیلی', shape: 'array' },
   { key: 'academicYear', label: 'سال فعال', shape: 'single' },
   { key: 'exams', label: 'امتحان‌های تقویم', shape: 'array' },
@@ -56,6 +58,8 @@ const SECTION_ALIASES: Record<string, string> = {
   student: 'classes', students: 'classes', class: 'classes', کلاس: 'classes', دانشآموزان: 'classes',
   attendance: 'attendance', حضورغیاب: 'attendance',
   timetable: 'schedule', schedule: 'schedule', برنامهکلاسی: 'schedule', برنامههفتگی: 'schedule',
+  teacherschedule: 'teacherSchedule', teachertimetable: 'teacherSchedule', برنامهمعلم: 'teacherSchedule', برنامههفتگیمعلم: 'teacherSchedule',
+  teacherscheduleperiods: 'teacherSchedulePeriods', تعدادزنگهایبرنامهمعلم: 'teacherSchedulePeriods',
   planner: 'plans', tasks: 'plans', task: 'plans', برنامهریزی: 'plans', کارها: 'plans',
   lessonplan: 'lessonPlans', lessonplans: 'lessonPlans', طرحدرس: 'lessonPlans',
   question: 'questions', questions: 'questions', bank: 'questions', بانکسوال: 'questions',
@@ -538,6 +542,39 @@ function isRecord(value: any): value is Record<string, any> {
 }
 
 function cleanImportedSection(key: string, value: any): any {
+  if (key === 'teacherSchedulePeriods') {
+    const n = Number(value);
+    return Number.isFinite(n) ? Math.min(8, Math.max(1, Math.floor(n))) : undefined;
+  }
+  if (key === 'teacherSchedule') {
+    if (!Array.isArray(value)) return undefined;
+    const text = (v: any) => typeof v === 'string' ? v.trim().slice(0, 240) : '';
+    const assignment = (raw: any) => {
+      const source = isRecord(raw) ? raw : {};
+      const classId = text(source.classId);
+      return {
+        school: text(source.school),
+        className: text(source.className),
+        ...(classId ? { classId } : {}),
+        subject: text(source.subject),
+        teacher: text(source.teacher),
+      };
+    };
+    return value.filter(isRecord).map((cell: any, index: number) => {
+      const day = Number(cell.day);
+      const period = Number(cell.period);
+      if (!Number.isInteger(day) || day < 0 || day > 5 || !Number.isInteger(period) || period < 1 || period > 8) return null;
+      const first = assignment(cell.first);
+      const second = assignment(cell.second);
+      const hasSecond = Object.values(second).some((v) => String(v || '').trim());
+      const split = cell.split === true || cell.split === 'true' || hasSecond;
+      const id = text(cell.id) || `teacher-schedule-import-${hashString(stableString({ ...cell, index }))}`;
+      return {
+        id, day, period, year: text(cell.year), split, first,
+        ...(split ? { second } : {}),
+      };
+    }).filter(Boolean);
+  }
   if (key === 'academicYears') return Array.isArray(value) ? value.filter((v) => typeof v === 'string') : undefined;
   if (key === 'academicYear') return typeof value === 'string' ? value : undefined;
   if (key === 'moduleOrder') return Array.isArray(value) ? value.filter((v) => typeof v === 'string') : undefined;
@@ -659,6 +696,11 @@ const FIELD_ALIASES: Record<string, Record<string, string[]>> = {
   },
   schedule: {
     id: ['شناسه', 'id'], day: ['روز', 'نام روز', 'day'], period: ['زنگ', 'شماره زنگ', 'period'], subject: ['درس', 'subject'], className: ['کلاس', 'نام کلاس', 'classname'], classId: ['شناسه کلاس', 'classid'], room: ['کلاس درس', 'اتاق', 'room'], teacher: ['دبیر', 'معلم', 'teacher'], year: ['سال تحصیلی', 'سال', 'year'],
+  },
+  teacherSchedule: {
+    id: ['شناسه', 'id'], day: ['روز', 'نام روز', 'day'], period: ['زنگ', 'شماره زنگ', 'period'], year: ['سال تحصیلی', 'سال', 'year'], split: ['تقسیم', 'دو بخش', 'split'],
+    school: ['مدرسه', 'نام مدرسه', 'school'], className: ['کلاس', 'نام کلاس', 'classname'], classId: ['شناسه کلاس', 'classid'], subject: ['درس', 'subject'], teacher: ['دبیر', 'معلم', 'teacher'],
+    secondSchool: ['مدرسه بخش دوم', 'second school'], secondClassName: ['کلاس بخش دوم', 'second class'], secondSubject: ['درس بخش دوم', 'second subject'], secondTeacher: ['دبیر بخش دوم', 'second teacher'],
   },
   exams: {
     id: ['شناسه', 'id'], subject: ['درس', 'subject'], className: ['کلاس', 'نام کلاس', 'classname'], date: ['تاریخ', 'تاریخ آزمون', 'date'], time: ['ساعت', 'time'], type: ['نوع', 'نوع آزمون', 'type'], done: ['انجام شد', 'انجام شده', 'done'], year: ['سال تحصیلی', 'سال', 'year'],
@@ -790,11 +832,12 @@ function readFields(section: string, headers: unknown[], row: unknown[]): Record
     if (value == null || String(value).trim() === '') continue;
     if (['date', 'dateKey', 'dueDate', 'startDate', 'updated'].includes(key)) out[key] = dateToJalali(value);
     else if (['options', 'questionIds', 'deliveredIds', 'sections', 'students'].includes(key)) out[key] = parseArrayCell(value);
-    else if (['done'].includes(key)) out[key] = truthyCell(value);
+    else if (['done', 'split'].includes(key)) out[key] = truthyCell(value);
     else if (key === 'priority') out[key] = normalizePriority(value);
     else if (key === 'status' && section === 'plans') out[key] = normalizeStatus(value);
     else if (['score', 'durationMin', 'period', 'day', 'rating', 'createdAt', 'doneAt'].includes(key)) {
-      const n = Number(asciiDigits(value).replace(/[^\d.+-]/g, ''));
+      const numeric = asciiDigits(value).replace(/[^\d.+-]/g, '');
+      const n = numeric ? Number(numeric) : Number.NaN;
       out[key] = Number.isFinite(n) ? n : value;
     } else out[key] = typeof value === 'string' ? value.trim() : value;
   }
@@ -865,6 +908,22 @@ function externalRecord(section: string, headers: unknown[], row: unknown[], ind
   if (section === 'grades') {
     if (!v.studentId && !v.value) return null;
     return { id: v.id || `grade-import-${hashString(stableString(v))}`, studentId: v.studentId || '', classId: v.classId || '', subject: v.subject || '', kind: v.kind || 'numeric', value: String(v.value || ''), dateKey: v.dateKey || '', note: v.note, year: v.year };
+  }
+  if (section === 'teacherSchedule') {
+    const dayNames: Record<string, number> = { شنبه: 0, یکشنبه: 1, دوشنبه: 2, سهشنبه: 3, چهارشنبه: 4, پنجشنبه: 5 };
+    const dayRaw = String(v.day ?? '').trim();
+    const dayDigits = asciiDigits(dayRaw);
+    const day = dayDigits && Number.isFinite(Number(dayDigits)) ? Number(dayDigits) : dayNames[dayRaw.replace(/\u200c/g, '')] ?? 0;
+    const first = { school: v.school || '', className: v.className || '', classId: v.classId || undefined, subject: v.subject || '', teacher: v.teacher || '' };
+    const second = { school: v.secondSchool || '', className: v.secondClassName || '', subject: v.secondSubject || '', teacher: v.secondTeacher || '' };
+    const hasSecond = Object.values(second).some((x) => String(x || '').trim());
+    if (!Object.values(first).some((x) => String(x || '').trim()) && !hasSecond) return null;
+    return {
+      id: v.id || `teacher-schedule-import-${hashString(stableString(v))}`,
+      day: Math.min(5, Math.max(0, day)), period: Math.min(8, Math.max(1, Number(v.period) || 1)),
+      year: v.year || '', split: !!v.split || hasSecond, first,
+      ...(v.split || hasSecond ? { second } : {}),
+    };
   }
   if (section === 'schedule') {
     if (!v.subject && !v.className) return null;
