@@ -8,7 +8,7 @@ import { useNav } from '../lib/nav';
 import { useTourTarget } from './tour/registry';
 import { R, primaryGradient } from '../lib/theme';
 
-export function Header({ title, subtitle, onBack, right }: { title: string; subtitle?: string; onBack?: () => void; right?: React.ReactNode }) {
+export function Header({ title, subtitle, onBack, right, help, hideSearch, helpLabel }: { title: string; subtitle?: string; onBack?: () => void; right?: React.ReactNode; help?: string; hideSearch?: boolean; helpLabel?: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const nav = useNav();
@@ -48,7 +48,7 @@ export function Header({ title, subtitle, onBack, right }: { title: string; subt
 
         <Row gap={10}>
           {right}
-          {nav?.openSearch && (
+          {nav?.openSearch && !hideSearch && (
             <Pressable
               ref={tSearch as any}
               onPress={nav.openSearch}
@@ -57,6 +57,16 @@ export function Header({ title, subtitle, onBack, right }: { title: string; subt
               style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
             >
               <Ionicons name="search" size={24} color="#fff" />
+            </Pressable>
+          )}
+          {help !== undefined && nav?.openHelp && (
+            <Pressable
+              onPress={() => nav.openHelp!(help || undefined)}
+              hitSlop={16}
+              accessibilityLabel={helpLabel || 'راهنمای برنامه'}
+              style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
+            >
+              <Ionicons name="help-circle-outline" size={24} color="#fff" />
             </Pressable>
           )}
           {nav?.openMenu && (

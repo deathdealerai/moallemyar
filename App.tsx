@@ -278,7 +278,7 @@ function Shell() {
   return (
     <SnackbarProvider>
     <ContactSheetProvider>
-    <NavProvider value={{ openMenu, navigate, goTab, openSearch: () => setSearchOpen(true) }}>
+    <NavProvider value={{ openMenu, navigate, goTab, openSearch: () => setSearchOpen(true), openHelp: (section?: string) => (section ? startGuide(section as TourSectionId) : setHelpOpen(true)) }}>
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <StatusBar style="light" />
         <FadeSlide trigger={stack.length > 0 ? `d${stack.length}:${stack[stack.length - 1].name}` : `t${tab}`} style={{ flex: 1, marginRight: isDesktop && stack.length === 0 ? 252 : 0 }}>

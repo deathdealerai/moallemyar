@@ -70,7 +70,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header title="سلام، معلم 🌷" subtitle={`${teacherName} • ${weekDayNameOfKey(today)} ${shortDateLabel(today)} ${toFa(jy)}`} />
+      <Header title="سلام، معلم 🌷" subtitle={`${teacherName} • ${weekDayNameOfKey(today)} ${shortDateLabel(today)} ${toFa(jy)}`} help="" helpLabel="راهنمای برنامه" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <View ref={tStats as any} collapsable={false}>
         <Row gap={10} style={{ alignItems: 'stretch' }}>

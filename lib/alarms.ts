@@ -16,6 +16,7 @@
 import { Platform } from 'react-native';
 import type { CalEvent } from './store';
 import { alarmDate, upcomingAlarms, ALARM_HORIZON_DAYS, ALARM_MAX_SCHEDULED } from './alarmMath';
+import { dailyReminderPlan, DAILY_REMINDER_KIND } from './dailyReminders';
 
 export { alarmDate, upcomingAlarms };
 export const HORIZON_DAYS = ALARM_HORIZON_DAYS;
@@ -218,6 +219,59 @@ export async function syncAlarms(
       ? `${scheduled} آلارم در گوشی زمان‌بندی شد (تا ${HORIZON_DAYS} روز آینده).`
       : 'آلارمی برای آینده ثبت نشده است.',
   };
+}
+
+/**
+ * یادآورهای روزانهٔ سلام — زمان‌بندی هفتگی در سیستم‌عامل (حتی با بسته بودن برنامه).
+ * شنبه تا چهارشنبه ۸:۰۰ صبح + جمعه تا سه‌شنبه ۱۸:۰۰ (lib/dailyReminders.ts).
+ * با kind جداگانه ثبت می‌شوند تا همگام‌سازی آلارم‌های تقویم آن‌ها را لغو نکند.
+ */
+export async function syncDailyReminders(enabled: boolean, opts?: { sound?: boolean }): Promise<number> {
+  const mod = await notif();
+  if (!mod) return -1; // وب: تایمر AlarmWatcher
+  try {
+    const all = await mod.getAllScheduledNotificationsAsync();
+    await Promise.all(
+      all
+        .filter((n) => (n.content?.data as any)?.kind === DAILY_REMINDER_KIND)
+        .map((n) => mod.cancelScheduledNotificationAsync(n.identifier).catch(() => undefined))
+    );
+  } catch {
+    // بی‌صدا
+  }
+  if (!enabled) return 0;
+  const perm = await alarmPermissionStatus();
+  if (perm !== 'granted') return 0;
+
+  await ensureInfoChannel();
+  const sound = opts?.sound !== false;
+  let scheduled = 0;
+  for (const r of dailyReminderPlan()) {
+    try {
+      await mod.scheduleNotificationAsync({
+        content: {
+          title: r.title,
+          body: r.body,
+          sound: sound ? 'default' : undefined,
+          priority: mod.AndroidNotificationPriority.DEFAULT,
+          color: '#4F7B7E',
+          data: { kind: DAILY_REMINDER_KIND, reminderId: r.id },
+          ...(Platform.OS === 'android' ? { channelId: INFO_CHANNEL_ID } : {}),
+        } as any,
+        trigger: {
+          type: 'weekly',
+          weekday: r.weekday,
+          hour: r.hour,
+          minute: r.minute,
+          channelId: INFO_CHANNEL_ID,
+        } as any,
+      });
+      scheduled += 1;
+    } catch {
+      // یک یادآور خراب نباید بقیه را متوقف کند
+    }
+  }
+  return scheduled;
 }
 
 /** لغو آلارم یک رویداد مشخص پس از حذف/ویرایش */

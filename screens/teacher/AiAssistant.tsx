@@ -10,7 +10,7 @@
  * • خطاها صادقانه اعلام می‌شوند (+ «تلاش مجدد» و «پاسخ آفلاین محدود»)
  * • پس از «تأیید این خروجی»، دکمه‌های «افزودن به طرح درس / بانک سؤال / امتحانات / بایگانی» ظاهر می‌شود
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, TextInput, ActivityIndicator, Image, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
@@ -34,6 +34,7 @@ import { speakFa, stopSpeak, isTtsSupported } from '../../lib/tts';
 import { generateTeacherAI, parseRequest, type AiMeta } from '../../lib/teacher/aiLocal';
 import { startVoice, isVoiceSupported, voiceErrorFa, type VoiceHandle } from '../../lib/voice';
 import { generateTeachingImage, expandImagePrompt, imageEngineLabelFa, type ImageEngineName } from '../../lib/teacher/imageGen';
+import { inferRequestMode } from '../../lib/teacher/requestIntent';
 import { copyText } from '../../lib/clipboard';
 import { shareText } from '../../lib/share';
 import { useTourTarget } from '../../components/tour/registry';
@@ -93,8 +94,9 @@ export function AiAssistant() {
   const sendRef = useRef<() => void>(() => {});
   const [actionState, setActionState] = useState<Record<string, { status: 'done' | 'error' | 'canceled'; msg?: string }>>({});
   const scrollRef = useRef<ScrollView>(null);
+  const scrollAiModesIntoView = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
 
-  const tGreeting = useTourTarget('ai-modes');
+  const tGreeting = useTourTarget('ai-modes', scrollAiModesIntoView);
   const tInput = useTourTarget('ai-form');
   const tActions = useTourTarget('ai-actions');
 
@@ -111,16 +113,16 @@ export function AiAssistant() {
 
   /* ---------------- گفت‌وگو با هوش مصنوعی واقعی ---------------- */
 
-  /** پاسخ گفتاری در حالت «گفت‌وگوی صوتی» — پس از پایان خواندن، دوباره گوش می‌دهد */
-  const speakReply = (text: string) => {
-    if (!voiceChatRef.current) return;
+  /** خواندن پاسخ در گفت‌وگوی صوتی یا وقتی معلم صریحاً پاسخ گفتاری خواسته است */
+  const speakReply = (text: string, force = false) => {
+    if (!voiceChatRef.current && !force) return;
     if (!isTtsSupported()) { flash('پاسخ گفتاری روی این دستگاه/مرورگر پشتیبانی نمی‌شود؛ متن را بخوان.'); return; }
     speakFa(text, () => {
       if (voiceChatRef.current && !busyRef.current) startListening(true);
     });
   };
 
-  const runAssistant = async (prompt: string, keyless = false) => {
+  const runAssistant = async (prompt: string, keyless = false, speakAloud = false) => {
     const aid = uid();
     busyRef.current = true;
     setBusy(true);
@@ -137,7 +139,7 @@ export function AiAssistant() {
       } : x)));
       busyRef.current = false;
       setBusy(false);
-      speakReply(res.text);
+      speakReply(res.text, speakAloud);
     } else {
       setMessages((m) => m.map((x) => (x.id === aid ? {
         ...x, text: res.message, status: 'error' as const, errorCode: res.code, retryAfterSec: res.retryAfterSec, engine: res.engine,
@@ -150,11 +152,17 @@ export function AiAssistant() {
   const send = () => {
     const t = input.trim();
     if (!t) { flash('درخواستت را بنویس… مثلاً: «یک آزمون کوتاه ریاضی برای فردا بساز»'); return; }
-    if (busy) { flash('هوش مصنوعی در حال نوشتن است…'); return; }
+    if (busy || imgBusyRef.current) { flash('هوش مصنوعی در حال نوشتن یا ساخت تصویر است…'); return; }
+    const mode = inferRequestMode(t);
     setInput('');
+    // مسیر درخواست خودکار است: تصویر→تصویرساز، صوت→پاسخ متنی + خواندن با TTS، متن→چت عادی.
+    if (mode === 'image') {
+      runImage(t);
+      return;
+    }
     setMessages((m) => [...m, { id: uid(), role: 'user', text: t }]);
     historyRef.current = [...historyRef.current, { role: 'user', content: t }];
-    runAssistant(t);
+    runAssistant(t, false, mode === 'voice');
   };
   sendRef.current = send;
 
@@ -166,7 +174,7 @@ export function AiAssistant() {
     }
     if (busy) return;
     setMessages((prev) => prev.filter((x) => x.id !== m.id));
-    runAssistant(m.prompt || '');
+    runAssistant(m.prompt || '', false, inferRequestMode(m.prompt || '') === 'voice');
   };
 
   /** پاسخ آفلاین محدود — فقط با درخواست صریح معلم، صادقانه برچسب‌دار */
@@ -526,7 +534,7 @@ export function AiAssistant() {
     const docLike = /نامه|پیام|اطلاعیه|والدین|ولی|گزارش|بایگانی/.test(prompt);
     const planLike = /برنامه|کارهای|اقدام|تحلیل|برنامه‌ریزی/.test(prompt);
     return (
-      <View style={{ gap: 8, marginTop: 6 }}>
+      <View ref={tActions as any} collapsable={false} style={{ gap: 8, marginTop: 6 }}>
         <Row gap={14}>
           <Pressable onPress={() => copyResult(text)} hitSlop={6} accessibilityLabel="کپی خروجی"><Row gap={4}><Ionicons name="copy-outline" size={15} color={theme.muted} /><T size={11.5} weight="700" color={theme.muted}>کپی</T></Row></Pressable>
           <Pressable onPress={() => shareResult(text)} hitSlop={6} accessibilityLabel="اشتراک‌گذاری"><Row gap={4}><Ionicons name="share-social-outline" size={15} color={theme.muted} /><T size={11.5} weight="700" color={theme.muted}>اشتراک</T></Row></Pressable>
@@ -588,7 +596,7 @@ export function AiAssistant() {
                   <Pressable onPress={() => setShowEngine(true)} accessibilityLabel="ویرایش کلید" style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
                     <Ionicons name="key-outline" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">ویرایش یا حذف کلید</T>
                   </Pressable>
-                  <Pressable onPress={() => { setMessages((prev) => prev.filter((x) => x.id !== m.id)); runAssistant(m.prompt || '', true); }} accessibilityLabel="ادامه بدون کلید" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                  <Pressable onPress={() => { setMessages((prev) => prev.filter((x) => x.id !== m.id)); runAssistant(m.prompt || '', true, inferRequestMode(m.prompt || '') === 'voice'); }} accessibilityLabel="ادامه بدون کلید" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
                     <Ionicons name="cloud-offline-outline" size={14} color={theme.subtext} /><T size={11.5} weight="700" color={theme.subtext}>ادامه با موتور بدون کلید</T>
                   </Pressable>
                 </>
@@ -646,7 +654,7 @@ export function AiAssistant() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header title="دستیار هوشمند" subtitle={`گفت‌وگوی آنلاین با هوش مصنوعی واقعی${data.profile?.teacherName ? ` • ${data.profile.teacherName}` : ''}`} />
+      <Header title="دستیار هوشمند" subtitle={`گفت‌وگوی آنلاین با هوش مصنوعی واقعی${data.profile?.teacherName ? ` • ${data.profile.teacherName}` : ''}`} help="ai" hideSearch helpLabel="راهنمای کار با دستیار هوشمند" />
 
       {/* پنل بانک کلیدهای هوش مصنوعی — چرخش خودکار بین Gemini ← Groq؛ کلیدهای شخصی فقط روی همین دستگاه */}
       {showEngine && (
@@ -717,6 +725,7 @@ export function AiAssistant() {
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
           contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: insets.bottom + 210, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}
         >
+          <View ref={tGreeting as any} collapsable={false}>
           <Row gap={8} style={{ marginBottom: 14 }}>
             <Pressable onPress={newChat} accessibilityLabel="گفت‌وگوی جدید"
               style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
@@ -739,6 +748,7 @@ export function AiAssistant() {
               <T size={11.5} weight="700" color={theme.accent}>تصویرسازی</T>
             </Pressable>
           </Row>
+          </View>
           {messages.map((m) => (
             m.role === 'user' ? (
               <View key={m.id} style={{ alignSelf: 'flex-start', backgroundColor: theme.primary, borderRadius: 17, borderBottomRightRadius: 5, padding: 11, maxWidth: '86%', marginBottom: 14 }}>
@@ -755,7 +765,7 @@ export function AiAssistant() {
           style={{ width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: theme.card, borderRadius: 28, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 8, paddingVertical: 7,
             shadowColor: theme.shadow, shadowOpacity: theme.dark ? 0.5 : 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 14 }}>
           {!!flashMsg && <T size={11} weight="700" color={theme.primary} style={{ textAlign: 'center', marginBottom: 5 }}>{flashMsg}</T>}
-          <View ref={tActions as any} collapsable={false} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 7 }}>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 7 }}>
             <TextInput
               value={input}
               onChangeText={setInput}

@@ -12,7 +12,9 @@ import { THEME_BY_AVATAR } from '../lib/theme';
 import { downloadBackup, pickBackupFile, platformLabel } from '../lib/backup';
 import { getAutoMeta, readAutoBackup, runAutoBackup, stampBackup, AutoMeta } from '../lib/autoBackup';
 import { loadJSON, saveJSONStrict, removeKey } from '../lib/storage';
-import { syncAlarms, alarmPermissionStatus, ensureAlarmPermission, scheduledAlarmCount, alarmsSupported, AlarmPermission } from '../lib/alarms';
+import { syncAlarms, alarmPermissionStatus, scheduledAlarmCount, alarmsSupported, syncDailyReminders, AlarmPermission } from '../lib/alarms';
+import { dailyReminderSummaryFa, GREET_MORNING, GREET_EVENING } from '../lib/dailyReminders';
+import { ensurePermission, notificationsSupported } from '../lib/notify';
 import { toFa } from '../lib/persian';
 // نسخه از «مرجع واحد» خوانده می‌شود تا دیگر عدد قدیمی در تنظیمات دیده نشود
 import { APP_VERSION } from '../lib/updates';
@@ -27,7 +29,9 @@ const PRIVACY_URL = `${APP_URL}privacy.html`;
 import { useTourTarget } from '../components/tour/registry';
 export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartTour?: () => void }) {
   const theme = useTheme();
-  const tBackup = useTourTarget('settings-backup');
+  const settingsScrollRef = React.useRef<any>(null);
+  const scrollBackupIntoView = React.useCallback(() => settingsScrollRef.current?.scrollToEnd?.({ animated: false }), []);
+  const tBackup = useTourTarget('settings-backup', scrollBackupIntoView);
   const insets = useSafeAreaInsets();
   const { data, update, themeMode, setThemeMode, resetData, storageKB, saveError, clearSaveError, clearSampleData } = useStore();
   const snack = useUndo();
@@ -46,6 +50,7 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
   const [alarmCount, setAlarmCount] = useState(0);
   const [alarmsMsg, setAlarmsMsg] = useState('');
   const [autoMeta, setAutoMeta] = useState<AutoMeta>({ lastDay: '', lastAt: 0, count: 0 });
+  const [busy, setBusy] = useState('');
 
   React.useEffect(() => {
     alarmPermissionStatus().then(setAlarmPerm).catch(() => undefined);
@@ -55,16 +60,45 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
   }, [data]);
 
   const resyncAlarms = async () => {
-    const res = await syncAlarms(data.events || [], {
-      vibrate: data.calendarSettings?.alarmVibrate !== false,
-      sound: data.calendarSettings?.alarmSound !== false,
-      requestPermission: true,
-    });
-    setAlarmPerm(res.permission);
-    setAlarmCount(await scheduledAlarmCount());
-    setAlarmsMsg(res.message);
+    setBusy('alarms');
+    try {
+      if (alarmsSupported()) {
+        const res = await syncAlarms(data.events || [], {
+          vibrate: data.calendarSettings?.alarmVibrate !== false,
+          sound: data.calendarSettings?.alarmSound !== false,
+          requestPermission: true,
+        });
+        setAlarmPerm(res.permission);
+        setAlarmCount(await scheduledAlarmCount());
+        if (res.permission === 'granted') {
+          let daily = 0;
+          if (data.calendarSettings?.dailyReminders !== false) daily = await syncDailyReminders(true, { sound: true });
+          else await syncDailyReminders(false);
+          const dailyMsg = data.calendarSettings?.dailyReminders !== false
+            ? `${daily} یادآور روزانهٔ هفتگی زمان‌بندی شد.`
+            : 'یادآورهای روزانه خاموش‌اند.';
+          setAlarmsMsg(`${res.message} ${dailyMsg}`);
+        } else {
+          setAlarmsMsg(res.message);
+        }
+        return;
+      }
+
+      if (!notificationsSupported()) {
+        setAlarmsMsg('اعلان‌های وب در این مرورگر پشتیبانی نمی‌شود؛ نسخهٔ نصب‌شدهٔ Android/iOS را برای اعلان پس‌زمینه استفاده کن.');
+        return;
+      }
+      const granted = await ensurePermission();
+      setAlarmPerm(granted ? 'granted' : 'denied');
+      setAlarmsMsg(granted
+        ? 'اجازهٔ اعلان فعال شد؛ آلارم‌ها و یادآورها در وب هنگام باز بودن این تب کار می‌کنند.'
+        : 'اجازهٔ اعلان مرورگر داده نشد؛ اعلان وب فقط پس از فعال‌کردن اجازه کار می‌کند.');
+    } catch {
+      setAlarmsMsg('همگام‌سازی اعلان‌ها کامل نشد؛ دوباره تلاش کن.');
+    } finally {
+      setBusy('');
+    }
   };
-  const [busy, setBusy] = useState('');
   const doBackup = async () => {
     setBusy('backup');
     const res = await downloadBackup(stampBackup(data));
@@ -166,7 +200,7 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="تنظیمات و پشتیبانی" subtitle="ظاهر، تقویم، اعلان‌ها، پشتیبان‌گیری و حریم خصوصی" onBack={onBack} />
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+      <ScrollView ref={settingsScrollRef} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <SectionTitle t="ظاهر برنامه و اندازهٔ متن" />
         <Card style={{ padding: 6, marginBottom: 10 }}>
           <Row gap={6}>
@@ -228,6 +262,53 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
             })}
           </View>
         ))}
+
+        <SectionHeader icon="notifications-outline" title="یادآورها و آلارم‌ها" subtitle={dailyReminderSummaryFa()} />
+        <Card style={{ marginBottom: 10 }}>
+          <ToggleRow theme={theme} label="یادآورهای روزانهٔ برنامه" value={data.calendarSettings?.dailyReminders !== false}
+            onChange={(v) => update((d) => ({ ...d, calendarSettings: { ...d.calendarSettings, dailyReminders: v } }))} />
+          <View style={{ gap: 4, marginTop: 9 }}>
+            <T size={11.5} color={theme.subtext} style={{ lineHeight: 19 }}>۸:۰۰، شنبه تا چهارشنبه: «{GREET_MORNING}»</T>
+            <T size={11.5} color={theme.subtext} style={{ lineHeight: 19 }}>۱۸:۰۰، جمعه تا سه‌شنبه: «{GREET_EVENING}»</T>
+            <T size={10.5} color={theme.muted} style={{ lineHeight: 18 }}>Android و iOS: حتی با بسته‌بودن برنامه؛ وب: تا وقتی این تب باز است.</T>
+          </View>
+          <Button
+            label={busy === 'alarms' ? 'در حال فعال‌سازی…' : 'اجازه و همگام‌سازی اعلان‌ها'}
+            icon="notifications-outline"
+            variant="soft"
+            disabled={busy === 'alarms'}
+            onPress={() => void resyncAlarms()}
+            style={{ marginTop: 12 }}
+          />
+          <Button
+            label="تنظیم تقویم، صدا و ویبره"
+            icon="calendar-outline"
+            variant="ghost"
+            onPress={() => setCalOpen(true)}
+            style={{ marginTop: 8 }}
+          />
+          {alarmsSupported() && alarmCount > 0 && <T size={10.5} color={theme.muted} style={{ marginTop: 8 }}>{toFa(alarmCount)} آلارم تقویم در گوشی زمان‌بندی شده است.</T>}
+          {!!alarmsMsg && <T size={11} color={theme.primary} style={{ marginTop: 9, lineHeight: 19 }}>{alarmsMsg}</T>}
+          {alarmPerm === 'denied' && <T size={10.5} color={theme.warning} style={{ marginTop: 5, lineHeight: 18 }}>اجازهٔ اعلان در تنظیمات دستگاه/مرورگر خاموش است.</T>}
+        </Card>
+
+        <SectionHeader icon="cloud-upload-outline" title="داده‌ها و پشتیبان‌گیری" subtitle="پشتیبان دستی و خودکار، بازیابی و بازگشت امن به نسخهٔ پیشین" />
+        <View ref={tBackup as any} collapsable={false}>
+          <Card style={{ marginBottom: 10 }}>
+            <InfoRow theme={theme} icon="time-outline" label="آخرین نسخهٔ خودکار" value={autoMeta.lastAt ? faWhen(autoMeta.lastAt) : 'هنوز ساخته نشده'} />
+            <InfoRow theme={theme} icon="layers-outline" label="تعداد نسخه‌های خودکار" value={toFa(autoMeta.count)} last />
+            <Row gap={8} style={{ marginTop: 10 }}>
+              <Button label={busy === 'backup' ? 'در حال ذخیره…' : 'ذخیرهٔ پشتیبان'} icon="download-outline" disabled={!!busy} onPress={() => void doBackup()} style={{ flex: 1 }} />
+              <Button label="بازیابی از فایل" icon="document-attach-outline" variant="soft" disabled={!!busy} onPress={() => setRestoreOpen(true)} style={{ flex: 1 }} />
+            </Row>
+            <Row gap={8} style={{ marginTop: 8 }}>
+              <Button label={busy === 'auto' ? 'در حال ساخت…' : 'ساخت نسخهٔ خودکار'} icon="refresh-outline" variant="soft" disabled={!!busy} onPress={() => void doAutoBackupNow()} style={{ flex: 1 }} />
+              <Button label="بازیابی خودکار" icon="cloud-download-outline" variant="ghost" disabled={!!busy} onPress={() => void restoreAuto()} style={{ flex: 1 }} />
+            </Row>
+            {hasPre && <Button label="بازگشت به وضعیت پیش از بازیابی" icon="return-up-back-outline" variant="danger" disabled={!!busy} onPress={() => void undoRestore()} style={{ marginTop: 8 }} />}
+            {!!backupMsg && <T size={11} color={theme.primary} style={{ marginTop: 10, lineHeight: 19 }}>{backupMsg}</T>}
+          </Card>
+        </View>
 
         <SectionHeader icon="shield-checkmark-outline" title="حریم خصوصی" subtitle="سیاست حریم خصوصی معلم‌یار" />
         <ListRow

@@ -191,6 +191,7 @@ export type CalendarSettings = {
   persianDigits: boolean;            // ارقام فارسی
   alarmVibrate: boolean;             // ویبرهٔ آلارم
   alarmSound: boolean;               // صدای آلارم
+  dailyReminders?: boolean;          // یادآورهای روزانهٔ سلام و بررسی برنامه
 };
 
 export type DataShape = {

@@ -44,7 +44,9 @@ import {
   markGroqKeyLimit, markGroqKeyBad, resetGroqKeyStates, isGroqKeyEligible, groqKeyState,
 } from '../lib/teacher/groqKey';
 import { envKeyList, sharedKeys, refreshSharedKeys, resetSharedKeyFeed, parseManifestText } from '../lib/teacher/keyFeed';
-import { generateTeachingImage, expandImagePrompt, buildPollinationsUrl, imageEngineLabelFa, IMAGE_PROXY_URL } from '../lib/teacher/imageGen';
+import { generateTeachingImage, expandImagePrompt, buildPollinationsUrl, imageEngineLabelFa, IMAGE_PROXY_URL, isImageRequest } from '../lib/teacher/imageGen';
+import { dailyReminderPlan, MORNING_WEEKDAYS, EVENING_WEEKDAYS, GREET_MORNING, GREET_EVENING } from '../lib/dailyReminders';
+import { inferRequestMode, isVoiceOutputRequest } from '../lib/teacher/requestIntent';
 import {
   extractActionBlocks, stripActionBlocks, parseAiAction, parseActionsFromText,
   describeActionFa, applyAiAction, resolveStudent,
@@ -681,6 +683,24 @@ test('راهنما: هر بخش آموزشی روی تب یا هدف درست خ
   assert.ok(GUIDES.menu.some((st) => st.target === 'drawer-more'));
   assert.ok(GUIDES.edtools.some((st) => (st.target || '').startsWith('att-')));
   assert.ok(GUIDES.more.some((st) => st.target === 'plan-stats'));
+});
+
+test('راهنما: هدف پشتیبان واقعاً ثبت می‌شود و هدف بیرون صفحه نورافکن کاذب نمی‌گیرد', () => {
+  const settings = readFileSync('screens/Settings.tsx', 'utf8');
+  const registry = readFileSync('components/tour/registry.ts', 'utf8');
+  const header = readFileSync('components/Header.tsx', 'utf8');
+  const home = readFileSync('screens/teacher/TeacherHome.tsx', 'utf8');
+  const ai = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  const app = readFileSync('App.tsx', 'utf8');
+  assert.ok(settings.includes("useTourTarget('settings-backup', scrollBackupIntoView)"));
+  assert.ok(settings.includes('ref={tBackup as any} collapsable={false}'));
+  assert.ok(registry.includes('target.beforeMeasure?.()') && registry.includes('viewport.height'));
+  assert.ok(home.includes('help=""'), 'خانه باید فهرست راهنمای عمومی را باز کند');
+  assert.ok(ai.includes('help="ai" hideSearch'), 'در دستیار، جست‌وجو باید با راهنمای ویژه جایگزین شود');
+  assert.ok(ai.includes('<View ref={tActions as any} collapsable={false} style={{ gap: 8, marginTop: 6 }}>'), 'هدف راهنما باید خودِ نوار تأیید/ذخیرهٔ پاسخ باشد');
+  assert.ok(header.includes('nav.openHelp!(help || undefined)'));
+  assert.ok(app.includes('openHelp: (section?: string)'));
+  assert.equal(GUIDES.ai.find((s) => s.id === 'g-ai-3')?.target, 'ai-actions');
 });
 
 test('حضور: غیبت و تأخیر دانش‌آموز با تاریخ در سوابقش می‌ماند', () => {
@@ -1734,6 +1754,32 @@ test('تصویرسازی: پیوند Pollinations، پراکسی مشترک، ج
   try { await generateTeachingImage('   '); } catch { threw = true; }
   assert.ok(threw, 'پرامپت خالی باید خطا بدهد');
   (globalThis as any).fetch = orig;
+});
+
+test('تشخیص خودکار تصویر: درخواست ساخت مستقیم تصویرساز را انتخاب می‌کند، نه پاسخ متنی', () => {
+  assert.equal(isImageRequest('عکس احمدشاه قاجار در حال فوتبال بازی کردن بساز'), true);
+  assert.equal(isImageRequest('یک پوستر دربارهٔ اقیانوس و حفاظت از محیط زیست'), true);
+  assert.equal(isImageRequest('برای نمایشگاه مدرسه یک poster دربارهٔ بازیافت بساز'), true);
+  assert.equal(isImageRequest('دربارهٔ پوسترهای تاریخی توضیح بده'), false);
+  assert.equal(isImageRequest('برای پوستر یک متن توضیحی بنویس'), false);
+  assert.equal(isImageRequest('برای فردا طرح درس ریاضی بساز'), false);
+  assert.equal(isImageRequest('please describe a poster'), false);
+  assert.equal(isImageRequest('create a poster about recycling'), true);
+  assert.equal(isVoiceOutputRequest('لطفاً پاسخ را با صدا بخوان'), true);
+  assert.equal(inferRequestMode('لطفاً پاسخ را با صدا بخوان'), 'voice');
+  assert.equal(inferRequestMode('این موضوع را برای من توضیح بده'), 'text');
+  assert.equal(inferRequestMode('یک پوستر آموزشی بساز و با صدا توضیح بده'), 'image');
+});
+
+test('یادآورهای روزانه: متن و روزهای هفتگی مطابق برنامهٔ خواسته‌شده است', () => {
+  const plan = dailyReminderPlan();
+  assert.equal(plan.length, 10, 'باید پنج یادآور صبح و پنج یادآور عصر باشد');
+  assert.deepEqual(plan.filter((r) => r.hour === 8).map((r) => r.weekday), MORNING_WEEKDAYS);
+  assert.deepEqual(plan.filter((r) => r.hour === 18).map((r) => r.weekday), EVENING_WEEKDAYS);
+  assert.ok(plan.every((r) => r.minute === 0));
+  assert.equal(GREET_MORNING, 'صبح بخیر ، بیاد برنامه امروزت رو چک کردی؟');
+  assert.equal(GREET_EVENING, 'وقت بخیر! برنامه فرداتو تنظیم کردی؟');
+  assert.ok(new Set(plan.map((r) => r.id)).size === plan.length, 'شناسهٔ یادآورها باید یکتا باشد');
 });
 
 test('پرامپت انگلیسی تصویر: با هوش مصنوعی ساخته می‌شود و در صورت قطعی، قالب ساده دارد', async () => {

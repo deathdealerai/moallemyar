@@ -30,6 +30,27 @@ export function looksLikeImageEngine(v: unknown): v is ImageEngineName {
   return v === 'cloudflare' || v === 'siliconflow' || v === 'pollinations';
 }
 
+/* ---------------- تشخیص خودکار «می‌خواهم تصویر بسازم» ---------------- */
+
+const IMAGE_NOUN = /(تصویر|عکس|پوستر|بنر|نقاشی|تصویرسازی|ایلاستریشن|کاریکاتور|لوگو|آیکون|image|poster|banner|illustration|logo|icon|picture|photo|drawing)/i;
+const STRONG_CREATE = /(بساز(?:ید|ش)?|بکش(?:ید)?|طراحی\s*کن(?:ید)?|درست\s*کن(?:ید)?|تهیه\s*کن(?:ید)?|ایجاد\s*کن(?:ید)?|تولید\s*کن(?:ید)?|ساخت\s+(?:یک\s+|یه\s+)?(?:تصویر|عکس|پوستر|بنر|نقاشی|لوگو)|\b(?:make|create|generate|draw)\s+(?:(?:me|a|an)\s+)?|\bdesign\s+(?:(?:me|a|an)\s+)?(?:image|poster|banner|illustration|logo|icon))/i;
+const WEAK_CREATE = /(می[‌ ]?خواهم|می[‌ ]?خوام|می[‌ ]?خواستم|بده|بزن|want|please)/i;
+const TEXT_HINT = /(توضیح|شرح|تعریف|بگو|بنویس|خلاصه|مقایسه|تحلیل|بررسی|چیست|چیه|کیست|چرا|چطور|پیشنهاد|explain|describe|who|what|why|compare|summar)/i;
+
+/**
+ * آیا این پیام یک درخواست ساخت تصویر است؟
+ * اگر بله، دستیار به‌جای نوشتن متن (طرح درس و…) مستقیم تصویرساز را فعال می‌کند.
+ */
+export function isImageRequest(text: string): boolean {
+  const t = (text || '').trim();
+  if (!t || t.length > 2000 || !IMAGE_NOUN.test(t)) return false;
+  if (STRONG_CREATE.test(t)) return true;
+  if (TEXT_HINT.test(t)) return false;
+  if (WEAK_CREATE.test(t)) return true;
+  // جمله با «(یک/یه) تصویر/عکس/پوستر…» شروع شود → درخواست ساخت است
+  return /^\s*(لطفاً?|یک|یه|یکی|برایم|برام|برای من)?\s*(?:یک\s+|یه\s+)?(تصویر|عکس|پوستر|بنر|نقاشی|image|poster|banner|illustration|logo)/i.test(t);
+}
+
 /** پیوند مستقیم Pollinations — بدون کلید، مناسب برای نمایش مستقیم تصویر */
 export function buildPollinationsUrl(prompt: string, opts?: { width?: number; height?: number; seed?: number }): string {
   const w = Math.max(64, Math.min(2048, Math.round(opts?.width ?? 1024)));

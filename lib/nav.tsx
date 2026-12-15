@@ -5,6 +5,8 @@ export type NavApi = {
   navigate: (name: string, params?: any) => void;
   goTab: (i: number) => void;
   openSearch?: () => void;
+  /** راهنما: بدون شناسه = فهرست آموزش بخش‌ها؛ با شناسه = آموزش همان بخش */
+  openHelp?: (section?: string) => void;
 };
 
 const NavCtx = createContext<NavApi | null>(null);

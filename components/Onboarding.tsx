@@ -74,7 +74,7 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
         timer = setTimeout(async () => {
           if (!alive) return;
           const r2 = await measureTourTarget(target);
-          if (alive && r2) setRect(r2);
+          if (alive) setRect(r2);
         }, 380);
         return;
       }

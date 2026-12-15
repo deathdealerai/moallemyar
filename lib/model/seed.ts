@@ -104,7 +104,7 @@ export function seed(): DataShape {
         ],
       },
     ],
-    calendarSettings: { mode: 'jalali', weekStart: 'saturday', showOccasions: true, persianDigits: true, alarmVibrate: true, alarmSound: true },
+    calendarSettings: { mode: 'jalali', weekStart: 'saturday', showOccasions: true, persianDigits: true, alarmVibrate: true, alarmSound: true, dailyReminders: true },
     grades: [],
     homework: [],
     portfolio: [],

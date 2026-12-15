@@ -2,8 +2,14 @@ import React, { useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import { useStore } from '../lib/store';
 import { alarmAlert, ensurePermission } from '../lib/notify';
-import { syncAlarms, upcomingAlarms, alarmsSupported, ALARM_KIND } from '../lib/alarms';
+import { syncAlarms, upcomingAlarms, alarmsSupported, ensureAlarmPermission, syncDailyReminders, ALARM_KIND } from '../lib/alarms';
+import { dailyReminderPlan } from '../lib/dailyReminders';
 import { nowHM, todayKeyJ, toEn } from '../lib/persian';
+
+/** روز هفته با قرارداد expo (۱=یکشنبه … ۷=شنبه) از روی تاریخ میلادی */
+function expoWeekdayOf(d: Date): number {
+  return d.getDay() + 1; // getDay: 0=Sunday
+}
 
 /**
  * همگام‌ساز آلارم‌ها
@@ -30,16 +36,29 @@ export function AlarmWatcher() {
       a: alarms.map((e) => [e.id, e.dateKey, e.time, e.title]),
       v: s?.alarmVibrate !== false,
       snd: s?.alarmSound !== false,
+      d: s?.dailyReminders !== false,
     });
     if (fingerprint === lastSync.current) return;
     lastSync.current = fingerprint;
 
     if (alarmsSupported()) {
-      void syncAlarms(data.events || [], {
-        vibrate: s?.alarmVibrate !== false,
-        sound: s?.alarmSound !== false,
-        requestPermission: false,
-      });
+      const dailyEnabled = s?.dailyReminders !== false;
+      // خاموش‌کردن یادآورها باید اعلان‌های هفتگیِ قبلی را حتی بدون مجوز فعلی لغو کند.
+      if (!dailyEnabled) void syncDailyReminders(false);
+      if (!dailyEnabled && alarms.length === 0) return;
+      // اول مجوز را می‌گیریم؛ بعد زمان‌بندی می‌کنیم تا اجرای هم‌زمان دو effect
+      // باعث نشود اعلان‌ها پیش از گرفتن مجوز از دست بروند.
+      void (async () => {
+        const permission = await ensureAlarmPermission();
+        if (permission !== 'granted' || lastSync.current !== fingerprint) return;
+        await syncAlarms(data.events || [], {
+          vibrate: s?.alarmVibrate !== false,
+          sound: s?.alarmSound !== false,
+          requestPermission: false,
+        });
+        if (lastSync.current !== fingerprint) return;
+        await syncDailyReminders(dailyEnabled, { sound: s?.alarmSound !== false });
+      })();
       return;
     }
 
@@ -85,10 +104,22 @@ export function AlarmWatcher() {
           sound: s?.alarmSound !== false,
         });
       });
+      // یادآورهای روزانهٔ سلام (وب — تا وقتی تب باز است)
+      if (s?.dailyReminders !== false) {
+        const wd = expoWeekdayOf(new Date());
+        const plan = dailyReminderPlan().filter((r) => r.weekday === wd && `${String(r.hour).padStart(2, '0')}:${String(r.minute).padStart(2, '0')}` === hhmm);
+        plan.forEach((r) => {
+          const key = `greet-${r.id}-${today}`;
+          if (fired.current.has(key)) return;
+          fired.current.add(key);
+          alarmAlert(r.title, r.body, { vibrate: false, sound: true });
+        });
+      }
     };
     const id = setInterval(tick, 20000);
     return () => clearInterval(id);
   }, [ready, data.events, data.calendarSettings]);
+
 
   return null;
 }
