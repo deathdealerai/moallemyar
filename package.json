@@ -1,6 +1,6 @@
 {
   "name": "moallemyar",
-  "version": "1.1.5",
+  "version": "1.1.6",
   "description": "معلم‌یار — دستیار هوشمند معلم ایرانی؛ میز کار معلم، کلاس و دانش‌آموزان، دستیار هوش مصنوعی آموزشی، رشد حرفه‌ای و ارتباط با والدین. طراحی و توسعه: مهدی همتی علمدارلو",
   "author": "Mahdi Hemmati Alamdarloo <moallemaneha>",
   "license": "UNLICENSED",
@@ -11,9 +11,11 @@
     "@react-native-async-storage/async-storage": "^3.1.1",
     "@react-navigation/native": "^7.5.0",
     "@react-navigation/native-stack": "^7.20.0",
+    "docx": "^9.16.2",
     "expo": "~57.0.26",
     "expo-asset": "^57.0.18",
     "expo-audio": "~57.0.5",
+    "expo-clipboard": "~57.0.2",
     "expo-constants": "^57.0.20",
     "expo-dev-client": "~57.0.22",
     "expo-document-picker": "~57.0.3",
@@ -62,8 +64,10 @@
     "web": "expo start --web",
     "build:web": "expo export --platform web --output-dir dist && bash inject-offline.sh dist",
     "serve:web": "npx serve dist",
-    "typecheck": "tsc --noEmit",
-    "test": "tsx test/run.ts"
+    "typecheck": "tsc --noEmit -p tsconfig.check.json",
+    "test": "tsx test/run.ts",
+    "test:ai:hardening": "tsx test/aiHardening.ts",
+    "test:web:smoke": "node test/webSmoke.mjs"
   },
   "private": true
 }

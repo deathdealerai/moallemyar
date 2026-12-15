@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { View, ScrollView, Pressable, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../lib/icons';
@@ -20,6 +20,9 @@ import { toFa } from '../lib/persian';
 import { APP_VERSION } from '../lib/updates';
 import { useUndo } from '../components/kit/snackbar';
 import { IS_STORE_BUILD, STORE_NAME, STORE_APP_URL } from '../lib/distribution';
+import { exportTransferFile, parseTransferFile, pickTransferFile, restoreTransferMedia, transferErrorMessage } from '../lib/dataTransferIO';
+import type { DataTransferFormat } from '../lib/dataTransferRules';
+import { countImportedRecords, mergeImportedData, sectionMeta, type TransferParseResult } from '../lib/dataTransferCore';
 
 // نشانی شبکه‌های اجتماعی از «مرجع واحد» lib/social.ts خوانده می‌شود
 const APP_URL = 'https://moallemyar-app.vercel.app/';
@@ -51,6 +54,10 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
   const [alarmsMsg, setAlarmsMsg] = useState('');
   const [autoMeta, setAutoMeta] = useState<AutoMeta>({ lastDay: '', lastAt: 0, count: 0 });
   const [busy, setBusy] = useState('');
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [transferPreview, setTransferPreview] = useState<TransferParseResult | null>(null);
+  const [transferFileName, setTransferFileName] = useState('');
+  const [transferMsg, setTransferMsg] = useState('');
 
   React.useEffect(() => {
     alarmPermissionStatus().then(setAlarmPerm).catch(() => undefined);
@@ -106,6 +113,58 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
     setBackupMsg(res.ok ? `فایل «${res.fileName}» در ${res.location} ذخیره شد.` : 'امکان ذخیرهٔ پشتیبان در این دستگاه فراهم نشد.');
     setTimeout(() => setBackupMsg(''), 9000);
   };
+
+  const doTransferExport = async (format: DataTransferFormat) => {
+    setBusy('transfer-export');
+    setTransferMsg('');
+    const result = await exportTransferFile(data as any, format);
+    setBusy('');
+    setTransferMsg(result.ok
+      ? `خروجی ${format.toUpperCase()} «${result.fileName}» در ${result.location} آماده شد.`
+      : result.error === 'too-large' ? 'حجم خروجی از ۲۰ مگابایت بیشتر شد؛ فایل‌های صوتی را کوتاه یا کم کن و دوباره خروجی بگیر.'
+        : 'ساخت یا ذخیرهٔ فایل در این دستگاه کامل نشد.');
+  };
+
+  const startTransfer = () => {
+    setTransferPreview(null);
+    setTransferFileName('');
+    setTransferMsg('');
+    setTransferOpen(true);
+  };
+
+  const pickTransfer = async () => {
+    setBusy('transfer-import');
+    setTransferMsg('');
+    try {
+      const file = await pickTransferFile();
+      if (!file) return;
+      const parsed = await parseTransferFile(file);
+      setTransferFileName(file.name);
+      setTransferPreview(parsed);
+    } catch (error) {
+      setTransferPreview(null);
+      setTransferMsg(transferErrorMessage(error));
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const applyTransferImport = async () => {
+    if (!transferPreview) return;
+    setBusy('transfer-apply');
+    const preSaved = await saveJSONStrict('moallemyar.prerestore.v1', { ...data, _savedAt: new Date().toISOString() });
+    if (preSaved) setHasPre(true);
+    const restored = await restoreTransferMedia(transferPreview.data);
+    const merged = mergeImportedData(data as any, restored.data);
+    update(() => merged.data as any);
+    const backupNote = preSaved ? '' : ' (نسخهٔ پیشین به‌علت محدودیت ذخیره‌سازی نگه‌داری نشد)';
+    const mediaNote = restored.warnings.length ? ` ${restored.warnings.join(' ')}` : '';
+    setBusy('');
+    setTransferPreview(null);
+    setTransferOpen(false);
+    setTransferMsg(`ورود و ادغام انجام شد: ${toFa(merged.added)} تازه، ${toFa(merged.updated)} به‌روزشده و ${toFa(merged.skipped)} تکراری.${backupNote}${mediaNote}`);
+  };
+
   const faWhen = (ts: number) => {
     if (!ts) return '—';
     const d = new Date(ts);
@@ -182,6 +241,9 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
   };
   const setAvatar = (id: string, g: 'male' | 'female') => update((d) => ({ ...d, profile: { ...d.profile, avatarId: id, gender: g } }));
   const totalStudents = data.classes.reduce((a, c) => a + c.students.length, 0);
+  const transferCounts = transferPreview ? countImportedRecords(transferPreview.data) : {};
+  const transferSections = transferPreview ? transferPreview.sections.filter((key) => key !== 'transferMedia') : [];
+  const transferTotal = Object.values(transferCounts).reduce((sum, count) => sum + count, 0);
 
   const fontSizes: { key: 'small' | 'normal' | 'large'; label: string; preview: number }[] = [
     { key: 'small', label: 'کوچک', preview: 13 },
@@ -305,10 +367,25 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
               <Button label={busy === 'auto' ? 'در حال ساخت…' : 'ساخت نسخهٔ خودکار'} icon="refresh-outline" variant="soft" disabled={!!busy} onPress={() => void doAutoBackupNow()} style={{ flex: 1 }} />
               <Button label="بازیابی خودکار" icon="cloud-download-outline" variant="ghost" disabled={!!busy} onPress={() => void restoreAuto()} style={{ flex: 1 }} />
             </Row>
-            {hasPre && <Button label="بازگشت به وضعیت پیش از بازیابی" icon="return-up-back-outline" variant="danger" disabled={!!busy} onPress={() => void undoRestore()} style={{ marginTop: 8 }} />}
+            {hasPre && <Button label="بازگشت به وضعیت پیشین" icon="return-up-back-outline" variant="danger" disabled={!!busy} onPress={() => void undoRestore()} style={{ marginTop: 8 }} />}
             {!!backupMsg && <T size={11} color={theme.primary} style={{ marginTop: 10, lineHeight: 19 }}>{backupMsg}</T>}
           </Card>
         </View>
+
+        <SectionHeader icon="swap-horizontal-outline" title="ورود و خروجی فایل" subtitle="انتقال همهٔ بخش‌ها و محتوای ذخیره‌شدهٔ برنامه" />
+        <Card style={{ marginBottom: 10 }}>
+          <T size={12.5} weight="700" color={theme.subtext} style={{ marginBottom: 9 }}>خروجی کامل داده‌ها</T>
+          <Row gap={7} style={{ marginBottom: 10 }}>
+            <Button label="JSON" icon="code-working-outline" variant="soft" disabled={!!busy} onPress={() => void doTransferExport('json')} style={{ flex: 1 }} />
+            <Button label="XLSX" icon="grid-outline" variant="soft" disabled={!!busy} onPress={() => void doTransferExport('xlsx')} style={{ flex: 1 }} />
+            <Button label="CSV" icon="document-text-outline" variant="soft" disabled={!!busy} onPress={() => void doTransferExport('csv')} style={{ flex: 1 }} />
+          </Row>
+          <Button label="ورود از فایل دستگاه" icon="cloud-download-outline" disabled={!!busy} onPress={startTransfer} />
+          <T size={10.8} color={theme.muted} style={{ marginTop: 10, lineHeight: 19 }}>
+            ورود فقط از JSON، XLSX و CSV انجام می‌شود و اطلاعات به‌صورت ادغامی به داده‌های فعلی افزوده می‌شود؛ سال تحصیلی برای انتخاب مقصد، فیلتر یا تفکیک ورود به‌کار نمی‌رود. یادداشت‌های صوتی جلسه هم همراه فایل انتقال می‌یابند؛ PDF، Word و تصویر از این بخش وارد نمی‌شوند.
+          </T>
+          {!!transferMsg && <T size={11} color={theme.primary} style={{ marginTop: 9, lineHeight: 20 }}>{transferMsg}</T>}
+        </Card>
 
         <SectionHeader icon="shield-checkmark-outline" title="حریم خصوصی" subtitle="سیاست حریم خصوصی معلم‌یار" />
         <ListRow
@@ -402,6 +479,59 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
         </Card>
         <Button label="بله، بازیابی کن" icon="cloud-upload-outline" variant="danger" onPress={() => void applyRestore()} style={{ marginBottom: 8 }} />
         <Button label="انصراف" icon="close" variant="soft" onPress={() => setRestoreConfirm(null)} />
+      </Sheet>
+
+      <Sheet visible={transferOpen} onClose={() => { setTransferOpen(false); setTransferPreview(null); }} title="ورود و خروجی فایل">
+        <T size={12.5} color={theme.subtext} style={{ lineHeight: 22, marginBottom: 12 }}>
+          یک فایل JSON، XLSX یا CSV از حافظهٔ دستگاه انتخاب کن. فایل بررسی و پیش‌نمایش می‌شود؛ تا وقتی تأیید نکنی، هیچ داده‌ای تغییر نمی‌کند.
+        </T>
+        <Button
+          label={busy === 'transfer-import' ? 'در حال خواندن فایل…' : 'انتخاب JSON، XLSX یا CSV'}
+          icon="document-attach-outline"
+          variant="soft"
+          disabled={!!busy}
+          onPress={() => void pickTransfer()}
+          style={{ marginBottom: 10 }}
+        />
+        {!!transferMsg && <T size={11.5} color={theme.warning} style={{ marginBottom: 10, lineHeight: 20 }}>{transferMsg}</T>}
+        {transferPreview && (
+          <>
+            <Card style={{ marginBottom: 12, backgroundColor: theme.primarySoft, borderColor: theme.primary + '35' }}>
+              <T size={12} weight="800" color={theme.primary} style={{ marginBottom: 4 }}>پیش‌نمایش آماده است</T>
+              {!!transferFileName && <T size={11} color={theme.subtext} style={{ marginBottom: 7 }}>{transferFileName}</T>}
+              <T size={12} color={theme.subtext} style={{ lineHeight: 20 }}>
+                {toFa(transferTotal)} رکورد/بخش قابل‌انتقال در {toFa(transferSections.length)} بخش پیدا شد. اطلاعات موجود حذف یا جایگزین نمی‌شود.
+              </T>
+              <T size={10.8} color={theme.muted} style={{ marginTop: 5, lineHeight: 18 }}>
+                سال‌های درج‌شده در فایل برای مقصد، فیلتر یا تفکیک استفاده نمی‌شوند؛ رکوردهای سال‌های مختلف پذیرفته می‌شوند.
+              </T>
+            </Card>
+            <Card style={{ marginBottom: 12 }}>
+              {transferSections.map((key, index) => (
+                <View key={key} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: index === transferSections.length - 1 ? 0 : 1, borderBottomColor: theme.border }}>
+                  <T size={11.5} weight="700" color={theme.subtext}>{sectionMeta(key)?.label || key}</T>
+                  <T size={11.5} color={theme.muted}>{toFa(transferCounts[key] || 0)} رکورد</T>
+                </View>
+              ))}
+            </Card>
+            {!!transferPreview.warnings.length && (
+              <Card style={{ marginBottom: 12, backgroundColor: theme.warning + '12', borderColor: theme.warning + '35' }}>
+                {transferPreview.warnings.map((warning, i) => <T key={i} size={10.8} color={theme.warning} style={{ lineHeight: 19 }}>{warning}</T>)}
+              </Card>
+            )}
+            <Button
+              label={busy === 'transfer-apply' ? 'در حال ادغام…' : 'تأیید و ادغام داده‌ها'}
+              icon="checkmark-circle-outline"
+              disabled={!!busy}
+              onPress={() => void applyTransferImport()}
+              style={{ marginBottom: 8 }}
+            />
+            <Button label="لغو ورود" icon="close-outline" variant="ghost" disabled={!!busy} onPress={() => setTransferPreview(null)} />
+          </>
+        )}
+        <T size={10.5} color={theme.muted} style={{ textAlign: 'center', marginTop: 14, lineHeight: 18 }}>
+          PDF، Word و تصویر برای خروجی چاپی/نمایشی هستند و در این بخش فایل ورودی محسوب نمی‌شوند.
+        </T>
       </Sheet>
     </View>
   );

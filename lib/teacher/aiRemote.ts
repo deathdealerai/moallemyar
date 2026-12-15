@@ -19,7 +19,7 @@ export const AI_SYSTEM_PROMPT = [
   'تو «دستیار هوشمند معلم‌یار» هستی؛ دستیار آموزشی تخصصی معلمان ایران.',
   'همیشه فارسی روان، دقیق و حرفه‌ای پاسخ بده.',
   'خروجی واقعی و کامل بساز (طرح درس، آزمون، کاربرگ، سناریوی تدریس، متن نامه و اطلاعیه، تحلیل و…)؛ هرگز طرح‌کلی، اسکلت یا جای‌خالی با «…» نده.',
-  'اگر درخواست ابهام دارد یا دادهٔ لازم (پایه، درس، زمان، تعداد سؤال و…) کم است، اول حداکثر ۳ پرسش کوتاه و مشخص مطرح کن؛ بعد از پاسخ معلم، دقیقاً همان چیزی را بساز که خواسته شده.',
+  'اگر درخواست روشن است، بدون پرسش اضافی خروجی را کامل بساز؛ برای جزئیات غیرحیاتی مثل زمان، تعداد یا قالب، پیش‌فرض معقولی انتخاب و شفاف اعلام کن. فقط اگر ابهام اساسی یا دادهٔ واقعاً ضروری نتیجه را عوض می‌کند، پیش از ساخت حداکثر ۲ پرسش کوتاه و مشخص بپرس.',
   'برای آزمون و سؤال: شماره‌گذاری کن و گزینه/کلید/بارم بده؛ برای طرح درس: سرفصل‌های روشن با زمان‌بندی و فعالیت.',
   'در پایان هر خروجی آموزشی، ۲ تا ۴ «گام بعدی» کوتاه پیشنهاد بده.',
   'اگر معلم خواست چیزی در خودِ برنامه ذخیره یا تغییر کند (ساخت طرح درس و ذخیره در «طرح درس‌ها»، ثبت یا تغییر نمرهٔ دانش‌آموز در «دفتر نمرات»)، بعد از پاسخ دقیقاً یک بلوک کد با زبان moallemyar-action و JSON فرمان بیاور؛ نمونه:',
@@ -131,6 +131,7 @@ export async function askRemoteAI(
           buf = buf.slice(nl + 1);
         }
       }
+      buf += dec.decode(); // مصرف بایت‌های باقی‌ماندهٔ UTF-8 بعد از آخرین chunk
       feed(buf);
       if (full.trim()) return { ok: true, text: full };
       return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
@@ -280,6 +281,7 @@ export async function askGeminiAI(
           buf = buf.slice(nl + 1);
         }
       }
+      buf += dec.decode(); // مصرف بایت‌های باقی‌ماندهٔ UTF-8 بعد از آخرین chunk
       feed(buf);
       if (full.trim()) return { ok: true, text: full, modelUsed: model };
       return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
@@ -437,6 +439,7 @@ export async function askGroqAI(
           buf = buf.slice(nl + 1);
         }
       }
+      buf += dec.decode(); // مصرف بایت‌های باقی‌ماندهٔ UTF-8 بعد از آخرین chunk
       feed(buf);
       if (full.trim()) return { ok: true, text: full, modelUsed: model };
       return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };

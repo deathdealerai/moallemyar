@@ -14,6 +14,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, ScrollView, Pressable, TextInput, ActivityIndicator, Image, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
+import { SvgXml } from 'react-native-svg';
 import { Header } from '../../components/Header';
 import { T, Row, useTheme, useLayout, Pill } from '../../components/ui';
 import { useStore, uid } from '../../lib/store';
@@ -33,7 +34,12 @@ import { parseActionsFromText, describeActionFa, applyAiAction, stripActionBlock
 import { speakFa, stopSpeak, isTtsSupported } from '../../lib/tts';
 import { generateTeacherAI, parseRequest, type AiMeta } from '../../lib/teacher/aiLocal';
 import { startVoice, isVoiceSupported, voiceErrorFa, type VoiceHandle } from '../../lib/voice';
-import { generateTeachingImage, expandImagePrompt, imageEngineLabelFa, type ImageEngineName } from '../../lib/teacher/imageGen';
+import {
+  generateTeachingImage, expandImagePromptDetailed, imageEngineLabelFa, isInfographicRequest,
+  canUseFallbackImagePrompt, ImagePromptUnavailableError, type ImageEngineName,
+} from '../../lib/teacher/imageGen';
+import { buildInfographicContent, buildInfographicSvg, infographicDimensions, type InfographicContent } from '../../lib/teacher/infographic';
+import { transferVisual, type VisualTransferMode } from '../../lib/teacher/infographicExport';
 import { inferRequestMode } from '../../lib/teacher/requestIntent';
 import { copyText } from '../../lib/clipboard';
 import { shareText } from '../../lib/share';
@@ -45,13 +51,17 @@ type ChatMsg = {
   text: string;
   prompt?: string;
   status?: 'pending' | 'done' | 'error' | 'offline';
-  errorCode?: 'limit' | 'network' | 'unknown' | 'key';
+  errorCode?: 'limit' | 'network' | 'unknown' | 'key' | 'imagePrompt';
   retryAfterSec?: number;
   approved?: boolean;
+  rejected?: boolean;
+  feedback?: string;
+  correction?: string;
   engine?: EngineName;
   note?: string;
   keyTail?: string;
   kind?: 'image';
+  infographic?: InfographicContent;
   image?: { uri: string; engine: ImageEngineName };
 };
 
@@ -68,7 +78,9 @@ export function AiAssistant() {
 
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState('');
+  const [imageMode, setImageMode] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [transferBusy, setTransferBusy] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
   const imgBusyRef = useRef(false);
   const [flashMsg, setFlashMsg] = useState('');
@@ -94,6 +106,9 @@ export function AiAssistant() {
   const sendRef = useRef<() => void>(() => {});
   const [actionState, setActionState] = useState<Record<string, { status: 'done' | 'error' | 'canceled'; msg?: string }>>({});
   const scrollRef = useRef<ScrollView>(null);
+  const visualRefs = useRef<Record<string, any>>({});
+  const highResInfographicRefs = useRef<Record<string, any>>({});
+  const exportBusyRef = useRef(false);
   const scrollAiModesIntoView = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
 
   const tGreeting = useTourTarget('ai-modes', scrollAiModesIntoView);
@@ -127,23 +142,31 @@ export function AiAssistant() {
     busyRef.current = true;
     setBusy(true);
     setMessages((m) => [...m, { id: aid, role: 'assistant', text: '', prompt, status: 'pending' }]);
-    const res = await askTeacherAI(historyRef.current, {
-      apiKeys: keyless ? [] : pool,
-      groqKeys: keyless ? [] : groqPool,
-      onDelta: (full) => setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: full } : x))),
-    });
-    if (res.ok) {
-      historyRef.current = [...historyRef.current, { role: 'assistant', content: res.text }];
+    try {
+      const res = await askTeacherAI(historyRef.current, {
+        apiKeys: keyless ? [] : pool,
+        groqKeys: keyless ? [] : groqPool,
+        onDelta: (full) => setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: full } : x))),
+      });
+      if (res.ok) {
+        historyRef.current = [...historyRef.current, { role: 'assistant', content: res.text }];
+        setMessages((m) => m.map((x) => (x.id === aid ? {
+          ...x, text: res.text, status: 'done' as const, engine: res.engine, note: res.note, keyTail: res.keyTail,
+        } : x)));
+        busyRef.current = false;
+        setBusy(false);
+        speakReply(res.text, speakAloud);
+      } else {
+        setMessages((m) => m.map((x) => (x.id === aid ? {
+          ...x, text: res.message, status: 'error' as const, errorCode: res.code, retryAfterSec: res.retryAfterSec, engine: res.engine,
+        } : x)));
+      }
+    } catch {
+      // هر خطای غیرمنتظره باید کارت بازیابی بسازد و قفل «در حال نوشتن» را آزاد کند.
       setMessages((m) => m.map((x) => (x.id === aid ? {
-        ...x, text: res.text, status: 'done' as const, engine: res.engine, note: res.note, keyTail: res.keyTail,
+        ...x, text: 'پاسخ کامل نشد؛ اتصال را بررسی کن و دوباره تلاش کن.', status: 'error' as const, errorCode: 'network' as const,
       } : x)));
-      busyRef.current = false;
-      setBusy(false);
-      speakReply(res.text, speakAloud);
-    } else {
-      setMessages((m) => m.map((x) => (x.id === aid ? {
-        ...x, text: res.message, status: 'error' as const, errorCode: res.code, retryAfterSec: res.retryAfterSec, engine: res.engine,
-      } : x)));
+    } finally {
       busyRef.current = false;
       setBusy(false);
     }
@@ -152,11 +175,13 @@ export function AiAssistant() {
   const send = () => {
     const t = input.trim();
     if (!t) { flash('درخواستت را بنویس… مثلاً: «یک آزمون کوتاه ریاضی برای فردا بساز»'); return; }
-    if (busy || imgBusyRef.current) { flash('هوش مصنوعی در حال نوشتن یا ساخت تصویر است…'); return; }
+    if (busyRef.current || imgBusyRef.current) { flash('هوش مصنوعی در حال نوشتن یا ساخت تصویر است…'); return; }
     const mode = inferRequestMode(t);
+    const makeImage = imageMode || mode === 'image';
     setInput('');
-    // مسیر درخواست خودکار است: تصویر→تصویرساز، صوت→پاسخ متنی + خواندن با TTS، متن→چت عادی.
-    if (mode === 'image') {
+    setImageMode(false);
+    // حالت انتخاب‌شده در نوار ورودی یا تشخیص خودکار: تصویر→تصویرساز، صوت→پاسخ گفتاری، متن→چت.
+    if (makeImage) {
       runImage(t);
       return;
     }
@@ -167,12 +192,12 @@ export function AiAssistant() {
   sendRef.current = send;
 
   const retry = (m: ChatMsg) => {
+    if (busyRef.current || imgBusyRef.current) return;
     if (m.kind === 'image') {
       setMessages((prev) => prev.filter((x) => x.id !== m.id));
-      runImage(m.prompt || '');
+      runImage(m.prompt || '', { feedback: m.correction });
       return;
     }
-    if (busy) return;
     setMessages((prev) => prev.filter((x) => x.id !== m.id));
     runAssistant(m.prompt || '', false, inferRequestMode(m.prompt || '') === 'voice');
   };
@@ -186,31 +211,57 @@ export function AiAssistant() {
 
   /* ---------------- تصویرسازی آموزشی — Cloudflare FLUX ← SiliconFlow ← Pollinations ---------------- */
 
-  /** ساخت تصویر از روی درخواست معلم؛ پرامپت انگلیسی را خودِ هوش مصنوعی می‌نویسد */
-  const runImage = async (request: string) => {
+  /** ساخت تصویر از روی درخواست دقیق معلم؛ اینفوگرافیک‌ها با نوشتهٔ برداری و خوانا تولید می‌شوند. */
+  const runImage = async (request: string, opts?: { feedback?: string }) => {
     const req = (request || '').trim();
+    const feedback = (opts?.feedback || '').trim();
     if (!req) { flash('اول بنویس چه تصویری می‌خواهی — مثلاً: «تصویر گردش زمین به دور خورشید»'); return; }
     if (busyRef.current || imgBusyRef.current) { flash('صبر کن تا کار قبلی تمام شود…'); return; }
     imgBusyRef.current = true;
     setImgBusy(true);
     const mid = uid();
-    setMessages((m) => [...m, { id: uid(), role: 'user', text: req }, { id: mid, role: 'assistant', text: '', prompt: req, status: 'pending', kind: 'image' }]);
+    setMessages((m) => [
+      ...m,
+      { id: uid(), role: 'user', text: req },
+      ...(feedback ? [{ id: uid(), role: 'user' as const, text: `اصلاحیه برای همین تصویر: ${feedback}` }] : []),
+      { id: mid, role: 'assistant', text: '', prompt: req, correction: feedback || undefined, status: 'pending', kind: 'image' },
+    ]);
     try {
-      const en = await expandImagePrompt(req);
-      const img = await generateTeachingImage(en);
+      if (isInfographicRequest(req)) {
+        const infographic = await buildInfographicContent(req, { correction: feedback || undefined });
+        setMessages((m) => m.map((x) => (x.id === mid ? {
+          ...x,
+          status: 'done' as const,
+          text: `اینفوگرافیک «${infographic.title}» آماده شد.`,
+          infographic,
+          note: undefined,
+        } : x)));
+        return;
+      }
+
+      const expanded = await expandImagePromptDetailed(req, { correction: feedback || undefined });
+      if (expanded.source === 'fallback' && !canUseFallbackImagePrompt(req)) throw new ImagePromptUnavailableError();
+      const img = await generateTeachingImage(expanded.prompt);
       setMessages((m) => m.map((x) => (x.id === mid ? {
         ...x,
         status: 'done' as const,
-        text: `تصویر آموزشی برای: «${req.slice(0, 90)}»`,
+        text: `تصویر ساخته‌شده بر اساس درخواست: «${req.slice(0, 90)}»`,
         image: { uri: img.uri, engine: img.engine },
-        note: `پرامپت تصویر: ${en.slice(0, 150)}`,
+        note: expanded.source === 'fallback' ? 'درخواست انگلیسی شما مستقیماً استفاده شد.' : undefined,
       } : x)));
-    } catch {
+    } catch (error) {
+      const promptFailed = error instanceof ImagePromptUnavailableError;
+      const infographicFailed = error instanceof Error && error.message.startsWith('infographic-content-');
+      const message = promptFailed
+        ? error.message
+        : infographicFailed
+          ? 'برای جلوگیری از اینفوگرافیکِ نادقیق، محتوای موضوع را نتوانستم تأیید کنم. دوباره تلاش کن یا موضوع را دقیق‌تر بنویس.'
+          : 'ساخت تصویر ناموفق بود. دوباره تلاش کن.';
       setMessages((m) => m.map((x) => (x.id === mid ? {
         ...x,
         status: 'error' as const,
-        text: 'ساخت تصویر ناموفق بود. دوباره تلاش کن.',
-        errorCode: 'unknown' as const,
+        text: message,
+        errorCode: promptFailed ? 'imagePrompt' as const : 'unknown' as const,
       } : x)));
     } finally {
       imgBusyRef.current = false;
@@ -218,26 +269,38 @@ export function AiAssistant() {
     }
   };
 
-  /** دانلود تصویر — در وب مستقیم؛ در اندروید فعلاً ذخیرهٔ مستقیم نداریم */
-  const downloadImage = (uri: string) => {
-    if (Platform.OS === 'web') {
-      try {
-        const doc = (globalThis as any).document;
-        const a = doc.createElement('a');
-        a.href = uri;
-        a.download = 'moallemyar-image.png';
-        doc.body.appendChild(a);
-        a.click();
-        a.remove();
-        return;
-      } catch { /* fallthrough */ }
+  /** کپی، اشتراک یا ذخیرهٔ خودِ تصویر/اینفوگرافیک (PNG) در وب و موبایل */
+  const transferVisualOutput = async (m: ChatMsg, mode: VisualTransferMode) => {
+    if (exportBusyRef.current) { flash('در حال آماده‌کردن فایل تصویر هستم…'); return; }
+    exportBusyRef.current = true;
+    setTransferBusy(true);
+    const title = m.infographic?.title || m.prompt || 'اینفوگرافیک معلم‌یار';
+    try {
+      const result = await transferVisual({
+        ref: Platform.OS !== 'web' && m.infographic ? highResInfographicRefs.current[m.id] : visualRefs.current[m.id],
+        svg: m.infographic ? buildInfographicSvg(m.infographic) : undefined,
+        title,
+      }, mode);
+      const message = result === 'copied' ? 'خودِ تصویر روی کلیپ‌بورد کپی شد ✓'
+        : result === 'shared' ? 'فایل PNG در منوی اشتراک‌گذاری آماده است ✓'
+        : result === 'saved' ? 'اینفوگرافیک PNG ذخیره شد ✓'
+        : result === 'downloaded' ? 'فایل PNG دانلود شد؛ حالا می‌توانی آن را بفرستی ✓'
+        : result === 'cancelled' ? 'ذخیرهٔ فایل لغو شد.'
+        : result === 'unsupported' && mode === 'copy' ? 'این دستگاه/مرورگر کپی تصویر را پشتیبانی نمی‌کند؛ «ذخیرهٔ PNG» را بزن.'
+        : result === 'unsupported' ? 'اشتراک فایل تصویر پشتیبانی نشد؛ فایل PNG را ذخیره کن.'
+        : 'آماده‌سازی تصویر ناموفق شد؛ دوباره تلاش کن.';
+      flash(message);
+    } finally {
+      exportBusyRef.current = false;
+      setTransferBusy(false);
     }
-    flash('ذخیرهٔ مستقیم تصویر فعلاً در نسخهٔ وب فعال است؛ در اندروید اسکرین‌شات بگیر.');
   };
 
   const newChat = () => {
     historyRef.current = [];
     setMessages([]);
+    setInput('');
+    setImageMode(false);
   };
 
   /* ---------------- موتور هوش مصنوعی (کلید Gemini) ---------------- */
@@ -523,28 +586,90 @@ export function AiAssistant() {
     );
   };
 
+  /* ---------------- بازبینی خروجی‌ها ---------------- */
+
+  const approveOutput = (id: string) => {
+    setMessages((prev) => prev.map((x) => x.id === id ? { ...x, approved: true, rejected: false } : x));
+  };
+  const rejectOutput = (id: string) => {
+    // خروجی ردشده واقعاً از نما و حافظهٔ موقت کنار می‌رود؛ درخواست باقی می‌ماند تا با بازخورد دوباره ساخته شود.
+    setMessages((prev) => prev.map((x) => x.id === id ? {
+      ...x, approved: false, rejected: true, feedback: '', text: '', image: undefined, infographic: undefined, note: undefined,
+    } : x));
+  };
+  const reviseRejectedOutput = (m: ChatMsg) => {
+    const feedback = (m.feedback || '').trim();
+    if (!feedback) { flash('برای بازسازی، کوتاه بنویس چه چیزی باید اصلاح شود.'); return; }
+    if (busy || imgBusyRef.current) { flash('صبر کن تا کار قبلی تمام شود…'); return; }
+    if (m.kind === 'image') {
+      runImage(m.prompt || '', { feedback });
+      return;
+    }
+    const revision = `بازخورد معلم برای اصلاح پاسخ قبلی به درخواست «${m.prompt || ''}»: ${feedback}`;
+    historyRef.current = [...historyRef.current, { role: 'user', content: revision }];
+    setMessages((prev) => [...prev, { id: uid(), role: 'user', text: `اصلاح خروجی: ${feedback}` }]);
+    runAssistant(m.prompt || '', false, inferRequestMode(m.prompt || '') === 'voice');
+  };
+
   /* ---------------- رندر پیام‌ها ---------------- */
 
   const renderFooter = (m: ChatMsg) => {
     const isApproved = !!m.approved;
     const text = m.text;
     const prompt = m.prompt || '';
+    const imageOutput = m.kind === 'image' || !!m.image || !!m.infographic;
     const quizLike = /آزمون|امتحان|سؤال|سوال|تستی|چهارگزینه/.test(prompt);
     const lessonLike = /طرح درس|برنامهٔ تدریس|سناریو|درس‌نامه|تدریس|کاربرگ|محتوا/.test(prompt);
     const docLike = /نامه|پیام|اطلاعیه|والدین|ولی|گزارش|بایگانی/.test(prompt);
     const planLike = /برنامه|کارهای|اقدام|تحلیل|برنامه‌ریزی/.test(prompt);
+    if (m.rejected) return (
+      <View ref={tActions as any} collapsable={false} style={{ gap: 9, marginTop: 6, backgroundColor: theme.danger + '0D', borderColor: theme.danger + '45', borderWidth: 1, borderRadius: 15, padding: 12 }}>
+        <Row gap={6}>
+          <Ionicons name="close-circle" size={17} color={theme.danger} />
+          <T size={12} weight="800" color={theme.danger}>این خروجی رد و کنار گذاشته شد</T>
+        </Row>
+        <T size={11.5} color={theme.subtext} style={{ lineHeight: 19 }}>
+          {m.kind === 'image' ? 'بگو کدام بخش تصویر یا محتوایش اشتباه است تا بازسازی دقیق‌تری انجام بدهم.' : 'بازخوردت را بنویس تا پاسخ را با همان اصلاحیه دوباره بسازم.'}
+        </T>
+        <TextInput
+          value={m.feedback || ''}
+          onChangeText={(feedback) => setMessages((prev) => prev.map((x) => x.id === m.id ? { ...x, feedback } : x))}
+          placeholder={m.kind === 'image' ? 'مثلاً: هر هفت خان را جداگانه با نام درست نشان بده…' : 'چه چیزی را اصلاح کنم؟'}
+          placeholderTextColor={theme.muted}
+          multiline
+          maxLength={500}
+          textAlign="right"
+          style={{ minHeight: 58, maxHeight: 120, borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 9, color: theme.text, backgroundColor: theme.card, fontSize: 12.5, textAlignVertical: 'top', writingDirection: 'rtl' }}
+        />
+        <Pressable onPress={() => reviseRejectedOutput(m)} accessibilityRole="button" accessibilityLabel="بازسازی خروجی با بازخورد"
+          style={{ alignSelf: 'flex-start', backgroundColor: theme.danger, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 6, alignItems: 'center' }}>
+          <Ionicons name="refresh" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">بازسازی با اصلاح من</T>
+        </Pressable>
+      </View>
+    );
     return (
       <View ref={tActions as any} collapsable={false} style={{ gap: 8, marginTop: 6 }}>
-        <Row gap={14}>
-          <Pressable onPress={() => copyResult(text)} hitSlop={6} accessibilityLabel="کپی خروجی"><Row gap={4}><Ionicons name="copy-outline" size={15} color={theme.muted} /><T size={11.5} weight="700" color={theme.muted}>کپی</T></Row></Pressable>
-          <Pressable onPress={() => shareResult(text)} hitSlop={6} accessibilityLabel="اشتراک‌گذاری"><Row gap={4}><Ionicons name="share-social-outline" size={15} color={theme.muted} /><T size={11.5} weight="700" color={theme.muted}>اشتراک</T></Row></Pressable>
+        <Row gap={12} style={{ flexWrap: 'wrap' }}>
+          <Pressable onPress={() => imageOutput ? transferVisualOutput(m, 'copy') : copyResult(text)} hitSlop={6} accessibilityLabel={imageOutput ? 'کپی تصویر خروجی' : 'کپی متن خروجی'} disabled={imageOutput && transferBusy}>
+            <Row gap={4}><Ionicons name={imageOutput ? 'image-outline' : 'copy-outline'} size={15} color={theme.muted} /><T size={11.5} weight="700" color={theme.muted}>{imageOutput ? 'کپی تصویر' : 'کپی'}</T></Row>
+          </Pressable>
+          <Pressable onPress={() => imageOutput ? transferVisualOutput(m, 'share') : shareResult(text)} hitSlop={6} accessibilityLabel={imageOutput ? 'اشتراک‌گذاری تصویر خروجی' : 'اشتراک‌گذاری متن خروجی'} disabled={imageOutput && transferBusy}>
+            <Row gap={4}><Ionicons name="share-social-outline" size={15} color={theme.muted} /><T size={11.5} weight="700" color={theme.muted}>{imageOutput ? 'اشتراک تصویر' : 'اشتراک'}</T></Row>
+          </Pressable>
           {!isApproved && (
-            <Pressable onPress={() => setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, approved: true } : x)))} hitSlop={6} accessibilityLabel="تأیید خروجی">
-              <Row gap={4}><Ionicons name="checkmark-circle-outline" size={15} color={theme.success} /><T size={11.5} weight="700" color={theme.success}>تأیید این خروجی ✓</T></Row>
-            </Pressable>
+            <>
+              <Pressable onPress={() => approveOutput(m.id)} hitSlop={6} accessibilityLabel="تأیید این خروجی">
+                <Row gap={4}><Ionicons name="checkmark-circle-outline" size={15} color={theme.success} /><T size={11.5} weight="700" color={theme.success}>تأیید این خروجی ✓</T></Row>
+              </Pressable>
+              <Pressable onPress={() => rejectOutput(m.id)} hitSlop={6} accessibilityLabel="رد و کنارگذاشتن این خروجی">
+                <Row gap={4}><Ionicons name="close-circle-outline" size={15} color={theme.danger} /><T size={11.5} weight="700" color={theme.danger}>رد و کنارگذاشتن</T></Row>
+              </Pressable>
+            </>
           )}
+          {isApproved && <Row gap={4}><Ionicons name="checkmark-circle" size={15} color={theme.success} /><T size={11.5} weight="700" color={theme.success}>تأیید شد</T></Row>}
         </Row>
-        {isApproved && (
+        {isApproved && m.kind === 'image' && <Pill label="تصویر تأیید شد؛ می‌توانی دریافتش کنی" color={theme.success} bg={theme.success + '18'} />}
+        {isApproved && m.kind !== 'image' && (
           <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7 }}>
             <Pressable onPress={() => runImage(text)} accessibilityLabel="ساخت تصویر برای این درس" style={{ backgroundColor: theme.accent + '18', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
               <Ionicons name="image-outline" size={14} color={theme.accent} /><T size={11.5} weight="700" color={theme.accent}>ساخت تصویر برای این درس</T>
@@ -605,9 +730,11 @@ export function AiAssistant() {
                   <Pressable onPress={() => retry(m)} accessibilityLabel="تلاش مجدد" style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
                     <Ionicons name="refresh" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">تلاش مجدد</T>
                   </Pressable>
-                  <Pressable onPress={() => offlineAnswer(m)} accessibilityLabel="پاسخ آفلاین" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
-                    <Ionicons name="cloud-offline-outline" size={14} color={theme.subtext} /><T size={11.5} weight="700" color={theme.subtext}>پاسخ آفلاین (محدود)</T>
-                  </Pressable>
+                  {m.kind !== 'image' && (
+                    <Pressable onPress={() => offlineAnswer(m)} accessibilityLabel="پاسخ آفلاین" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                      <Ionicons name="cloud-offline-outline" size={14} color={theme.subtext} /><T size={11.5} weight="700" color={theme.subtext}>پاسخ آفلاین (محدود)</T>
+                    </Pressable>
+                  )}
                 </>
               )}
             </Row>
@@ -620,19 +747,51 @@ export function AiAssistant() {
         ) : (
           <>
             <T size={13.5} color={theme.text} style={{ lineHeight: 26, textAlign: 'right' }} selectable>{stripActionBlocks(m.text)}</T>
+            {!!m.infographic && (
+              <View style={{ gap: 8, marginTop: 3 }}>
+                {(() => {
+                  const dimensions = infographicDimensions(m.infographic!.items.length);
+                  const svg = buildInfographicSvg(m.infographic!);
+                  return (
+                    <React.Fragment>
+                      <View ref={(node) => { visualRefs.current[m.id] = node; }} collapsable={false}
+                        accessibilityLabel={`اینفوگرافیک ${m.infographic!.title}`}
+                        style={{ width: '100%', aspectRatio: dimensions.width / dimensions.height, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: theme.border, backgroundColor: '#F8F5F0' }}>
+                        <SvgXml xml={svg} width="100%" height="100%" />
+                      </View>
+                      {Platform.OS !== 'web' && (
+                        <View ref={(node) => { highResInfographicRefs.current[m.id] = node; }} collapsable={false} pointerEvents="none"
+                          style={{ position: 'absolute', left: -4000, top: 0, width: dimensions.width, height: dimensions.height }}>
+                          <SvgXml xml={svg} width={dimensions.width} height={dimensions.height} />
+                        </View>
+                      )}
+                    </React.Fragment>
+                  );
+                })()}
+                <Row gap={7} style={{ flexWrap: 'wrap' }}>
+                  <Pill label="اینفوگرافیک برداری • نوشته‌های خوانا" color={theme.accent} bg={theme.accent + '1A'} />
+                  <Pressable onPress={() => transferVisualOutput(m, 'save')} accessibilityLabel="ذخیره یا دانلود اینفوگرافیک PNG" disabled={transferBusy}
+                    style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, flexDirection: 'row-reverse', gap: 5, alignItems: 'center', opacity: transferBusy ? 0.6 : 1 }}>
+                    {transferBusy ? <ActivityIndicator size="small" color={theme.subtext} /> : <Ionicons name="download-outline" size={13} color={theme.subtext} />}
+                    <T size={11} weight="700" color={theme.subtext}>ذخیره / دانلود PNG</T>
+                  </Pressable>
+                </Row>
+              </View>
+            )}
             {!!m.image && (
               <View style={{ gap: 7, marginTop: 3 }}>
-                <Image source={{ uri: m.image.uri }} resizeMode="cover" accessibilityLabel="تصویر ساخته‌شده"
-                  style={{ width: '100%', height: 230, borderRadius: 13, backgroundColor: theme.cardAlt }} />
+                <View ref={(node) => { visualRefs.current[m.id] = node; }} collapsable={false}
+                  style={{ width: '100%', height: 230, borderRadius: 13, overflow: 'hidden', backgroundColor: theme.cardAlt }}>
+                  <Image source={{ uri: m.image.uri }} resizeMode="cover" accessibilityLabel="تصویر ساخته‌شده"
+                    style={{ width: '100%', height: '100%' }} />
+                </View>
                 <Row gap={6}>
                   <Pill label={imageEngineLabelFa(m.image.engine)} color={theme.accent} bg={theme.accent + '1A'} />
-                  {Platform.OS === 'web' && (
-                    <Pressable onPress={() => downloadImage(m.image!.uri)} accessibilityLabel="دانلود تصویر"
-                      style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
-                      <Ionicons name="download-outline" size={13} color={theme.subtext} />
-                      <T size={11} weight="700" color={theme.subtext}>دانلود تصویر</T>
-                    </Pressable>
-                  )}
+                  <Pressable onPress={() => transferVisualOutput(m, 'save')} accessibilityLabel="ذخیره یا دانلود تصویر PNG" disabled={transferBusy}
+                    style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, flexDirection: 'row-reverse', gap: 5, alignItems: 'center', opacity: transferBusy ? 0.6 : 1 }}>
+                    {transferBusy ? <ActivityIndicator size="small" color={theme.subtext} /> : <Ionicons name="download-outline" size={13} color={theme.subtext} />}
+                    <T size={11} weight="700" color={theme.subtext}>ذخیره / دانلود PNG</T>
+                  </Pressable>
                 </Row>
               </View>
             )}
@@ -742,11 +901,6 @@ export function AiAssistant() {
               <Ionicons name="hardware-chip-outline" size={15} color={hasKey ? theme.success : theme.subtext} />
               <T size={11.5} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? (groqPool.length ? 'Gemini + Groq' : 'Gemini') : 'موتور بدون کلید'}</T>
             </Pressable>
-            <Pressable onPress={() => { const t = input.trim(); if (t) setInput(''); runImage(t); }} accessibilityLabel="تصویرسازی" disabled={imgBusy}
-              style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: imgBusy ? theme.primarySoft : theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
-              {imgBusy ? <ActivityIndicator size="small" color={theme.primary} /> : <Ionicons name="image-outline" size={15} color={theme.accent} />}
-              <T size={11.5} weight="700" color={theme.accent}>تصویرسازی</T>
-            </Pressable>
           </Row>
           </View>
           {messages.map((m) => (
@@ -765,22 +919,35 @@ export function AiAssistant() {
           style={{ width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: theme.card, borderRadius: 28, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 8, paddingVertical: 7,
             shadowColor: theme.shadow, shadowOpacity: theme.dark ? 0.5 : 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 14 }}>
           {!!flashMsg && <T size={11} weight="700" color={theme.primary} style={{ textAlign: 'center', marginBottom: 5 }}>{flashMsg}</T>}
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, paddingHorizontal: 4 }}>
+            <Pressable onPress={() => setImageMode((v) => !v)} accessibilityRole="button" accessibilityState={{ selected: imageMode }}
+              accessibilityLabel={imageMode ? 'خاموش‌کردن حالت تصویرسازی' : 'انتخاب حالت تصویرسازی'}
+              style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: imageMode ? theme.accent + '20' : theme.cardAlt, borderWidth: 1, borderColor: imageMode ? theme.accent + '66' : theme.border }}>
+              <Ionicons name={imageMode ? 'image' : 'image-outline'} size={14} color={imageMode ? theme.accent : theme.subtext} />
+              <T size={10.5} weight="800" color={imageMode ? theme.accent : theme.subtext}>{imageMode ? 'حالت تصویر روشن' : 'ساخت تصویر'}</T>
+            </Pressable>
+            {Platform.OS === 'web' && <T size={10} color={theme.muted}>Enter: ارسال • Shift+Enter: خط تازه</T>}
+          </View>
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 7 }}>
             <TextInput
               value={input}
               onChangeText={setInput}
-              placeholder="از معلم‌یار بپرس…"
+              placeholder={imageMode ? 'موضوع تصویر را بنویس…' : 'از معلم‌یار بپرس…'}
               placeholderTextColor={theme.muted}
               multiline
+              blurOnSubmit
+              submitBehavior="submit"
+              returnKeyType="send"
+              onSubmitEditing={() => sendRef.current()}
               style={{ flex: 1, paddingHorizontal: 10, paddingVertical: 8, color: theme.text, fontSize: 13.5, textAlign: 'right', maxHeight: 96, backgroundColor: 'transparent' }}
             />
             <Pressable onPress={toggleVoice} accessibilityLabel="گفتن با صدا" hitSlop={6}
               style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: listening ? theme.danger : theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name={listening ? 'stop-circle-outline' : 'mic-outline'} size={20} color={listening ? '#fff' : theme.primary} />
             </Pressable>
-            <Pressable onPress={send} accessibilityLabel="ارسال درخواست" hitSlop={6}
+            <Pressable onPress={send} accessibilityLabel={imageMode ? 'ساخت تصویر از درخواست' : 'ارسال درخواست'} hitSlop={6}
               style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="send" size={18} color="#fff" />
+              <Ionicons name={imageMode ? 'image' : 'send'} size={18} color="#fff" />
             </Pressable>
           </View>
         </View>

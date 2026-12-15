@@ -33,7 +33,7 @@ import { IS_STORE_BUILD } from './distribution';
  * بسته‌بندی می‌آید و ممکن است با app.json همگام نباشد؛ test/run.ts همگامی
  * این عدد با app.json را بررسی می‌کند.
  */
-export const APP_VERSION = '1.1.5';
+export const APP_VERSION = '1.1.6';
 
 /** نشانی پیش‌فرض فایل نسخه (نسخهٔ بومی: سایت رسمی) */
 export const DEFAULT_VERSION_URL = 'https://moallemyar-app.vercel.app/version.json';

@@ -181,19 +181,19 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
     undo.show('کلاس حذف شد', () => update(() => before));
   };
 
-  // ---- وارد کردن اطلاعات (اکسل / CSV / PDF) ----
+  // ---- وارد کردن اطلاعات دانش‌آموزان (XLSX / CSV) ----
   const openExcelImport = async () => {
     setIErr(''); setIBusy(true);
     try {
       const res = await pickStudentsFile();
       if (res.error === 'cancel') return;
       if (res.error === 'read') { setIErr('فایل خوانده نشد. لطفاً فایل را دوباره انتخاب کنید.'); setIGrid([]); setIOpen(true); return; }
-      if (res.error === 'pdf-unsupported' || res.error === 'unsupported') {
-        setIErr('متن این PDF قابل استخراج نبود (احتمالاً تصویری یا اسکن‌شده است). اگر فایل متنی است، دوباره امتحان کنید یا نسخهٔ اکسل/CSV را بدهید.');
+      if (res.error === 'unsupported') {
+        setIErr('فقط فایل‌های XLSX و CSV برای ورود فهرست دانش‌آموزان پذیرفته می‌شوند؛ PDF، Word و تصویر ورودی نیستند.');
         setIGrid([]); setIOpen(true); return;
       }
       if (!res.students.length) {
-        setIErr('در این فایل دانش‌آموزی شناسایی نشد. ستون‌ها می‌توانند «نام»، «نام خانوادگی»، «نام پدر»، «کد ملی»، «تلفن» و «تاریخ تولد» باشند (PDF باید متنی باشد، نه اسکن‌شده).');
+        setIErr('در این فایل دانش‌آموزی شناسایی نشد. ستون‌ها می‌توانند «نام»، «نام خانوادگی»، «نام پدر»، «کد ملی»، «تلفن» و «تاریخ تولد» باشند.');
         setIGrid([]); setIOpen(true); return;
       }
       setIFamilyFirst(false);
@@ -358,7 +358,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         ) : (
           <>
             <T size={12.5} color={theme.subtext} style={{ marginBottom: 10, lineHeight: 22 }}>
-              فایل اکسل (xlsx / xls)، CSV یا PDF را انتخاب کنید. ستون‌های «نام و نام خانوادگی»، «نام پدر»، «کد ملی»، «تلفن همراه» و «تاریخ تولد» به‌صورت خودکار تشخیص داده می‌شوند؛ پیش از ثبت، فهرست را ببینید و تأیید کنید.
+              فایل XLSX یا CSV را انتخاب کنید. ستون‌های «نام و نام خانوادگی»، «نام پدر»، «کد ملی»، «تلفن همراه» و «تاریخ تولد» به‌صورت خودکار تشخیص داده می‌شوند؛ پیش از ثبت، فهرست را ببینید و تأیید کنید. PDF، Word و تصویر قابل ورود نیستند.
             </T>
             <Card style={{ marginBottom: 12, backgroundColor: theme.primarySoft }}>
               <Row gap={8}><Ionicons name="document-text-outline" size={18} color={theme.primary} /><T size={13} weight="800" face="body" color={theme.primary}>{toFa(importCount)} دانش‌آموز شناسایی شد</T></Row>

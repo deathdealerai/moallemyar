@@ -1,10 +1,11 @@
 /**
- * معلم‌یار — دستیار هوشمند معلم
+ * معلم‌یار — میزکار روزانهٔ معلم
  * طراحی و توسعه: مهدی همتی علمدارلو (Mahdi Hemmati Alamdarloo)
  * © ۱۴۰۵ — کلیه حقوق محفوظ است.
  */
 import React, { useMemo } from 'react';
 import { View, ScrollView, Pressable } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
@@ -12,6 +13,7 @@ import { T, Card, Row, useTheme, useLayout, SectionHeader, StatTile, Pill, Empty
 import { useStore } from '../../lib/store';
 import { toFa, todayKeyJ, todayJalali, jalaliWeekDay, shortDateLabel, weekDayNameOfKey } from '../../lib/persian';
 import { pendingTasks, classSummaries } from '../../lib/domain/teacher';
+import { useTourTarget } from '../../components/tour/registry';
 
 const KIND_ICON: Record<string, string> = {
   attendance: 'checkmark-done-outline', exam: 'document-text-outline', plan: 'flag-outline',
@@ -21,8 +23,17 @@ const KIND_LABEL: Record<string, string> = {
   attendance: 'حضور و غیاب', exam: 'آزمون', plan: 'کار در انتظار', homework: 'تکلیف', meeting: 'ملاقات',
 };
 
-/** ۱) میز کار معلم — داشبوردی که می‌گوید امروز چه کارهایی دارد، نه فقط نمایش اطلاعات */
-import { useTourTarget } from '../../components/tour/registry';
+const DAILY_NUDGES = [
+  'یک بازخورد مثبت و مشخص، گاهی از یک نمره بیشتر در ذهن دانش‌آموز می‌ماند.',
+  'برای شروع کلاس، یک پرسش کنجکاوی‌برانگیز طرح کن؛ بعد درس را به پاسخ آن پیوند بزن.',
+  'امروز از یک دانش‌آموز کم‌حرف هم نظر بخواه؛ فرصت مشارکت را عادلانه پخش کن.',
+  'پایان هر زنگ، از دانش‌آموزان بخواه نکتهٔ مهم درس را در یک جمله بگویند.',
+  'یک کار کوچک را به دانش‌آموزان بسپار؛ مسئولیت‌پذیری با تمرین رشد می‌کند.',
+  'اگر کلاس شلوغ شد، یک مکث کوتاه و دستور روشن معمولاً از بلندتر صحبت‌کردن مؤثرتر است.',
+  'موفقیت هفته را هم ببین؛ فقط فهرست کارهای ناتمام را مرور نکن.',
+];
+
+/** خانهٔ معلم: برنامه، کارهای امروز و ابزارهای پرتکرار در یک میزکار روشن و خوش‌خوان */
 export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any) => void; goTab: (i: number) => void }) {
   const theme = useTheme();
   const tStats = useTourTarget('home-stats');
@@ -35,6 +46,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
   const today = todayKeyJ();
   const [jy, jm, jd] = todayJalali();
   const dow = jalaliWeekDay(jy, jm, jd); // شنبه=۰
+  const hour = new Date().getHours();
 
   const tasks = useMemo(() => pendingTasks(data, today), [data, today]);
   const summaries = useMemo(() => classSummaries(data, today), [data, today]);
@@ -46,7 +58,11 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
     () => (data.events || []).filter((e) => e.dateKey >= today).sort((a, b) => a.dateKey.localeCompare(b.dateKey)).slice(0, 4),
     [data.events, today],
   );
-  const teacherName = data.profile?.teacherName || 'معلم';
+  const teacherName = data.profile?.teacherName?.trim() || '';
+  const firstName = teacherName.split(/\s+/)[0] || 'همکار عزیز';
+  const greeting = hour < 11 ? 'صبح بخیر' : hour < 17 ? 'روز بخیر' : 'عصر بخیر';
+  const studentCount = summaries.reduce((sum, c) => sum + c.studentCount, 0);
+  const dailyNudge = DAILY_NUDGES[(jy * 367 + jm * 31 + jd) % DAILY_NUDGES.length];
 
   const openTask = (kind: string) => {
     if (kind === 'attendance') navigate('Attendance');
@@ -58,102 +74,196 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
   };
 
   const quick = [
-    { icon: 'checkmark-done-outline', label: 'حضور و غیاب', screen: 'Attendance' },
-    { icon: 'school-outline', label: 'کلاس‌های من', tab: 1 },
-    { icon: 'sparkles-outline', label: 'دستیار هوشمند', tab: 3 },
-    { icon: 'library-outline', label: 'کتابخانه آموزشی', screen: 'Library' },
-    { icon: 'book-outline', label: 'تکالیف', screen: 'Homework' },
-    { icon: 'document-text-outline', label: 'دفتر نمرات', screen: 'GradeBook' },
-    { icon: 'calendar-outline', label: 'برنامه هفتگی', screen: 'Schedule' },
-    { icon: 'chatbubbles-outline', label: 'پیام به اولیا', screen: 'Sms' },
+    { icon: 'checkmark-done-outline', label: 'حضور و غیاب', detail: 'ثبت وضعیت کلاس', color: theme.success, screen: 'Attendance' },
+    { icon: 'calendar-outline', label: 'برنامهٔ امروز', detail: 'کلاس‌ها و زنگ‌ها', color: theme.primary, screen: 'Schedule' },
+    { icon: 'sparkles-outline', label: 'دستیار هوشمند', detail: 'طرح درس و محتوای آموزشی', color: theme.accent, tab: 3 },
+    { icon: 'school-outline', label: 'کلاس‌های من', detail: `${toFa(summaries.length)} کلاس • ${toFa(studentCount)} دانش‌آموز`, color: theme.warning, tab: 1 },
+    { icon: 'book-outline', label: 'تکالیف', detail: 'پیگیری تمرین‌ها', color: theme.primary, screen: 'Homework' },
+    { icon: 'stats-chart-outline', label: 'دفتر نمرات', detail: 'عملکرد و ارزشیابی', color: theme.success, screen: 'GradeBook' },
+    { icon: 'library-outline', label: 'کتابخانه آموزشی', detail: 'منابع آمادهٔ تدریس', color: theme.accent, screen: 'Library' },
+    { icon: 'chatbubbles-outline', label: 'پیام به اولیا', detail: 'ارتباط محترمانه و سریع', color: theme.warning, screen: 'Sms' },
   ];
+  const quickRows = [quick.slice(0, 2), quick.slice(2, 4), quick.slice(4, 6), quick.slice(6, 8)];
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header title="سلام، معلم 🌷" subtitle={`${teacherName} • ${weekDayNameOfKey(today)} ${shortDateLabel(today)} ${toFa(jy)}`} help="" helpLabel="راهنمای برنامه" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
-        <View ref={tStats as any} collapsable={false}>
-        <Row gap={10} style={{ alignItems: 'stretch' }}>
-          <StatTile label="کارهای امروز" value={toFa(tasks.length)} icon="flag-outline" color={theme.warning} foot="در انتظار انجام" style={{ flex: 1 }} />
-          <StatTile label="کلاس‌های من" value={toFa(summaries.length)} icon="school-outline" color={theme.primary} foot={`${toFa(summaries.reduce((s, c) => s + c.studentCount, 0))} دانش‌آموز`} style={{ flex: 1 }} />
-          <StatTile label="زنگ‌های امروز" value={toFa(todaySchedule.length)} icon="time-outline" color={theme.accent} foot={weekDayNameOfKey(today)} style={{ flex: 1 }} />
-        </Row></View>
+      <Header title="میزکار معلم" subtitle={`${weekDayNameOfKey(today)} ${shortDateLabel(today)} ${toFa(jy)}`} help="" helpLabel="راهنمای برنامه" />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+        {/* خوشامد شخصی و میان‌بُر اصلی */}
+        <LinearGradient
+          colors={[theme.primaryDeep, theme.primary]}
+          start={{ x: 0.02, y: 0 }}
+          end={{ x: 0.98, y: 1 }}
+          style={{ borderRadius: 26, padding: 19, overflow: 'hidden', minHeight: 196 }}
+        >
+          <View pointerEvents="none" style={{ position: 'absolute', left: -45, top: -58, width: 170, height: 170, borderRadius: 90, backgroundColor: '#FFFFFF12' }} />
+          <View pointerEvents="none" style={{ position: 'absolute', right: -44, bottom: -88, width: 200, height: 200, borderRadius: 100, backgroundColor: '#FFFFFF10' }} />
+          <Row style={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
+            <View style={{ flex: 1, paddingLeft: 8 }}>
+              <Pill label="میزکار امروز" color="#FFFFFF" bg="#FFFFFF24" />
+              <T size={23} weight="800" color="#FFFFFF" style={{ marginTop: 12, lineHeight: 34 }}>
+                {greeting}، {firstName} 🌷
+              </T>
+              <T size={12.5} color="#F4F0FF" style={{ marginTop: 2, lineHeight: 21 }}>
+                روزت را با یک نگاه به برنامه و اولویت‌ها شروع کن.
+              </T>
+            </View>
+            <View style={{ width: 52, height: 52, borderRadius: 19, backgroundColor: '#FFFFFF22', borderWidth: 1, borderColor: '#FFFFFF38', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="sunny-outline" size={27} color="#FFF2C6" />
+            </View>
+          </Row>
+          <Row gap={7} style={{ marginTop: 14, flexWrap: 'wrap' }}>
+            <View style={{ backgroundColor: '#FFFFFF20', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
+              <T size={11.5} weight="700" color="#FFFFFF">{toFa(summaries.length)} کلاس</T>
+            </View>
+            <View style={{ backgroundColor: '#FFFFFF20', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
+              <T size={11.5} weight="700" color="#FFFFFF">{toFa(todaySchedule.length)} زنگ امروز</T>
+            </View>
+            <View style={{ backgroundColor: '#FFFFFF20', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
+              <T size={11.5} weight="700" color="#FFFFFF">{toFa(tasks.length)} کار در انتظار</T>
+            </View>
+          </Row>
+          <Pressable onPress={() => goTab(3)} accessibilityRole="button" accessibilityLabel="رفتن به دستیار هوشمند"
+            style={({ pressed }) => ({ marginTop: 16, alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, flexDirection: 'row-reverse', gap: 7, alignItems: 'center', opacity: pressed ? 0.88 : 1 })}>
+            <Ionicons name="sparkles" size={15} color={theme.primaryDeep} />
+            <T size={12} weight="800" color={theme.primaryDeep}>برای امروز ایده بگیر</T>
+            <Ionicons name="chevron-back" size={14} color={theme.primaryDeep} />
+          </Pressable>
+        </LinearGradient>
 
-        <View ref={tTasks as any} collapsable={false}>
-        <SectionHeader icon="flag-outline" title="امروز چه کارهایی داری؟" subtitle="اول این‌ها را انجام بده؛ بقیه در طول روز یادآوری می‌شوند" />
-        {tasks.length === 0 ? (
-          <Card><Row gap={12}><Ionicons name="checkmark-circle-outline" size={30} color={theme.success} /><View style={{ flex: 1 }}><T weight="800">همه‌چیز سر جایش است 🎉</T><T size={12} color={theme.muted} style={{ marginTop: 3 }}>کار در انتظاری برای امروز ثبت نشده. می‌توانی سراغ برنامه‌ریزی فردا بروی.</T></View></Row></Card>
-        ) : tasks.map((t) => (
-          <Card key={t.id} style={{ marginBottom: 10, paddingVertical: 12 }} onPress={() => openTask(t.kind)} accessibilityLabel={t.title}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Row gap={12} style={{ flex: 1 }}>
-                <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: theme.warning + '1F', alignItems: 'center', justifyContent: 'center' }}>
-                  <Ionicons name={(KIND_ICON[t.kind] || 'flag-outline') as any} size={20} color={theme.warning} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <T weight="700" numberOfLines={1}>{t.title}</T>
-                  <T size={12} color={theme.muted} numberOfLines={2} style={{ marginTop: 2 }}>{t.subtitle}</T>
-                </View>
-              </Row>
-              <Pill label={KIND_LABEL[t.kind] || ''} color={theme.warning} bg={theme.warning + '1A'} />
-            </Row>
-          </Card>
-        ))}
-
+        {/* شاخص‌های روز: داده‌های واقعی از کلاس‌ها و برنامه */}
+        <View ref={tStats as any} collapsable={false} style={{ marginTop: 13 }}>
+          <Row gap={9} style={{ alignItems: 'stretch' }}>
+            <StatTile label="کارهای امروز" value={toFa(tasks.length)} icon="flag-outline" color={theme.warning} foot={tasks.length ? 'در انتظار انجام' : 'روز خلوت و آماده'} style={{ flex: 1, padding: 12 }} />
+            <StatTile label="دانش‌آموزان" value={toFa(studentCount)} icon="people-outline" color={theme.primary} foot={`${toFa(summaries.length)} کلاس ثبت‌شده`} style={{ flex: 1, padding: 12 }} />
+            <StatTile label="زنگ‌های امروز" value={toFa(todaySchedule.length)} icon="time-outline" color={theme.accent} foot={weekDayNameOfKey(today)} style={{ flex: 1, padding: 12 }} />
+          </Row>
         </View>
-        <View ref={tClasses as any} collapsable={false}>
-        <SectionHeader icon="time-outline" title="برنامهٔ امروز" subtitle="کلاس‌ها، پایه، درس و ساعت هر زنگ" />
-        {todaySchedule.length === 0 ? (
-          <EmptyState icon="calendar-outline" title="امروز کلاسی در برنامه نیست" subtitle="برنامهٔ هفتگی را در «کلاس من» تکمیل کن تا این‌جا نمایش داده شود" />
-        ) : todaySchedule.map((s) => {
-          const cls = summaries.find((c) => c.name === s.className);
-          return (
-            <Card key={s.id} style={{ marginBottom: 10, paddingVertical: 12 }} onPress={() => navigate('Schedule')}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Row gap={12} style={{ flex: 1 }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-                    <T weight="800" size={13} color={theme.primary}>{toFa(s.period)}</T>
+
+        {/* شروع سریع؛ ابزارهای پرتکرار در بالای صفحه */}
+        <SectionHeader icon="flash-outline" title="شروع سریع" subtitle="یک لمس تا کارهای اصلی روزانه" />
+        <View ref={tQuick as any} collapsable={false} style={{ gap: 9 }}>
+          {quickRows.map((row, rowIndex) => (
+            <Row key={`quick-${rowIndex}`} gap={9} style={{ alignItems: 'stretch' }}>
+              {row.map((q) => (
+                <Pressable
+                  key={q.label}
+                  accessibilityRole="button"
+                  accessibilityLabel={q.label}
+                  onPress={() => (q.screen ? navigate(q.screen) : goTab(q.tab ?? 0))}
+                  style={({ pressed }) => ({ flex: 1, minHeight: 76, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 19, paddingHorizontal: 11, paddingVertical: 10, opacity: pressed ? 0.92 : 1 })}
+                >
+                  <View style={{ width: 41, height: 41, borderRadius: 14, backgroundColor: q.color + '18', alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name={q.icon as any} size={20} color={q.color} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <T weight="700" numberOfLines={1}>{s.subject} — کلاس {s.className}</T>
-                    <T size={12} color={theme.muted} style={{ marginTop: 2 }}>
-                      {cls?.grade ? `پایهٔ ${cls.grade} • ` : ''}{cls ? `${toFa(cls.studentCount)} دانش‌آموز` : 'بدون کلاس ثبت‌شده'}{s.room ? ` • اتاق ${s.room}` : ''}
-                    </T>
+                    <T size={12.5} weight="800" numberOfLines={1}>{q.label}</T>
+                    <T size={10.5} color={theme.muted} numberOfLines={2} style={{ marginTop: 3, lineHeight: 15 }}>{q.detail}</T>
                   </View>
-                </Row>
-                <Ionicons name="chevron-back" size={18} color={theme.muted} />
-              </Row>
-            </Card>
-          );
-        })}
-
-        </View>
-        <SectionHeader icon="apps-outline" title="دسترسی سریع" subtitle="پرتکرارترین ابزارهای یک روز کاری معلم" />
-        <View ref={tQuick as any} collapsable={false} style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10 }}>
-          {quick.map((q) => (
-            <Pressable
-              key={q.label}
-              accessibilityRole="button" accessibilityLabel={q.label}
-              onPress={() => (q.screen ? navigate(q.screen) : goTab(q.tab ?? 0))}
-              style={({ pressed }) => ({ width: '23%', minWidth: 72, alignItems: 'center', backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 4 })}
-            >
-              <Ionicons name={q.icon as any} size={23} color={theme.primary} />
-              <T size={11} weight="700" style={{ marginTop: 6, textAlign: 'center' }} numberOfLines={2}>{q.label}</T>
-            </Pressable>
+                </Pressable>
+              ))}
+            </Row>
           ))}
         </View>
 
-        <SectionHeader icon="calendar-outline" title="تقویم آموزشی پیش رو" subtitle="امتحانات، مناسبت‌ها، تعطیلات و جلسات نزدیک" />
+        {/* کارهای اولویت‌دار */}
+        <View ref={tTasks as any} collapsable={false}>
+          <SectionHeader icon="checkbox-outline" title="امروز چه کارهایی داری؟" subtitle="اولویت‌های روز، یک‌جا و قابل دسترس" actionLabel="برنامه‌ریز" onAction={() => navigate('Planner')} />
+          {tasks.length === 0 ? (
+            <Card style={{ borderColor: theme.success + '45', backgroundColor: theme.success + '0A' }}>
+              <Row gap={12} style={{ alignItems: 'flex-start' }}>
+                <View style={{ width: 42, height: 42, borderRadius: 15, backgroundColor: theme.success + '18', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="checkmark-done-circle-outline" size={24} color={theme.success} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <T weight="800">همه‌چیز برای امروز آماده است ✨</T>
+                  <T size={12} color={theme.subtext} style={{ marginTop: 4, lineHeight: 20 }}>کار ناتمامی برای امروز پیدا نکردم. می‌توانی برای فردا برنامه‌ریزی کنی یا یک فعالیت تازه بسازی.</T>
+                </View>
+              </Row>
+              <Pressable onPress={() => navigate('Planner')} style={{ marginTop: 11, alignSelf: 'flex-start', backgroundColor: theme.success + '18', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+                <T size={11.5} weight="800" color={theme.success}>برنامه‌ریزی فردا</T>
+              </Pressable>
+            </Card>
+          ) : tasks.map((t) => (
+            <Card key={t.id} style={{ marginBottom: 9, paddingVertical: 11 }} onPress={() => openTask(t.kind)} accessibilityLabel={t.title}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Row gap={11} style={{ flex: 1 }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.warning + '1F', alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name={(KIND_ICON[t.kind] || 'flag-outline') as any} size={20} color={theme.warning} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <T weight="700" numberOfLines={1}>{t.title}</T>
+                    <T size={11.5} color={theme.muted} numberOfLines={2} style={{ marginTop: 3, lineHeight: 18 }}>{t.subtitle}</T>
+                  </View>
+                </Row>
+                <Pill label={KIND_LABEL[t.kind] || 'کار'} color={theme.warning} bg={theme.warning + '1A'} />
+              </Row>
+            </Card>
+          ))}
+        </View>
+
+        {/* برنامهٔ امروز به شکل خط زمانی */}
+        <View ref={tClasses as any} collapsable={false}>
+          <SectionHeader icon="time-outline" title="برنامهٔ امروز" subtitle="زنگ‌ها و کلاس‌های ثبت‌شده برای امروز" actionLabel="ویرایش برنامه" onAction={() => navigate('Schedule')} />
+          {todaySchedule.length === 0 ? (
+            <Card>
+              <Row gap={11}>
+                <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="calendar-clear-outline" size={20} color={theme.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <T weight="700">هنوز زنگی برای امروز ثبت نشده</T>
+                  <T size={11.5} color={theme.muted} style={{ marginTop: 3, lineHeight: 18 }}>برنامه را تکمیل کن تا این‌جا خلاصهٔ روزت را ببینی.</T>
+                </View>
+                <Pressable onPress={() => navigate('Schedule')} hitSlop={8} accessibilityLabel="تکمیل برنامهٔ هفتگی">
+                  <Ionicons name="chevron-back" size={18} color={theme.primary} />
+                </Pressable>
+              </Row>
+            </Card>
+          ) : (
+            <View style={{ gap: 8 }}>
+              {todaySchedule.map((s, index) => {
+                const cls = summaries.find((c) => c.name === s.className);
+                const color = index % 2 === 0 ? theme.primary : theme.accent;
+                return (
+                  <Pressable key={s.id} onPress={() => navigate('Schedule')} accessibilityRole="button" accessibilityLabel={`${s.subject} کلاس ${s.className}`}>
+                    <Row gap={10} style={{ alignItems: 'stretch' }}>
+                      <View style={{ width: 47, minHeight: 68, borderRadius: 16, backgroundColor: color + '16', alignItems: 'center', justifyContent: 'center' }}>
+                        <T size={10} weight="700" color={color}>زنگ</T>
+                        <T size={18} weight="800" color={color}>{toFa(s.period)}</T>
+                      </View>
+                      <View style={{ flex: 1, backgroundColor: theme.card, borderRadius: 17, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 13, paddingVertical: 10, flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }}>
+                        <View style={{ width: 4, height: 42, borderRadius: 4, backgroundColor: color }} />
+                        <View style={{ flex: 1 }}>
+                          <T size={13} weight="800" numberOfLines={1}>{s.subject}</T>
+                          <T size={11.5} color={theme.muted} numberOfLines={1} style={{ marginTop: 3 }}>
+                            کلاس {s.className}{cls?.grade ? ` • پایهٔ ${cls.grade}` : ''}{cls ? ` • ${toFa(cls.studentCount)} دانش‌آموز` : ''}{s.room ? ` • اتاق ${s.room}` : ''}
+                          </T>
+                        </View>
+                        <Ionicons name="chevron-back" size={16} color={theme.muted} />
+                      </View>
+                    </Row>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
+
+        {/* رویدادها و یادآورهای نزدیک */}
+        <SectionHeader icon="calendar-outline" title="در پیشِ رو" subtitle="امتحان‌ها، مناسبت‌ها و قرارهای آموزشی" actionLabel="تقویم" onAction={() => navigate('Calendar')} />
         {upcomingEvents.length === 0 ? (
-          <EmptyState icon="calendar-clear-outline" title="رویدادی در پیش نیست" subtitle="از تقویم، امتحان یا جلسه‌ای اضافه کن تا این‌جا یادآوری شود" />
+          <EmptyState icon="calendar-clear-outline" title="رویدادی ثبت نشده" subtitle="امتحان یا جلسهٔ بعدی را اضافه کن تا از این‌جا پیگیرش باشی" />
         ) : upcomingEvents.map((e) => (
-          <Card key={e.id} style={{ marginBottom: 10, paddingVertical: 12 }} onPress={() => navigate('Calendar')}>
+          <Card key={e.id} style={{ marginBottom: 8, paddingVertical: 11 }} onPress={() => navigate('Calendar')}>
             <Row style={{ justifyContent: 'space-between' }}>
-              <Row gap={12} style={{ flex: 1 }}>
-                <Ionicons name={e.type === 'holiday' ? 'sunny-outline' : e.type === 'alarm' ? 'alarm-outline' : 'calendar-outline'} size={21} color={theme.accent} />
+              <Row gap={11} style={{ flex: 1 }}>
+                <View style={{ width: 39, height: 39, borderRadius: 13, backgroundColor: theme.accent + '18', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={e.type === 'holiday' ? 'sunny-outline' : e.type === 'alarm' ? 'alarm-outline' : 'calendar-outline'} size={19} color={theme.accent} />
+                </View>
                 <View style={{ flex: 1 }}>
                   <T weight="700" numberOfLines={1}>{e.title}</T>
-                  <T size={12} color={theme.muted} style={{ marginTop: 2 }}>{weekDayNameOfKey(e.dateKey)} {shortDateLabel(e.dateKey)}{e.time ? ` • ${toFa(e.time)}` : ''}</T>
+                  <T size={11.5} color={theme.muted} style={{ marginTop: 3 }}>{weekDayNameOfKey(e.dateKey)} {shortDateLabel(e.dateKey)}{e.time ? ` • ${toFa(e.time)}` : ''}</T>
                 </View>
               </Row>
               <Pill label={e.type === 'holiday' ? 'تعطیلی' : e.type === 'alarm' ? 'یادآوری' : 'رویداد'} color={theme.accent} bg={theme.accent + '18'} />
@@ -161,18 +271,20 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
           </Card>
         ))}
 
-        <Card style={{ marginTop: 16, paddingVertical: 14 }}>
-          <Row gap={12}>
-            <Ionicons name="sparkles-outline" size={26} color={theme.primary} />
+        {/* محتوای روزانهٔ کوچک و کاربردی */}
+        <Card style={{ marginTop: 17, borderColor: theme.primary + '35', backgroundColor: theme.primarySoft }}>
+          <Row gap={10} style={{ alignItems: 'flex-start' }}>
+            <View style={{ width: 38, height: 38, borderRadius: 14, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="heart-outline" size={19} color={theme.primary} />
+            </View>
             <View style={{ flex: 1 }}>
-              <T weight="800">معلم بدون تایپ 🎙️</T>
-              <T size={12.5} color={theme.subtext} style={{ marginTop: 4, lineHeight: 20 }}>
-                در «دستیار هوشمند» فقط بگو یا بنویس: «برای فردا آزمون ۱۰ سؤالی درس سوم علوم پایهٔ پنجم طراحی کن»؛ پیش‌نویس آزمون و پاسخ‌نامه آماده می‌شود.
-              </T>
+              <T size={12} weight="800" color={theme.primary}>تلنگر کوچک امروز</T>
+              <T size={12.5} color={theme.text} style={{ marginTop: 4, lineHeight: 21 }}>{dailyNudge}</T>
             </View>
           </Row>
-          <Pressable onPress={() => goTab(3)} style={{ marginTop: 10, alignSelf: 'flex-start', backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 }}>
-            <T size={12} weight="800" color="#fff">رفتن به دستیار هوشمند</T>
+          <Pressable onPress={() => goTab(3)} style={{ marginTop: 10, alignSelf: 'flex-start', flexDirection: 'row-reverse', alignItems: 'center', gap: 5 }}>
+            <T size={11.5} weight="800" color={theme.primary}>برای کلاس ایده بگیر</T>
+            <Ionicons name="chevron-back" size={13} color={theme.primary} />
           </Pressable>
         </Card>
       </ScrollView>

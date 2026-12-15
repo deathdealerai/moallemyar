@@ -107,7 +107,7 @@ export async function resolveAudioRef(ref?: string | null): Promise<string | nul
       try {
         const FS: any = await import('expo-file-system/legacy');
         const dir = `${FS.documentDirectory}${DIR_NATIVE}/`;
-        for (const ext of ['m4a', 'mp4', 'aac', '3gp', 'wav']) {
+        for (const ext of ['m4a', 'mp4', 'aac', '3gp', 'wav', 'webm', 'ogg']) {
           const p = `${dir}${id}.${ext}`;
           const info = await FS.getInfoAsync(p);
           if (info.exists) return p;

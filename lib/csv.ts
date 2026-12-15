@@ -1,13 +1,6 @@
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as DocumentPicker from 'expo-document-picker';
-/**
- * pdf.js سنگین است؛ مثل xlsx فقط هنگام خواندن فایل PDF بارگذاری می‌شود
- * (نسخهٔ ۱٫۰٫۱۷: باندل اولیهٔ وب صدها کیلوبایت سبک‌تر شد).
- */
-let pdfModule: Promise<typeof import('./pdfx')> | null = null;
-const loadPdf = () => (pdfModule ??= import('./pdfx'));
-const extractPdfRows = async (bytes: Uint8Array): Promise<string[][]> => (await loadPdf()).extractPdfRows(bytes);
 import { parseStudentGrid, rowsToStudents, toEnDigits, ParsedStudent, Mapping } from './smartParse';
 
 export type { ParsedStudent, Mapping };
@@ -30,7 +23,7 @@ export function parseStudents(text: string): ParsedStudent[] {
 
 /** آیا این فایل متنی است (CSV/TSV/TXT) و باید با متن‌خوان خوانده شود؟ */
 const isTextFile = (name: string, mime?: string): boolean =>
-  /\.(csv|tsv|txt)$/i.test(name || '') || /^text\//.test(mime || '');
+  /\.csv$/i.test(name || '') || /^(text\/csv|application\/csv)(?:;|$)/i.test(mime || '');
 
 /** جداسازی سلول‌های CSV با احترام به نقل‌قول ("...") */
 function splitCsvLine(line: string): string[] {
@@ -73,44 +66,20 @@ async function workbookToGrid(data: any, type: 'array' | 'base64' | 'string'): P
   return grid;
 }
 
-function base64ToBytes(b64: string): Uint8Array {
-  const clean = String(b64 || '').replace(/[^A-Za-z0-9+/=]/g, '');
-  if (typeof atob === 'function') {
-    const bin = atob(clean);
-    const out = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-    return out;
-  }
-  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  const lookup = new Map<string, number>();
-  for (let i = 0; i < chars.length; i++) lookup.set(chars[i], i);
-  const out: number[] = [];
-  let buffer = 0, bits = 0;
-  for (const ch of clean) {
-    if (ch === '=') break;
-    const v = lookup.get(ch);
-    if (v === undefined) continue;
-    buffer = (buffer << 6) | v; bits += 6;
-    if (bits >= 8) { bits -= 8; out.push((buffer >> bits) & 0xff); }
-  }
-  return new Uint8Array(out);
-}
-
 export type PickResult = {
   students: ParsedStudent[];
   /** شبکهٔ متنی خام فایل (برای پیش‌نمایش و تغییر ترتیب نام) */
   grid: string[][];
   /** نام فایل انتخاب‌شده */
   fileName?: string;
-  error?: 'cancel' | 'empty' | 'read' | 'unsupported' | 'pdf-unsupported';
+  error?: 'cancel' | 'empty' | 'read' | 'unsupported';
 };
 
-const WEB_ACCEPT = '.xlsx,.xls,.csv,.txt,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,text/plain';
+const WEB_ACCEPT = '.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
 
 /**
- * انتخاب فایل اکسل از حافظهٔ دستگاه و خواندن اطلاعات دانش‌آموزان.
- * روی اندروید/iOS پنجرهٔ سیستم اجازهٔ دسترسی به فایل را از کاربر می‌گیرد (SAF/Files)،
- * روی وب از input فایل استفاده می‌شود.
+ * انتخاب فایل XLSX یا CSV از حافظهٔ دستگاه و خواندن فهرست دانش‌آموزان.
+ * PDF، Word و تصویر ورودی این مسیر نیستند.
  */
 export async function pickStudentsFile(): Promise<PickResult> {
   // ---------- وب ----------
@@ -132,22 +101,15 @@ export async function pickStudentsFile(): Promise<PickResult> {
       input.onchange = () => {
         const f = input.files && input.files[0];
         if (!f) return finish({ students: [], grid: [], error: 'cancel' });
+        const isCsv = isTextFile(f.name, f.type);
+        const isXlsx = /\.xlsx$/i.test(f.name) || /spreadsheetml\.sheet/i.test(f.type);
+        if (!isCsv && !isXlsx) return finish({ students: [], grid: [], fileName: f.name, error: 'unsupported' });
         const reader = new FileReader();
         reader.onerror = () => finish({ students: [], grid: [], error: 'read' });
         reader.onload = () => {
           try {
             const buf = reader.result as ArrayBuffer;
-            const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
-            if (isPdf) {
-              extractPdfRows(new Uint8Array(buf))
-                .then((rows) => {
-                  const students = rowsToStudents(rows);
-                  finish({ students, grid: rows, fileName: f.name, error: students.length ? undefined : 'empty' });
-                })
-                .catch(() => finish({ students: [], grid: [], error: 'pdf-unsupported' }));
-              return;
-            }
-            if (isTextFile(f.name, f.type)) {
+            if (isCsv) {
               const grid = csvTextToGrid(new TextDecoder('utf-8').decode(new Uint8Array(buf)));
               const students = rowsToStudents(grid);
               finish({ students, grid, fileName: f.name, error: students.length ? undefined : 'empty' });
@@ -159,10 +121,7 @@ export async function pickStudentsFile(): Promise<PickResult> {
                 finish({ students, grid, fileName: f.name, error: students.length ? undefined : 'empty' });
               })
               .catch(() => finish({ students: [], grid: [], error: 'read' }));
-            return;
-          } catch {
-            finish({ students: [], grid: [], error: 'read' });
-          }
+          } catch { finish({ students: [], grid: [], error: 'read' }); }
         };
         reader.readAsArrayBuffer(f);
       };
@@ -173,39 +132,24 @@ export async function pickStudentsFile(): Promise<PickResult> {
   // ---------- اندروید / iOS ----------
   try {
     const res = await DocumentPicker.getDocumentAsync({
-      type: [
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'application/vnd.ms-excel',
-        'text/csv',
-        'text/comma-separated-values',
-        'text/plain',
-        'application/pdf',
-        '*/*',
-      ],
+      type: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv'],
       copyToCacheDirectory: true,
       multiple: false,
     });
     if (res.canceled || !res.assets?.length) return { students: [], grid: [], error: 'cancel' };
-    const uri = res.assets[0].uri;
-    const name = res.assets[0].name || '';
-    const isPdf = /\.pdf$/i.test(name) || (res.assets[0].mimeType || '') === 'application/pdf';
-    if (!isPdf && isTextFile(name, res.assets[0].mimeType || '')) {
-      const text = await FileSystem.readAsStringAsync(uri, { encoding: 'utf8' as any });
+    const asset = res.assets[0];
+    const name = asset.name || '';
+    const mime = asset.mimeType || '';
+    const isCsv = isTextFile(name, mime);
+    const isXlsx = /\.xlsx$/i.test(name) || /spreadsheetml\.sheet/i.test(mime);
+    if (!isCsv && !isXlsx) return { students: [], grid: [], fileName: name, error: 'unsupported' };
+    if (isCsv) {
+      const text = await FileSystem.readAsStringAsync(asset.uri, { encoding: 'utf8' as any });
       const grid = csvTextToGrid(text);
       const students = rowsToStudents(grid);
       return { students, grid, fileName: name, error: students.length ? undefined : 'empty' };
     }
-    const base64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' as any });
-    if (isPdf) {
-      try {
-        const rows = await extractPdfRows(base64ToBytes(base64));
-        const students = rowsToStudents(rows);
-        return { students, grid: rows, fileName: name, error: students.length ? undefined : 'empty' };
-      } catch (e: any) {
-        const msg = String(e?.message || e || '');
-        return { students: [], grid: [], fileName: name, error: msg.includes('pdf-unsupported') ? 'pdf-unsupported' : 'unsupported' };
-      }
-    }
+    const base64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: 'base64' as any });
     const grid = await workbookToGrid(base64, 'base64');
     const students = rowsToStudents(grid);
     return { students, grid, fileName: name, error: students.length ? undefined : 'empty' };
@@ -217,13 +161,13 @@ export async function pickStudentsFile(): Promise<PickResult> {
 /** انتخاب فایل روی همهٔ سکوها ممکن است */
 export const canPickFile = true;
 
-/** سازگاری با کدهای قبلی: خواندن متن فایل (csv/txt) */
+/** سازگاری با کدهای قبلی: خواندن فایل CSV */
 export function pickTextFile(): Promise<string | null> {
   return new Promise((resolve) => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') { resolve(null); return; }
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.csv,.txt,text/csv,text/plain';
+    input.accept = '.csv,text/csv';
     input.onchange = () => {
       const f = input.files && input.files[0];
       if (!f) { resolve(null); return; }

@@ -7,11 +7,12 @@ import React from 'react';
 import { Text, TextStyle, StyleProp, StyleSheet } from 'react-native';
 import { useTheme, useFontScale } from './hooks';
 
-export type FontFace = 'auto' | 'title' | 'body' | 'lalezar';
+export type FontFace = 'auto' | 'title' | 'body' | 'nazanin' | 'lalezar';
 
 export function fontFamilyFor(size: number, weight: '400' | '500' | '600' | '700' | '800', face: FontFace = 'auto') {
   if (face === 'lalezar') return 'Lalezar';
   if (face === 'title') return 'BTitr';
+  if (face === 'nazanin') return 'BNazanin';
   if (face === 'body') return weight === '400' ? 'Vazirmatn' : weight === '500' ? 'VazirmatnMedium' : 'VazirmatnBold';
   // auto: عنوان‌ها و اعداد بزرگ با BTitr، بقیه با Vazirmatn
   const isTitle = size >= 17 || weight === '800';

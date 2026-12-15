@@ -191,8 +191,9 @@ export async function pickBackupFile(): Promise<string | null> {
     const opener = (window as any).showOpenFilePicker as undefined | ((o: any) => Promise<any[]>);
     if (opener) {
       try {
-        const [handle] = await opener({ types: [{ description: 'فایل پشتیبان', accept: { 'application/json': ['.json', '.txt'] } }], multiple: false });
+        const [handle] = await opener({ types: [{ description: 'فایل پشتیبان JSON', accept: { 'application/json': ['.json'] } }], multiple: false });
         const file = await handle.getFile();
+        if (!/\.json$/i.test(file.name || '') && String(file.type || '').toLowerCase() !== 'application/json') return null;
         return await file.text();
       } catch (e: any) {
         if (e && e.name === 'AbortError') return null;
@@ -201,10 +202,10 @@ export async function pickBackupFile(): Promise<string | null> {
     return new Promise((resolve) => {
       const input = document.createElement('input');
       input.type = 'file';
-      input.accept = '.json,application/json,text/plain';
+      input.accept = '.json,application/json';
       input.onchange = () => {
         const f = input.files && input.files[0];
-        if (!f) return resolve(null);
+        if (!f || (!/\.json$/i.test(f.name || '') && String(f.type || '').toLowerCase() !== 'application/json')) return resolve(null);
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ''));
         reader.onerror = () => resolve(null);
@@ -214,9 +215,12 @@ export async function pickBackupFile(): Promise<string | null> {
     });
   }
   try {
-    const res = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true, multiple: false });
+    const res = await DocumentPicker.getDocumentAsync({ type: ['application/json'], copyToCacheDirectory: true, multiple: false });
     if (res.canceled || !res.assets?.length) return null;
-    return await FileSystem.readAsStringAsync(res.assets[0].uri, { encoding: (FileSystem as any).EncodingType?.UTF8 ?? 'utf8' });
+    const asset = res.assets[0];
+    const isJson = /\.json$/i.test(asset.name || '') || String(asset.mimeType || '').toLowerCase() === 'application/json';
+    if (!isJson) return null;
+    return await FileSystem.readAsStringAsync(asset.uri, { encoding: (FileSystem as any).EncodingType?.UTF8 ?? 'utf8' });
   } catch {
     return null;
   }
