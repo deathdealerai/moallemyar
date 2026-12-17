@@ -234,7 +234,7 @@ export function appShareUrl(): string {
     const { origin, pathname } = window.location;
     if (origin && origin !== 'null') return origin + pathname;
   }
-  return 'https://moallemyar-app.vercel.app/';
+  return 'https://moallemyar-three.vercel.app/';
 }
 
 /** اشتراک‌گذاری برنامه (نشانی نصب) با پیام‌رسان‌ها، بلوتوث و شبکه‌های اجتماعی دستگاه */

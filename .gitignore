@@ -3,6 +3,9 @@ node_modules/
 # expo
 .expo/
 dist/
+# The local css-what compatibility package must ship its upstream ESM and CJS runtime files.
+!vendor/css-what/dist/
+!vendor/css-what/dist/**
 web-build/
 *.jks
 *.p8
@@ -39,6 +42,7 @@ credentials.json
 keystore/
 dist-apk/
 .gradle-home/
+releases/*.zip
 
 # ورک‌فلوها با توکن فعلی قابل push نیستند؛ منبع در tools/*.src.yml
 .github/workflows/

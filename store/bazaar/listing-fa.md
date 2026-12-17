@@ -59,7 +59,7 @@
 https://www.instagram.com/moallemaneha
 https://t.me/moallemaneha_edu
 
-سیاست حریم خصوصی: https://moallemyar-app.vercel.app/privacy.html
+سیاست حریم خصوصی: https://moallemyar-three.vercel.app/privacy.html
 ```
 
 ## تازه‌ها در این نسخه (۱٫۰٫۲۰)
@@ -78,11 +78,11 @@ https://t.me/moallemaneha_edu
 نام برنامه/برند: معلمانه‌ها
 اینستاگرام: https://www.instagram.com/moallemaneha
 تلگرام: https://t.me/moallemaneha_edu
-وب: https://moallemyar-app.vercel.app
+وب: https://moallemyar-three.vercel.app
 ایمیل: (همان ایمیلی که در پنل بازار ثبت می‌کنید)
 ```
 
 ## یادداشت حریم خصوصی برای فیلد پنل
 ```
-معلم‌یار هیچ داده‌ای جمع‌آوری یا ارسال نمی‌کند؛ همهٔ اطلاعات مدرسه روی دستگاه کاربر ذخیره می‌شود. بدون حساب کاربری، بدون تبلیغ، بدون ابزار تحلیلی. متن کامل: https://moallemyar-app.vercel.app/privacy.html
+معلم‌یار هیچ داده‌ای جمع‌آوری یا ارسال نمی‌کند؛ همهٔ اطلاعات مدرسه روی دستگاه کاربر ذخیره می‌شود. بدون حساب کاربری، بدون تبلیغ، بدون ابزار تحلیلی. متن کامل: https://moallemyar-three.vercel.app/privacy.html
 ```

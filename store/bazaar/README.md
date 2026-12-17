@@ -181,7 +181,7 @@ $ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging dist-apk/moallemyar-1.0.20-b
 | تصویر شاخص/کاور | `feature-graphic.png` |
 | تصاویر صفحه‌نمایش (حداقل ۲) | `screenshots/01-dashboard.png` تا `08-schedule.png` (۸ تصویر ۱۰۸۰×۱۹۲۰) |
 | ردهٔ سنی | همهٔ سنین (بدون محتوای نامناسب) |
-| سیاست حریم خصوصی | `https://moallemyar-app.vercel.app/privacy.html` |
+| سیاست حریم خصوصی | `https://moallemyar-three.vercel.app/privacy.html` |
 | توجیه مجوزها | `permissions-justification.md` (کل جدول را در فیلد توضیحات بازبینی paste کن) |
 | راه‌های ارتباطی | `listing-fa.md` → «اطلاعات تماس توسعه‌دهنده» |
 
@@ -232,5 +232,5 @@ $ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging dist-apk/moallemyar-1.0.20-b
 - `updates.enabled = false` در `app.json` ⇒ OTA اکسپو خاموش است.
 - مجوزها: ۱۰ مجوز، بقیه مسدود (`blockedPermissions`).
 - `allowBackup = false` ⇒ دادهٔ مدرسه در پشتیبان ابری گوشی کپی نمی‌شود.
-- سیاست حریم خصوصی: `web/privacy.html` (روی سایت زنده: `moallemyar-app.vercel.app/privacy.html`).
+- سیاست حریم خصوصی: `web/privacy.html` (روی سایت زنده: `moallemyar-three.vercel.app/privacy.html`).
 - اسکریپت‌ها: `scripts/setup-android.sh` · `scripts/build-bazaar-apk.sh` · `tools/store-screenshots.py`

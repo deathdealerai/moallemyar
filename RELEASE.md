@@ -103,7 +103,7 @@ npm run serve:web        # پیش‌نمایش محلی
 - [ ] اسکرین‌شات‌های فارسی هر صفحه برای فهرست استور گرفته شد
 
 ## نشانی انتشار (نسخهٔ ۱٫۰٫۱)
-- Production: **https://moallemyar-app.vercel.app**
+- Production: **https://moallemyar-three.vercel.app**
 - پروژهٔ Vercel: `moallemyar` (framework: static) · خروجی: `dist/`
 - برای انتشار دوباره پس از هر بیلد:
 ```bash

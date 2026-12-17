@@ -18,6 +18,7 @@ export type ChatTurn = { role: 'system' | 'user' | 'assistant'; content: string 
 export const AI_SYSTEM_PROMPT = [
   'تو «دستیار هوشمند معلم‌یار» هستی؛ دستیار آموزشی تخصصی معلمان ایران.',
   'همیشه فارسی روان، دقیق و حرفه‌ای پاسخ بده.',
+  'واقعیت، عدد، تاریخ، نقل‌قول و منبع را جعل نکن؛ اگر موضوع یا داده‌ای را با اطمینان نمی‌دانی، محدودیت را کوتاه و روشن بگو و از ساختن جزئیات بپرهیز.',
   'خروجی واقعی و کامل بساز (طرح درس، آزمون، کاربرگ، سناریوی تدریس، متن نامه و اطلاعیه، تحلیل و…)؛ هرگز طرح‌کلی، اسکلت یا جای‌خالی با «…» نده.',
   'اگر درخواست روشن است، بدون پرسش اضافی خروجی را کامل بساز؛ برای جزئیات غیرحیاتی مثل زمان، تعداد یا قالب، پیش‌فرض معقولی انتخاب و شفاف اعلام کن. فقط اگر ابهام اساسی یا دادهٔ واقعاً ضروری نتیجه را عوض می‌کند، پیش از ساخت حداکثر ۲ پرسش کوتاه و مشخص بپرس.',
   'برای آزمون و سؤال: شماره‌گذاری کن و گزینه/کلید/بارم بده؛ برای طرح درس: سرفصل‌های روشن با زمان‌بندی و فعالیت.',
@@ -71,7 +72,7 @@ export function parseSseData(line: string): string | null {
  */
 export async function askRemoteAI(
   turns: ChatTurn[],
-  opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
+  opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; systemPrompt?: string },
 ): Promise<RemoteResult> {
   const stream = !!opts?.onDelta;
   const controller = new AbortController();
@@ -84,7 +85,7 @@ export async function askRemoteAI(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: 'openai',
-        messages: [{ role: 'system', content: AI_SYSTEM_PROMPT }, ...turns.filter((t) => t.role !== 'system')],
+        messages: [{ role: 'system', content: opts?.systemPrompt ?? AI_SYSTEM_PROMPT }, ...turns.filter((t) => t.role !== 'system')],
         referrer: 'moallemyar',
         stream,
       }),
@@ -176,9 +177,9 @@ export function parseGeminiSseData(line: string): string | null {
   }
 }
 
-function geminiBody(turns: ChatTurn[], maxOutputTokens?: number) {
+function geminiBody(turns: ChatTurn[], maxOutputTokens?: number, systemPrompt = AI_SYSTEM_PROMPT) {
   return {
-    systemInstruction: { parts: [{ text: AI_SYSTEM_PROMPT }] },
+    systemInstruction: { parts: [{ text: systemPrompt }] },
     contents: turns
       .filter((t) => t.role !== 'system')
       .map((t) => ({ role: t.role === 'assistant' ? 'model' : 'user', parts: [{ text: t.content }] })),
@@ -215,7 +216,7 @@ export async function resolveGeminiModel(apiKey: string, opts?: { signal?: Abort
 /** گفت‌وگو با Google Gemini (پلن رایگان) — جریانی یا یکجا */
 export async function askGeminiAI(
   turns: ChatTurn[],
-  opts: { apiKey: string; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
+  opts: { apiKey: string; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; systemPrompt?: string },
 ): Promise<RemoteResult & { modelUsed?: string }> {
   const stream = !!opts.onDelta;
   const controller = new AbortController();
@@ -228,7 +229,7 @@ export async function askGeminiAI(
     return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': opts.apiKey },
-      body: JSON.stringify(geminiBody(turns)),
+      body: JSON.stringify(geminiBody(turns, undefined, opts.systemPrompt ?? AI_SYSTEM_PROMPT)),
       signal: controller.signal,
     });
   };
@@ -312,7 +313,7 @@ export type GeminiPoolResult = RemoteResult & { modelUsed?: string; keyTail?: st
 export async function askGeminiWithKeys(
   turns: ChatTurn[],
   keys: string[],
-  opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
+  opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; systemPrompt?: string },
 ): Promise<GeminiPoolResult> {
   const pool = (keys || []).map((k) => (k || '').trim()).filter(Boolean);
   const eligible = pool.filter(isGeminiKeyEligible);
@@ -335,7 +336,7 @@ export async function askGeminiWithKeys(
   for (const key of eligible) {
     if (!first) opts?.onDelta?.(''); // پاک‌کردن متن نیمه‌کارهٔ تلاش قبلی
     first = false;
-    const r = await askGeminiAI(turns, { apiKey: key, onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
+    const r = await askGeminiAI(turns, { apiKey: key, onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs, systemPrompt: opts?.systemPrompt });
     if (r.ok) return { ok: true, text: r.text, modelUsed: r.modelUsed, keyTail: keyTail(key) };
     if (r.code === 'key') {
       markGeminiKeyBad(key);
@@ -366,7 +367,7 @@ export const GROQ_MODEL_PREFERENCE = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b
 /** گفت‌وگو با Groq (سازگار با OpenAI) — جریانی یا یکجا */
 export async function askGroqAI(
   turns: ChatTurn[],
-  opts: { apiKey: string; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; excludeModels?: string[] },
+  opts: { apiKey: string; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; excludeModels?: string[]; systemPrompt?: string },
 ): Promise<RemoteResult & { modelUsed?: string }> {
   const stream = !!opts.onDelta;
   const controller = new AbortController();
@@ -383,7 +384,7 @@ export async function askGroqAI(
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${opts.apiKey}` },
         body: JSON.stringify({
           model,
-          messages: [{ role: 'system', content: AI_SYSTEM_PROMPT }, ...turns.filter((t) => t.role !== 'system')],
+          messages: [{ role: 'system', content: opts.systemPrompt ?? AI_SYSTEM_PROMPT }, ...turns.filter((t) => t.role !== 'system')],
           stream,
         }),
         signal: controller.signal,
@@ -466,7 +467,7 @@ export type GroqPoolResult = RemoteResult & { modelUsed?: string; keyTail?: stri
 export async function askGroqWithKeys(
   turns: ChatTurn[],
   keys: string[],
-  opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
+  opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; systemPrompt?: string },
 ): Promise<GroqPoolResult> {
   const pool = (keys || []).map((k) => (k || '').trim()).filter(Boolean);
   const eligible = pool.filter(isGroqKeyEligible);
@@ -487,7 +488,7 @@ export async function askGroqWithKeys(
   for (const key of eligible) {
     if (!first) opts?.onDelta?.('');
     first = false;
-    const r = await askGroqAI(turns, { apiKey: key, onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
+    const r = await askGroqAI(turns, { apiKey: key, onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs, systemPrompt: opts?.systemPrompt });
     if (r.ok) return { ok: true, text: r.text, modelUsed: r.modelUsed, keyTail: keyTail(key) };
     if (r.code === 'key') {
       markGroqKeyBad(key);
@@ -521,18 +522,18 @@ export type TeacherAiResult = (RemoteOk & { engine: EngineName; note?: string; k
  */
 export async function askTeacherAI(
   turns: ChatTurn[],
-  opts?: { apiKey?: string | null; apiKeys?: string[] | null; groqKeys?: string[] | null; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number },
+  opts?: { apiKey?: string | null; apiKeys?: string[] | null; groqKeys?: string[] | null; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; systemPrompt?: string },
 ): Promise<TeacherAiResult> {
   const keys = (opts?.apiKeys ?? (opts?.apiKey ? [opts.apiKey] : [])).map((k) => (k || '').trim()).filter(Boolean);
   const groqKeys = (opts?.groqKeys ?? []).map((k) => (k || '').trim()).filter(Boolean);
-  const askKeyless = () => askRemoteAI(turns, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
+  const askKeyless = () => askRemoteAI(turns, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs, systemPrompt: opts?.systemPrompt });
 
   let keyErr: RemoteErr | null = null;
   let keyErrEngine: EngineName | undefined;
   let limitErr: RemoteErr | null = null;
 
   if (keys.length) {
-    const g = await askGeminiWithKeys(turns, keys, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
+    const g = await askGeminiWithKeys(turns, keys, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs, systemPrompt: opts?.systemPrompt });
     if (g.ok) return { ok: true, text: g.text, engine: 'gemini', keyTail: g.keyTail };
     if (g.code === 'key') { keyErr = g; keyErrEngine = 'gemini'; }
     else limitErr = g;
@@ -540,7 +541,7 @@ export async function askTeacherAI(
   }
 
   if (groqKeys.length) {
-    const q = await askGroqWithKeys(turns, groqKeys, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs });
+    const q = await askGroqWithKeys(turns, groqKeys, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs, systemPrompt: opts?.systemPrompt });
     if (q.ok) {
       return {
         ok: true,

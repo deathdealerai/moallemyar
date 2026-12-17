@@ -93,7 +93,7 @@
 2. نام بسته: **`ir.moallemaneha.moallemyar`**
 3. آپلود همان `moallemyar-1.0.20-bazaar.apk`
 4. متن‌ها و تصاویر از `store/bazaar/` (`listing-fa.md`، `icon-512.png`، `feature-graphic.png`، `screenshots/`)
-5. سیاست حریم خصوصی: `https://moallemyar-app.vercel.app/privacy.html`
+5. سیاست حریم خصوصی: `https://moallemyar-three.vercel.app/privacy.html`
 6. **ارسال برای بازبینی**
 
 > حجم آپلود APK به بازار هم حدود ۶۰–۹۰ مگابایت است؛ اگر اینترنت سهمیه‌ای داری، این را در نظر بگیر.

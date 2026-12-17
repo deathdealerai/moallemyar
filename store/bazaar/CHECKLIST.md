@@ -32,7 +32,7 @@
 - [ ] آیکون `icon-512.png`
 - [ ] کاور `feature-graphic.png`
 - [ ] حداقل ۵ تصویر از `screenshots/` (۸ تصویر آماده است)
-- [ ] سیاست حریم خصوصی: `https://moallemyar-app.vercel.app/privacy.html`
+- [ ] سیاست حریم خصوصی: `https://moallemyar-three.vercel.app/privacy.html`
 - [ ] توجیه مجوزها از `permissions-justification.md`
 - [ ] اطلاعات تماس توسعه‌دهنده (اینستاگرام/تلگرام معلمانه‌ها)
 - [ ] ردهٔ سنی: همهٔ سنین

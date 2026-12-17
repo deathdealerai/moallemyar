@@ -6,11 +6,7 @@ import {
   TRANSFER_VERSION,
   type PortableTable,
 } from './dataTransferCore';
-
-async function loadXlsx(): Promise<any> {
-  const imported: any = await import('xlsx');
-  return imported.default || imported;
-}
+import { loadXlsx } from './xlsxWorkbook';
 
 function safeSheetName(name: string, used: Set<string>): string {
   const base = String(name || 'داده').replace(/[\\/?*\[\]:]/g, ' ').trim().slice(0, 31) || 'داده';

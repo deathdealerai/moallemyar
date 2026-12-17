@@ -35,9 +35,9 @@ export function looksLikeImageEngine(v: unknown): v is ImageEngineName {
 
 const INFOGRAPHIC_NOUN = /(اینفو\s*گراف(?:یک)?|اینفوگراف(?:یک)?|infographic)/i;
 const IMAGE_NOUN = /(تصویر|عکس|پوستر|بنر|نقاشی|تصویرسازی|ایلاستریشن|کاریکاتور|لوگو|آیکون|نقشه|نمودار|فلوچارت|اینفو\s*گراف(?:یک)?|اینفوگراف(?:یک)?|image|poster|banner|illustration|logo|icon|picture|photo|drawing|infographic|map|diagram|chart|flowchart)/i;
-const STRONG_CREATE = /(اینفو\s*گراف(?:یک)?\s*(?:کن|بساز|تهیه\s*کن|طراحی\s*کن)|اینفوگراف(?:یک)?\s*(?:کن|بساز|تهیه\s*کن|طراحی\s*کن)|بساز(?:ید|ش)?|بکش(?:ید)?|طراحی\s*کن(?:ید)?|درست\s*کن(?:ید)?|تهیه\s*کن(?:ید)?|ایجاد\s*کن(?:ید)?|تولید\s*کن(?:ید)?|ساخت\s+(?:یک\s+|یه\s+)?(?:تصویر|عکس|پوستر|بنر|نقاشی|لوگو|اینفوگراف(?:یک)?)|\b(?:make|create|generate|draw)\s+(?:(?:me|a|an)\s+)?|\bdesign\s+(?:(?:me|a|an)\s+)?(?:image|poster|banner|illustration|logo|icon|infographic))/i;
+const STRONG_CREATE = /(اینفو\s*گراف(?:یک)?\s*(?:کن|بساز|تهیه\s*کن|طراحی\s*کن)|اینفوگراف(?:یک)?\s*(?:کن|بساز|تهیه\s*کن|طراحی\s*کن)|بساز(?:ید|ش)?|بکش(?:ید)?|تصویرسازی\s*کن(?:ید)?|طراحی\s*کن(?:ید)?|درست\s*کن(?:ید)?|تهیه\s*کن(?:ید)?|ایجاد\s*کن(?:ید)?|تولید\s*کن(?:ید)?|ساخت\s+(?:یک\s+|یه\s+)?(?:تصویر|عکس|پوستر|بنر|نقاشی|لوگو|اینفوگراف(?:یک)?)|\b(?:make|create|generate|draw)\s+(?:(?:me|a|an)\s+)?|\bdesign\s+(?:(?:me|a|an)\s+)?(?:image|poster|banner|illustration|logo|icon|infographic))/i;
 const WEAK_CREATE = /(می[‌ ]?خواهم|می[‌ ]?خوام|می[‌ ]?خواستم|بده|بزن|want|please)/i;
-const TEXT_HINT = /(توضیح|شرح|تعریف|بگو|بنویس|خلاصه|مقایسه|تحلیل|بررسی|چیست|چیه|کیست|چرا|چطور|پیشنهاد|explain|describe|who|what|why|compare|summar)/i;
+const TEXT_HINT = /(توضیح|توصیف|شرح|تعریف|بگو|بنویس|خلاصه|مقایسه|تحلیل|بررسی|چیست|چیه|کیست|چرا|چطور|پیشنهاد|(?:^|\s)(?:چه|چگونه|چطور|آیا|ویژگی(?:ها|های)?|کاربرد|معنی|فرق|تفاوت)(?=\s|$|[؟?])|explain|describe|who|what|why|how|tell\s+me|compare|summar)/i;
 
 /** درخواست اینفوگرافیک را از درخواست توضیح متنی جدا می‌کند. */
 export function isInfographicRequest(text: string): boolean {
@@ -85,7 +85,7 @@ export function extractImageSubject(text: string): string {
 
   // در درخواست‌های «پوستر دربارهٔ ...» یا «تصویر از ...» موضوعِ بعد از حرف اضافه، سوژهٔ اصلی است.
   const about = t.match(/(?:درباره(?:ٔ|ی)?|راجع\s*به|در\s*مورد|about|on)\s+(.+)$/i);
-  const of = t.match(/(?:تصویر|عکس|پوستر|بنر|نقاشی|اینفو\s*گراف(?:یک)?|اینفوگراف(?:یک)?|image|picture|photo|poster|banner|illustration|map|diagram)\s+(?:از|of)\s+(.+)$/i);
+  const of = t.match(/(?:تصویر|عکس|پوستر|بنر|نقاشی|اینفو\s*گراف(?:یک)?|اینفوگراف(?:یک)?|image|picture|photo|poster|banner|illustration|infographic|map|diagram)\s+(?:از|of)\s+(.+)$/i);
   if (about) t = about[1];
   else if (of) t = of[1];
   else {
@@ -97,8 +97,14 @@ export function extractImageSubject(text: string): string {
   const unit = '(?:مرحله(?:ها)?|گام(?:ها)?|نکته(?:ها)?|بخش(?:ها)?|قدم(?:ها)?|راهکار(?:ها)?|steps?|stages?|points?|tips?)';
   t = t.replace(new RegExp(`\\s+(?:(?:را|رو)\\s+)?(?:(?:در|با|طی|به|in|over)\\s+)?${count}\\s*${unit}(?:های|ها)?$`, 'i'), '');
   t = t.replace(new RegExp(`^${count}\\s*${unit}(?:ی|یِ)?\\s*(?:(?:از|of)\\s+)?`, 'i'), '');
+  t = t.replace(/\s+(?:را|رو)\s*$/i, '');
   t = t.replace(/^(?:از|of|the|a|an)\s+/i, '');
-  t = t.replace(/^[\u064b-\u065f\u0670\u200c\u200f\u200eٔ\s]+/g, '').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').trim();
+  t = t.replace(/^[\u064b-\u065f\u0670\u200c\u200f\u200eٔ\s]+/g, '').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/\s+/g, ' ').trim();
+  // نام خاص دماوند گاهی به صورت محاوره‌ای/وارونهٔ «دماوند کوه» نوشته می‌شود.
+  // برای ترجمه و اعتبارسنجی، این گونه‌ها را به یک سوژهٔ ثابت و طبیعی نگاشت می‌کنیم.
+  if (/^(?:(?:mount(?:ain)?\s+)?(?:damavand|demavand)(?:\s+mount(?:ain)?)?|(?:کوه\s+)?دماوند(?:\s+کوه)?)$/i.test(t)) {
+    return 'کوه دماوند';
+  }
   return t.slice(0, 240);
 }
 

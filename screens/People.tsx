@@ -187,6 +187,10 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
     try {
       const res = await pickStudentsFile();
       if (res.error === 'cancel') return;
+      if (res.error === 'too-large') {
+        setIErr('حجم فایل بیش از ۲۰ مگابایت است. فایل کوچک‌تری انتخاب کنید.');
+        setIGrid([]); setIOpen(true); return;
+      }
       if (res.error === 'read') { setIErr('فایل خوانده نشد. لطفاً فایل را دوباره انتخاب کنید.'); setIGrid([]); setIOpen(true); return; }
       if (res.error === 'unsupported') {
         setIErr('فقط فایل‌های XLSX و CSV برای ورود فهرست دانش‌آموزان پذیرفته می‌شوند؛ PDF، Word و تصویر ورودی نیستند.');

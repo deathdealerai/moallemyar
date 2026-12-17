@@ -14,6 +14,7 @@ import { useStore } from '../../lib/store';
 import { toFa, todayKeyJ, todayJalali, jalaliWeekDay, shortDateLabel, weekDayNameOfKey } from '../../lib/persian';
 import { pendingTasks, classSummaries } from '../../lib/domain/teacher';
 import { teacherScheduleForDay } from '../../lib/domain/teacherSchedule';
+import { quickActionRows } from '../../lib/domain/homeLayout';
 import { useTourTarget } from '../../components/tour/registry';
 
 const KIND_ICON: Record<string, string> = {
@@ -42,7 +43,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
   const tClasses = useTourTarget('home-classes');
   const tQuick = useTourTarget('home-quick');
   const insets = useSafeAreaInsets();
-  const { contentWidth, gutter } = useLayout();
+  const { contentWidth, gutter, width } = useLayout();
   const { data } = useStore();
   const today = todayKeyJ();
   const [jy, jm, jd] = todayJalali();
@@ -91,7 +92,8 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
     { icon: 'library-outline', label: 'کتابخانه آموزشی', detail: 'منابع آمادهٔ تدریس', color: theme.accent, screen: 'Library' },
     { icon: 'chatbubbles-outline', label: 'پیام به اولیا', detail: 'ارتباط محترمانه و سریع', color: theme.warning, screen: 'Sms' },
   ];
-  const quickRows = [quick.slice(0, 2), quick.slice(2, 4), quick.slice(4, 6), quick.slice(6, 8)];
+  // موبایل باریک: یک ستونِ تمام‌عرض؛ متن هیچ‌وقت به‌خاطر آیکون فشرده یا زیر آن نمی‌رود.
+  const quickRows = quickActionRows(quick, width);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -159,14 +161,14 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
                   accessibilityRole="button"
                   accessibilityLabel={q.label}
                   onPress={() => (q.screen ? navigate(q.screen) : goTab(q.tab ?? 0))}
-                  style={({ pressed }) => ({ flex: 1, minHeight: 76, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 19, paddingHorizontal: 11, paddingVertical: 10, opacity: pressed ? 0.92 : 1 })}
+                  style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 76, flexDirection: 'row-reverse', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'flex-start', gap: 10, overflow: 'hidden', backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 19, paddingHorizontal: 11, paddingVertical: 10, opacity: pressed ? 0.92 : 1 })}
                 >
-                  <View style={{ width: 41, height: 41, borderRadius: 14, backgroundColor: q.color + '18', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 41, height: 41, flexShrink: 0, borderRadius: 14, backgroundColor: q.color + '18', alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name={q.icon as any} size={20} color={q.color} />
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <T size={12.5} weight="800" numberOfLines={1}>{q.label}</T>
-                    <T size={10.5} color={theme.muted} numberOfLines={2} style={{ marginTop: 3, lineHeight: 15 }}>{q.detail}</T>
+                  <View style={{ flex: 1, minWidth: 0, flexShrink: 1, justifyContent: 'center' }}>
+                    <T size={12.5} weight="800" numberOfLines={2} style={{ minWidth: 0, flexShrink: 1, lineHeight: 18 }}>{q.label}</T>
+                    <T size={10.5} color={theme.muted} numberOfLines={2} style={{ minWidth: 0, flexShrink: 1, marginTop: 3, lineHeight: 15 }}>{q.detail}</T>
                   </View>
                 </Pressable>
               ))}

@@ -25,7 +25,7 @@ import type { DataTransferFormat } from '../lib/dataTransferRules';
 import { countImportedRecords, mergeImportedData, sectionMeta, type TransferParseResult } from '../lib/dataTransferCore';
 
 // نشانی شبکه‌های اجتماعی از «مرجع واحد» lib/social.ts خوانده می‌شود
-const APP_URL = 'https://moallemyar-app.vercel.app/';
+const APP_URL = 'https://moallemyar-three.vercel.app/';
 const PRIVACY_URL = `${APP_URL}privacy.html`;
 
 

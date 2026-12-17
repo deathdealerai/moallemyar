@@ -141,7 +141,7 @@ if [ "$DRY" -eq 1 ]; then
   BASE="http://127.0.0.1:8099"
 else
   step "بررسی زندهٔ انتشار"
-  BASE="https://${DOMAIN:-moallemyar-app.vercel.app}"
+  BASE="https://${DOMAIN:-moallemyar-three.vercel.app}"
 fi
 say "پایه: $BASE"
 

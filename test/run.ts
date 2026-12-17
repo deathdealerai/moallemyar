@@ -3,6 +3,7 @@
  * بدون وابستگی جدید (tsx + assert داخلی Node) تا در هر ماشینی اجرا شود.
  */
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { existsSync, readdirSync } from 'node:fs';
 import { toJalali, toGregorian, toEn, jalaliKey, todayKeyJ } from '../lib/persian';
 import { alarmDate, upcomingAlarms } from '../lib/alarmMath';
@@ -30,6 +31,7 @@ import {
   teacherScheduleCell, teacherScheduleForDay, upsertTeacherScheduleCell, clearTeacherScheduleCell,
   clampTeacherPeriodCount, teacherScheduleSessionCount,
 } from '../lib/domain/teacherSchedule';
+import { quickActionRows } from '../lib/domain/homeLayout';
 import { parseTime, formatTime, resolveTime } from '../lib/domain/time';
 import { compareVersions, isNewerVersion, parseUpdateInfo, shouldAnnounce } from '../lib/domain/versions';
 import { readFileSync } from 'node:fs';
@@ -42,6 +44,8 @@ import {
 import * as XLSX from 'xlsx';
 import { decodeTransferText } from '../lib/dataTransferText';
 import { makeTransferXlsxBase64, transferWorkbookToTables } from '../lib/dataTransferXlsx';
+import { workbookToTextGrid } from '../lib/xlsxWorkbook';
+import { MAX_IMPORT_FILE_BYTES, isOversizedImportFile } from '../lib/security/fileLimits';
 import { transferFormatFromName } from '../lib/dataTransferRules';
 import { joinAudioDataUri, splitAudioDataUri } from '../lib/dataTransferMediaCore';
 import { stageOfGrade, defaultGradeKind, subjectsForGrade, filterResources, SAMPLE_RESOURCES } from '../lib/teacher/taxonomy';
@@ -61,7 +65,7 @@ import { generateTeachingImage, expandImagePrompt, expandImagePromptDetailed, bu
 import { lessonPlanDocument, teacherExamDocument, educationalDocumentHtml, escapeEducationalHtml } from '../lib/teacher/educationalDocuments';
 import { makeEducationalDocx } from '../lib/teacher/educationalDocx';
 import { Packer } from 'docx';
-import { buildInfographicContent, buildInfographicSvg, infographicDimensions, knownInfographicFor, parseInfographicResponse } from '../lib/teacher/infographic';
+import { buildInfographicContent, buildInfographicSvg, infographicDimensions, knownInfographicFor, parseInfographicResponse, inspectInfographicResponse, INFOGRAPHIC_SYSTEM_PROMPT, InfographicContentError } from '../lib/teacher/infographic';
 import { base64FromPngDataUri, infographicFileName, svgDimensions } from '../lib/teacher/infographicExportUtils';
 import { dailyReminderPlan, MORNING_WEEKDAYS, EVENING_WEEKDAYS, GREET_MORNING, GREET_EVENING } from '../lib/dailyReminders';
 import { inferRequestMode, isVoiceOutputRequest } from '../lib/teacher/requestIntent';
@@ -111,8 +115,9 @@ test('کلید تاریخ شمسی دو رقمی و مرتب‌شدنی است',
   assert.ok(jalaliKey(1405, 9, 3) < jalaliKey(1405, 10, 1));
 });
 
-test('ارقام فارسی به لاتین تبدیل می‌شوند', () => {
+test('ارقام فارسی و عربی به لاتین تبدیل می‌شوند', () => {
   assert.equal(toEn('۱۴۰۵-۰۹-۲۰'), '1405-09-20');
+  assert.equal(toEn('١٤٠٥-٠٩-٢٠'), '1405-09-20');
   assert.match(todayKeyJ(), /^\d{4}-\d{2}-\d{2}$/);
 });
 
@@ -347,6 +352,80 @@ test('خروجی XLSX واقعی: فایل ساخته‌شده توسط صادر
   assert.ok(parsed);
   assert.deepEqual(parsed!.data, source);
   assert.ok(tables.some((table) => table.name === 'راهنما'));
+});
+
+test('ورود فهرست دانش‌آموزان از XLSX: همهٔ شیت‌ها به شبکهٔ متنی فارسی تبدیل می‌شوند', async () => {
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
+    ['نام', 'نام خانوادگی', 'تلفن'],
+    ['آزاده', 'احمدی', '۰۹۱۲۱۲۳۴۵۶۷'],
+  ]), 'دانش‌آموزان');
+  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([
+    ['نام', 'نام خانوادگی'],
+    ['سارا', 'شمس'],
+  ]), 'شیت دوم');
+
+  const bytes = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' });
+  assert.deepEqual(await workbookToTextGrid(bytes, 'array'), [
+    ['نام', 'نام خانوادگی', 'تلفن'],
+    ['آزاده', 'احمدی', '۰۹۱۲۱۲۳۴۵۶۷'],
+    ['نام', 'نام خانوادگی'],
+    ['سارا', 'شمس'],
+  ]);
+});
+
+test('SheetJS به نسخهٔ رفع‌شده ارتقا یافته و فایل دست‌کاری‌شده Object.prototype را تغییر نمی‌دهد', () => {
+  const [major, minor, patch] = XLSX.version.split('.').map(Number);
+  assert.ok(major > 0 || minor > 20 || (minor === 20 && patch >= 2), `نسخهٔ آسیب‌پذیر SheetJS: ${XLSX.version}`);
+
+  const previous = Object.getOwnPropertyDescriptor(Object.prototype, 'c');
+  try {
+    const workbook = XLSX.read(readFileSync('test/fixtures/xlsx/proto-pollution-comment.xlsx'), { type: 'buffer' });
+    assert.deepEqual(workbook.SheetNames, ['Roster']);
+    assert.deepEqual(Object.getOwnPropertyDescriptor(Object.prototype, 'c'), previous, 'توضیح با آدرس مخرب نباید prototype را آلوده کند');
+  } finally {
+    if (previous) Object.defineProperty(Object.prototype, 'c', previous);
+    else delete (Object.prototype as any).c;
+  }
+});
+
+test('css-what رفع‌شده با CommonJS و css-select بومی react-native-svg سازگار است', () => {
+  const cjsRequire = createRequire(import.meta.url);
+  const cssWhatPackage = cjsRequire('css-what/package.json') as { version: string };
+  const cssWhat = cjsRequire('css-what') as {
+    parse: (selector: string) => unknown;
+    stringify: (ast: unknown) => string;
+  };
+  assert.equal(cssWhatPackage.version, '8.1.0');
+
+  const selector = 'svg > g > circle:nth-child(2), [fill="red" i]';
+  assert.equal(cssWhat.stringify(cssWhat.parse(selector)), selector);
+  const deeplyNested = ':not('.repeat(3000) + '*' + ')'.repeat(3000);
+  assert.equal(cssWhat.stringify(cssWhat.parse(deeplyNested)), deeplyNested);
+
+  const { Element, Document } = cjsRequire('domhandler') as any;
+  const selectAll = cjsRequire('css-select').selectAll as (selector: string, root: unknown) => unknown[];
+  const svg = new Element('svg', {}, []);
+  const group = new Element('g', {}, []);
+  const firstCircle = new Element('circle', {}, []);
+  const secondCircle = new Element('circle', {}, []);
+  group.children = [firstCircle, secondCircle];
+  firstCircle.parent = group;
+  secondCircle.parent = group;
+  svg.children = [group];
+  group.parent = svg;
+  const document = new Document([svg]);
+  svg.parent = document;
+  assert.deepEqual(selectAll('svg > g > circle:nth-child(2)', document), [secondCircle]);
+});
+
+test('محدودیت فایل ورودی در مرز ۲۰ مگابایت دقیق است', () => {
+  assert.equal(MAX_IMPORT_FILE_BYTES, 20 * 1024 * 1024);
+  assert.equal(isOversizedImportFile(MAX_IMPORT_FILE_BYTES - 1), false);
+  assert.equal(isOversizedImportFile(MAX_IMPORT_FILE_BYTES), false);
+  assert.equal(isOversizedImportFile(MAX_IMPORT_FILE_BYTES + 1), true);
+  assert.equal(isOversizedImportFile(Number.POSITIVE_INFINITY), false);
+  assert.equal(isOversizedImportFile(undefined), false);
 });
 
 test('CSV فارسی خارجی: جدول کلاس/دانش‌آموز خودکار گروه‌بندی و سال‌های متفاوت پذیرفته می‌شوند', () => {
@@ -1310,7 +1389,7 @@ test('مجوزهای اندروید کمینه و بدون مجوز پرخطر �
 test('سیاست حریم خصوصی وجود دارد و در بیلد وب کپی می‌شود', () => {
   const privacy = readFileSync('web/privacy.html', 'utf8');
   assert.ok(privacy.includes('سیاست حریم خصوصی'), 'عنوان صفحه پیدا نشد');
-  assert.ok(privacy.includes('moallemyar-app.vercel.app/privacy.html'), 'نشانی صفحه در متن نیست');
+  assert.ok(privacy.includes('moallemyar-three.vercel.app/privacy.html'), 'نشانی صفحه در متن نیست');
   // باید همهٔ موارد الزامی فروشگاه را پوشش دهد
   for (const k of ['دسترسی', 'حذف', 'تماس', 'دانش‌آموزان', 'با ما']) {
     assert.ok(privacy.includes(k), `بخش «${k}» در سیاست حریم خصوصی نیست`);
@@ -2040,6 +2119,9 @@ test('تشخیص خودکار تصویر: درخواست ساخت مستقیم �
   assert.equal(isImageRequest('please describe a poster'), false);
   assert.equal(isImageRequest('create a poster about recycling'), true);
   assert.equal(isImageRequest('هفت خان رستم را اینفوگرافیک کن'), true, 'درخواست اینفوگرافیک باید مستقیم به تصویرساز برود');
+  assert.equal(isImageRequest('اینفوگرافیک دماوند کوه'), true, 'صورت محاوره‌ایِ دماوند باید تصویرساز را فعال کند');
+  assert.equal(isImageRequest('اینفوگرافیک دربارهٔ کوه دماوند'), true, 'درخواست بی‌فعل اینفوگرافیک باید خودکار تشخیص داده شود');
+  assert.equal(isImageRequest('اینفوگرافیک چیست؟'), false, 'پرسش تعریفی نباید تصویر بسازد');
   assert.equal(isImageRequest('تصویرسازی درختان پاییزی'), true, 'درخواست مستقیم تصویرسازی باید مسیر تصویر را انتخاب کند');
   assert.equal(isInfographicRequest('هفت خان رستم را اینفوگرافیک کن'), true);
   assert.equal(requestedImageFormat('یک پوستر دربارهٔ بازیافت بساز'), 'poster');
@@ -2047,6 +2129,9 @@ test('تشخیص خودکار تصویر: درخواست ساخت مستقیم �
   assert.equal(extractImageSubject('هفت خان رستم را اینفوگرافیک کن'), 'هفت خان رستم');
   assert.equal(extractImageSubject('برای نمایشگاه مدرسه یک poster دربارهٔ بازیافت بساز'), 'بازیافت');
   assert.equal(extractImageSubject('چرخه آب را در ۴ گام اینفوگرافیک کن'), 'چرخه آب');
+  assert.equal(extractImageSubject('اینفوگرافیک دماوند کوه'), 'کوه دماوند');
+  assert.equal(extractImageSubject('اینفوگرافیک دربارهٔ کوه دماوند'), 'کوه دماوند');
+  assert.equal(extractImageSubject('Create an infographic about Mount Damavand'), 'کوه دماوند');
   assert.equal(extractImageSubject('draw an infographic about the 5 stages of the water cycle'), 'water cycle');
   assert.equal(extractImageSubject('عکس احمدشاه قاجار در حال فوتبال بازی کردن بساز'), 'احمدشاه قاجار در حال فوتبال بازی کردن');
   assert.equal(isImageRequest('دربارهٔ اینفوگرافیک در آموزش توضیح بده'), false, 'پرسش توضیحی نباید تصویر بسازد');
@@ -2149,6 +2234,132 @@ test('اینفوگرافیک هفت خان رستم: هفت خان واقعی ب
   ] }), 'چرخه آب را در ۴ گام اینفوگرافیک کن'), null, 'تعداد مراحل متفاوت با درخواست باید رد شود');
   assert.equal(parseInfographicResponse(JSON.stringify({ title: 'کلاس درس', items: [{ title: '۱', detail: 'x' }, { title: '۲', detail: 'y' }, { title: '۳', detail: 'z' }] }), 'چرخه آب را اینفوگرافیک کن'), null,
     'عنوان نامرتبط باید رد شود');
+});
+
+test('اینفوگرافیک دماوند: گونه‌های فارسی/انگلیسی به محتوای آفلاینِ مستند می‌رسند', async () => {
+  const requests = [
+    'اینفوگرافیک دماوند کوه',
+    'اینفوگرافیک دربارهٔ کوه دماوند',
+    'کوه دماوند را اینفوگرافیک کن',
+    'Create an infographic about Mount Damavand',
+  ];
+  for (const request of requests) {
+    assert.equal(isImageRequest(request), true, `نیت تصویر تشخیص داده نشد: ${request}`);
+    assert.equal(extractImageSubject(request), 'کوه دماوند', `سوژه یکسان‌سازی نشد: ${request}`);
+    const known = knownInfographicFor(request);
+    assert.ok(known, `دانش‌نامهٔ آفلاین برای ${request} پیدا نشد`);
+    assert.equal(known!.source, 'verified-local');
+    assert.equal(known!.items.length, 7);
+  }
+  assert.equal(knownInfographicFor('پوشش گیاهی دماوند کوه را اینفوگرافیک کن'), null, 'موضوع فرعی نباید با دانش‌نامهٔ عمومی جایگزین شود');
+  assert.equal(knownInfographicFor('دماوند کوه را در پنج نکته اینفوگرافیک کن'), null, 'تعداد صریح باید به تولیدِ مطابق درخواست برسد');
+
+  const originalFetch = (globalThis as any).fetch;
+  let networkCalled = false;
+  (globalThis as any).fetch = async () => { networkCalled = true; throw new Error('offline'); };
+  let built: any;
+  try { built = await buildInfographicContent('اینفوگرافیک دماوند کوه'); }
+  finally { (globalThis as any).fetch = originalFetch; }
+  assert.equal(networkCalled, false, 'نمونهٔ دماوند باید بی‌نیاز از کلید و شبکه باشد');
+  assert.equal(built.title, 'کوه دماوند');
+  assert.match(built.items[0].detail, /۵٬۶۱۰ تا ۵٬۶۷۰/);
+  assert.match(built.items[3].detail, /۱٫۸ میلیون/);
+  assert.match(built.items[4].detail, /۷٬۳۰۰ سال/);
+  assert.match(built.items[5].detail, /فومرول/);
+  assert.match(built.footer, /Smithsonian GVP/);
+  const svg = buildInfographicSvg(built);
+  assert.ok(svg.includes('کوه دماوند') && svg.includes('آتشفشان چینه‌ای'));
+  assert.ok(!svg.includes('رخش') && !svg.includes('بیابان تشنه'), 'نشانگرهای ویژهٔ هفت‌خان نباید در دماوند ظاهر شوند');
+});
+
+test('اعتبارسنجی اینفوگرافیک: بازهٔ ۲ تا ۱۲ ردیف با دستور و شمار درخواست سازگار است', () => {
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `گام ${i + 1}`, detail: `شرح کامل و مرتبط برای گام ${i + 1} در چرخه آب.` }));
+  for (let count = 2; count <= 12; count += 1) {
+    const json = JSON.stringify({ title: 'چرخه آب', items: rows(count) });
+    assert.ok(parseInfographicResponse(json, 'چرخه آب را اینفوگرافیک کن'), `تعداد مجاز ${count} رد شد`);
+  }
+  assert.deepEqual(inspectInfographicResponse(JSON.stringify({ title: 'چرخه آب', items: rows(1) }), 'چرخه آب'),
+    { ok: false, reason: 'invalid-item-count' });
+  assert.deepEqual(inspectInfographicResponse(JSON.stringify({ title: 'چرخه آب', items: rows(13) }), 'چرخه آب'),
+    { ok: false, reason: 'invalid-item-count' });
+  assert.ok(parseInfographicResponse(JSON.stringify({ title: 'چرخه آب', items: rows(2) }), 'چرخه آب را در دو گام اینفوگرافیک کن'),
+    'درخواست صریح دوگامی باید با حداقل اعتبارسنجی سازگار باشد');
+});
+
+test('اینفوگرافیک: پرامپت JSON تخصصی و یک تلاش اصلاحی، خطای مدل را از خطای محتوا جدا می‌کند', async () => {
+  const originalFetch = (globalThis as any).fetch;
+  const valid = JSON.stringify({ title: 'چرخه آب', subtitle: 'گردش آب در طبیعت', items: [
+    { title: 'تبخیر', detail: 'گرمای خورشید آب را به بخار تبدیل می‌کند.' },
+    { title: 'بارش', detail: 'آب از ابرها به شکل باران یا برف بازمی‌گردد.' },
+  ] });
+  const posted: any[] = [];
+  let calls = 0;
+  (globalThis as any).fetch = async (_url: any, init: any) => {
+    posted.push(JSON.parse(init.body));
+    calls += 1;
+    const content = calls === 1 ? 'not-json' : valid;
+    return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+  };
+  try {
+    const built = await buildInfographicContent('چرخه آب را اینفوگرافیک کن');
+    assert.equal(built.source, 'ai');
+    assert.equal(calls, 2, 'پس از پاسخ خراب باید دقیقاً یک بار تلاش اصلاحی شود');
+    assert.equal(posted[0].messages[0].content, INFOGRAPHIC_SYSTEM_PROMPT, 'دستور عمومیِ گام‌های بعدی با JSON تعارض نداشته باشد');
+    assert.ok(posted[1].messages[1].content.includes('ساختار JSON معتبر نبود'), 'علت اصلاح به مدل داده نشد');
+  } finally { (globalThis as any).fetch = originalFetch; }
+
+  calls = 0;
+  (globalThis as any).fetch = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'هنوز JSON نیست' } }] }), { status: 200 });
+  };
+  try {
+    await assert.rejects(
+      buildInfographicContent('چرخه آب را اینفوگرافیک کن'),
+      (error: any) => error instanceof InfographicContentError && error.failure === 'invalid-content' && error.validationReason === 'invalid-json',
+    );
+    assert.equal(calls, 2);
+  } finally { (globalThis as any).fetch = originalFetch; }
+
+  (globalThis as any).fetch = async () => new Response('quota', { status: 402 });
+  try {
+    await assert.rejects(
+      buildInfographicContent('چرخه آب را اینفوگرافیک کن'),
+      (error: any) => error instanceof InfographicContentError && error.failure === 'ai-unavailable' && error.remoteCode === 'limit',
+    );
+  } finally { (globalThis as any).fetch = originalFetch; }
+});
+
+test('دستور اختصاصیِ قالب از هر سه مسیر Gemini، Groq و موتور بدون کلید عبور می‌کند', async () => {
+  const originalFetch = (globalThis as any).fetch;
+  const custom = INFOGRAPHIC_SYSTEM_PROMPT;
+  setGeminiModel('gemini-3.5-flash-lite');
+  resetGeminiKeyStates();
+  (globalThis as any).fetch = async (_url: any, init: any) => {
+    const body = JSON.parse(init.body);
+    assert.equal(body.systemInstruction.parts[0].text, custom);
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'پاسخ جمینی' }] } }] }), { status: 200 });
+  };
+  const gemini = await askTeacherAI([{ role: 'user', content: 'تولید JSON' }], { apiKeys: ['AIzaPROMPTTEST123456'], systemPrompt: custom });
+  assert.ok(gemini.ok && gemini.engine === 'gemini');
+
+  (globalThis as any).fetch = async (_url: any, init: any) => {
+    const body = JSON.parse(init.body);
+    assert.equal(body.messages[0].content, custom);
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'پاسخ گروک' } }] }), { status: 200 });
+  };
+  const groq = await askTeacherAI([{ role: 'user', content: 'تولید JSON' }], { groqKeys: ['gsk_prompttest_abcdefghijkl'], systemPrompt: custom });
+  assert.ok(groq.ok && groq.engine === 'groq');
+
+  (globalThis as any).fetch = async (_url: any, init: any) => {
+    const body = JSON.parse(init.body);
+    assert.equal(body.messages[0].content, custom);
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'پاسخ بدون کلید' } }] }), { status: 200 });
+  };
+  const keyless = await askTeacherAI([{ role: 'user', content: 'تولید JSON' }], { apiKeys: [], groqKeys: [], systemPrompt: custom });
+  (globalThis as any).fetch = originalFetch;
+  clearGeminiModel(); resetGeminiKeyStates(); resetGroqKeyStates();
+  assert.ok(keyless.ok && keyless.engine === 'pollinations');
 });
 
 test('موتور Groq: جریان SSE جمع می‌شود و زنجیره Gemini ← Groq کار معلم را متوقف نمی‌کند', async () => {
@@ -2332,6 +2543,23 @@ test('خانهٔ معلم: داشبورد روزانه، ابزارهای پرت
   assert.ok(src.includes('شروع سریع') && src.includes('کارهای امروز'), 'محتوای کاربردی خانه ناقص است');
   assert.ok(src.includes('برنامهٔ امروز') && src.includes('در پیشِ رو'), 'برنامه یا رویدادهای نزدیک حذف شده‌اند');
   assert.ok(src.includes('تلنگر کوچک امروز'), 'پیشنهاد روزانه حذف شده');
+});
+
+test('کارت‌های شروع سریع: در موبایل عنوان/شرح تمام‌عرض‌اند و در نمایشگر عریض دو ستونه می‌مانند', () => {
+  const actions = ['حضور و غیاب', 'برنامهٔ امروز', 'دستیار هوشمند', 'کلاس‌های من', 'تکالیف', 'دفتر نمرات', 'کتابخانه آموزشی', 'پیام به اولیا'];
+  const narrow = quickActionRows(actions, 390);
+  assert.equal(narrow.length, actions.length, 'در موبایل باریک هر میان‌بر باید فضای کامل ردیف را داشته باشد');
+  assert.ok(narrow.every((row) => row.length === 1), 'عنوان نباید با آیکونِ کارت کناری فشرده شود');
+  assert.deepEqual(narrow.flat(), actions, 'چیدمان تک‌ستونه نباید کارت‌ها را جابه‌جا یا حذف کند');
+  const boundaryLow = quickActionRows(actions, 559);
+  const boundaryHigh = quickActionRows(actions, 560);
+  assert.ok(boundaryLow.every((row) => row.length === 1), 'نقطهٔ شکست باریک رعایت نشد');
+  assert.ok(boundaryHigh.every((row) => row.length === 2), 'از عرض مناسب به بعد باید دو ستونه شود');
+  assert.deepEqual(quickActionRows(actions, 1280).flat(), actions, 'چیدمان دسکتاپ باید همهٔ کارت‌ها را حفظ کند');
+  const src = readFileSync('screens/teacher/TeacherHome.tsx', 'utf8');
+  assert.ok(src.includes('numberOfLines={2}'), 'عنوان‌های بلند امکان رفتن به سطر دوم ندارند');
+  assert.ok(src.includes('minWidth: 0') && src.includes('flexShrink: 0'), 'متن/آیکون قواعد فشردگی صریح ندارند');
+  assert.ok(src.includes('quickActionRows(quick, width)'), 'چیدمان واکنش‌گرا از عرض واقعی صفحه استفاده نمی‌کند');
 });
 
 void (async () => {

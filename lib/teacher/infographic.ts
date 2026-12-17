@@ -2,7 +2,7 @@
  * تولید اینفوگرافیک‌های فارسیِ خوانا به‌صورت برداری.
  * متنِ دقیق را از تصویرساز متن‌به‌تصویر نمی‌خواهیم؛ چون معمولاً نوشتهٔ فارسی را خراب می‌کند.
  */
-import { askTeacherAI } from './aiRemote';
+import { askTeacherAI, type RemoteErr } from './aiRemote';
 import { extractImageSubject } from './imageGen';
 import { toEn, toFa } from '../persian';
 
@@ -31,6 +31,22 @@ const ROSTAM_SEVEN_KHANS: InfographicContent = {
   ],
 };
 
+const DAMAVAND_INFOGRAPHIC: InfographicContent = {
+  title: 'کوه دماوند',
+  subtitle: 'بلندترین قلهٔ ایران در البرز؛ آتشفشانی با پیشینهٔ زمین‌شناختی کهن',
+  source: 'verified-local',
+  footer: 'منابع: Smithsonian GVP، Britannica و گزارش IUGS (۲۰۲۶).',
+  items: [
+    { title: 'ارتفاع بلندترین قلهٔ ایران', detail: 'ارتفاع دماوند در منابع مرجع حدود ۵٬۶۱۰ تا ۵٬۶۷۰ متر گزارش شده است.' },
+    { title: 'جایگاه جغرافیایی', detail: 'دماوند در رشته‌کوه البرزِ شمال ایران و حدود ۶۸ کیلومتری شمال‌شرقی تهران قرار دارد.' },
+    { title: 'آتشفشان چینه‌ای', detail: 'مخروط دماوند از جریان‌های گدازه و خاکستر آتشفشانی ساخته شده است.' },
+    { title: 'پیشینهٔ زمین‌شناختی', detail: 'فعالیت آتشفشانی منطقه دست‌کم به ۱٫۸ میلیون سال پیش می‌رسد.' },
+    { title: 'آخرین فوران شناخته‌شده', detail: 'آخرین فوران را حدود ۷٬۳۰۰ سال پیش برآورد می‌کنند؛ فوران تاریخیِ ثبت‌شده‌ای گزارش نشده است.' },
+    { title: 'نشانه‌های گرمای زیرزمین', detail: 'فومرول‌های نزدیک قله و چشمه‌های آب‌گرمِ دامنه، نشانه‌های گرمای زمین‌گرمایی‌اند.' },
+    { title: 'پیوند با شاهنامه', detail: 'در روایت مشهور شاهنامه، فریدون ضحاک را در دماوند به بند می‌کشد.' },
+  ],
+};
+
 function normalizeFa(value: string): string {
   return (value || '')
     .replace(/[يى]/g, 'ی')
@@ -46,6 +62,14 @@ export function knownInfographicFor(request: string): InfographicContent | null 
   const t = normalizeFa(request).replace(/[!؟?.,،]/g, ' ');
   if (/هفت\s*خان\s*رستم|هفت\s*خانِ?\s*رستم|seven\s+labou?rs?\s+of\s+rostam/i.test(t)) {
     return { ...ROSTAM_SEVEN_KHANS, items: ROSTAM_SEVEN_KHANS.items.map((item) => ({ ...item })) };
+  }
+
+  // «اینفوگرافیک دماوند کوه» و «اینفوگرافیک دربارهٔ کوه دماوند» یک سوژه‌اند.
+  // پاسخ مرجع را فقط برای درخواست کلی می‌دهیم؛ موضوع فرعی/تعداد صریح به مدل می‌رود.
+  const subject = normalizeFa(extractImageSubject(request)).replace(/[!؟?.,،]/g, ' ').replace(/\s+/g, ' ').trim();
+  const isDamavand = /^(?:(?:کوه\s+)?دماوند(?:\s+کوه)?|(?:mount(?:ain)?\s+)?(?:damavand|demavand)(?:\s+mount(?:ain)?)?)$/i.test(subject);
+  if (isDamavand && requestedStepCount(request) === null) {
+    return { ...DAMAVAND_INFOGRAPHIC, items: DAMAVAND_INFOGRAPHIC.items.map((item) => ({ ...item })) };
   }
   return null;
 }
@@ -71,39 +95,91 @@ function parseJsonObject(raw: string): any | null {
   try { return JSON.parse(cleaned.slice(start, end + 1)); } catch { return null; }
 }
 
+export type InfographicRejectReason = 'invalid-json' | 'missing-title' | 'invalid-item-count' | 'incomplete-item' | 'detail-too-long' | 'topic-mismatch' | 'count-mismatch';
+export type InfographicParseResult = { ok: true; content: InfographicContent } | { ok: false; reason: InfographicRejectReason };
+
 /**
- * پاسخ مدل فقط وقتی پذیرفته می‌شود که عنوان، موضوع درخواستی را حفظ کند،
- * شمار مراحل با درخواست صریح معلم بخواند و متن هر ردیف کامل باشد.
+ * اعتبارسنجی قابل‌تشخیص برای آزمون‌ها و تلاش اصلاحی: دلیل ردشدن را از خطای شبکه جدا می‌کند.
  */
-export function parseInfographicResponse(raw: string, request: string): InfographicContent | null {
+export function inspectInfographicResponse(raw: string, request: string): InfographicParseResult {
   const parsed = parseJsonObject(raw);
-  if (!parsed || typeof parsed !== 'object') return null;
+  if (!parsed || typeof parsed !== 'object') return { ok: false, reason: 'invalid-json' };
   const title = String(parsed.title || '').trim().slice(0, 56);
   const subtitle = String(parsed.subtitle || '').trim().slice(0, 120);
   const rawItems = Array.isArray(parsed.items) ? parsed.items : Array.isArray(parsed.steps) ? parsed.steps : [];
-  if (rawItems.length > 12) return null;
+  if (!title) return { ok: false, reason: 'missing-title' };
+  if (rawItems.length < 2 || rawItems.length > 12) return { ok: false, reason: 'invalid-item-count' };
   const items = rawItems.map((item: any) => ({
     title: String(item?.title || item?.label || '').trim().slice(0, 48),
     detail: String(item?.detail || item?.description || item?.body || '').trim(),
   }));
-  if (!title || items.length < 3 || items.some((item: InfographicItem) => !item.title || !item.detail || item.detail.length > 155)) return null;
+  if (items.some((item: InfographicItem) => !item.title || !item.detail)) return { ok: false, reason: 'incomplete-item' };
+  if (items.some((item: InfographicItem) => item.detail.length > 155)) return { ok: false, reason: 'detail-too-long' };
 
   const subject = normalizeFa(extractImageSubject(request));
   const titleNormalized = normalizeFa(title);
-  const stop = new Set(['و', 'از', 'به', 'در', 'با', 'برای', 'را', 'روی', 'مراحل', 'مرحله', 'نکات', 'گامهای', 'گام‌های']);
-  const subjectWords = subject.split(/[\s،,:؛\-]+/).filter((word) => word.length > 1 && !stop.has(word));
-  if (subjectWords.length && !subjectWords.every((word) => titleNormalized.includes(word))) return null;
+  const damavandSubject = /^(?:(?:کوه\s+)?دماوند(?:\s+کوه)?|(?:mount(?:ain)?\s+)?(?:damavand|demavand)(?:\s+mount(?:ain)?)?)$/i.test(subject);
+  const subjectMatches = damavandSubject
+    ? /(?:دماوند|damavand|demavand)/i.test(titleNormalized)
+    : (() => {
+      const stop = new Set(['و', 'از', 'به', 'در', 'با', 'برای', 'را', 'روی', 'مراحل', 'مرحله', 'نکات', 'گامهای', 'گام‌های']);
+      const words = subject.split(/[\s،,:؛\-]+/).filter((word) => word.length > 1 && !stop.has(word));
+      return !words.length || words.every((word) => titleNormalized.includes(word));
+    })();
+  if (!subjectMatches) return { ok: false, reason: 'topic-mismatch' };
 
   const expectedCount = requestedStepCount(request);
-  if (expectedCount !== null && items.length !== expectedCount) return null;
+  if (expectedCount !== null && items.length !== expectedCount) return { ok: false, reason: 'count-mismatch' };
 
   return {
-    title,
-    subtitle,
-    items,
-    source: 'ai',
-    footer: String(parsed.footer || 'خلاصهٔ تصویری برای مرور و گفت‌وگوی کلاسی').trim().slice(0, 120),
+    ok: true,
+    content: {
+      title,
+      subtitle,
+      items,
+      source: 'ai',
+      footer: String(parsed.footer || 'خلاصهٔ تصویری برای مرور و گفت‌وگوی کلاسی').trim().slice(0, 120),
+    },
   };
+}
+
+export function parseInfographicResponse(raw: string, request: string): InfographicContent | null {
+  const result = inspectInfographicResponse(raw, request);
+  return result.ok ? result.content : null;
+}
+
+export const INFOGRAPHIC_SYSTEM_PROMPT = [
+  'تو سازندهٔ محتوای بصریِ آموزشیِ فارسی در معلم‌یار هستی.',
+  'فقط یک شیء JSON معتبر با کلیدهای title، subtitle، items و footer برگردان؛ هیچ مقدمه، Markdown، گام بعدی یا متن بیرون از JSON ننویس.',
+  'موضوع و ترتیب خواسته‌شده را حفظ کن؛ هر ردیف یک عنوان کوتاه و یک جملهٔ روشن و مرتبط داشته باشد.',
+  'واقعیت، عدد، تاریخ و روایت را جعل نکن؛ اگر اطلاعاتی را نمی‌دانی، آن را حذف کن یا در footer محدودیت را بگو.',
+].join('\n');
+
+export class InfographicContentError extends Error {
+  readonly failure: 'ai-unavailable' | 'invalid-content';
+  readonly remoteCode?: RemoteErr['code'];
+  readonly validationReason?: InfographicRejectReason;
+
+  constructor(failure: 'ai-unavailable' | 'invalid-content', details: { remoteCode?: RemoteErr['code']; validationReason?: InfographicRejectReason } = {}) {
+    super(failure === 'ai-unavailable' ? 'infographic-content-unavailable' : 'infographic-content-unverified');
+    this.name = 'InfographicContentError';
+    this.failure = failure;
+    this.remoteCode = details.remoteCode;
+    this.validationReason = details.validationReason;
+  }
+}
+
+function validationReasonFa(reason: InfographicRejectReason): string {
+  const labels: Record<InfographicRejectReason, string> = {
+    'invalid-json': 'ساختار JSON معتبر نبود',
+    'missing-title': 'عنوان موضوع موجود نبود',
+    'invalid-item-count': 'تعداد ردیف‌ها باید بین ۲ تا ۱۲ باشد',
+    'incomplete-item': 'عنوان یا شرح یکی از ردیف‌ها ناقص بود',
+    'detail-too-long': 'شرح یکی از ردیف‌ها از حد خوانا بلندتر بود',
+    'topic-mismatch': 'عنوان با موضوع درخواستی هم‌خوان نبود',
+    'count-mismatch': 'تعداد ردیف‌ها با تعداد درخواستی یکی نبود',
+  };
+  return labels[reason];
 }
 
 export async function buildInfographicContent(
@@ -113,28 +189,35 @@ export async function buildInfographicContent(
   const req = (request || '').trim();
   if (!req) throw new Error('empty-infographic-request');
   const known = knownInfographicFor(req);
-  const correction = (opts?.correction || '').trim();
+  const correction = (opts?.correction || '').trim().slice(0, 500);
   if (known && !correction) return known;
 
-  const response = await askTeacherAI(
-    [{
-      role: 'user',
-      content: [
-        'برای درخواست زیر یک اینفوگرافیک آموزشی دقیق و فارسی بساز. فقط یک شیء JSON معتبر برگردان؛ هیچ مقدمه، کدبلاک یا متن دیگری ننویس.',
-        'قالب: {"title":"عنوان دقیق موضوع","subtitle":"یک توضیح کوتاه","items":[{"title":"گام یا نکته","detail":"شرح روشن و واقعی در یک جمله"}],"footer":"یادداشت کوتاه"}',
-        'قواعد الزامی: عبارت اصلی موضوع را دقیقاً در title نگه دار؛ اگر تعداد گام/خان/نکته در درخواست آمده دقیقاً همان تعداد ردیف بساز؛ ۲ تا ۱۲ ردیف مجاز است؛ ردیف‌ها ترتیب منطقی یا زمانی داشته باشند؛ هر detail یک جملهٔ کامل و مشخص باشد؛ هیچ متن عمومی یا تصویر تزئینیِ نامرتبط نده؛ واقعیت تاریخی/علمی را حدس نزن و چیزی نساز. اگر موضوع چندمعناست، از عنوان و خود متن درخواست بهترین برداشت روشن را انتخاب کن.',
-        correction ? `بازخورد اصلاحی معلم را دقیق اعمال کن: ${correction}` : '',
-        known ? `محتوای مرجعِ تأییدشده برای بازبینی (دادهٔ جدید نساز و مراحل را حذف نکن): ${JSON.stringify(known.items)}` : '',
-        `درخواست معلم: ${req.slice(0, 900)}`,
-        `موضوعی که باید عیناً در عنوان بماند: ${extractImageSubject(req)}`,
-      ].filter(Boolean).join('\n'),
-    }],
-    { signal: opts?.signal, timeoutMs: 35000 },
+  const basePrompt = [
+    'برای درخواست زیر یک اینفوگرافیک آموزشی دقیق و فارسی بساز.',
+    'قالب دقیق: {"title":"عنوان موضوع","subtitle":"توضیح کوتاه","items":[{"title":"عنوان ردیف","detail":"یک جملهٔ واقعی و روشن"}],"footer":"یادداشت یا نام منبع، فقط اگر با اطمینان می‌دانی"}',
+    'قواعد: موضوع اصلی در عنوان بماند؛ تعداد صریحِ گام/خان/نکته دقیقاً رعایت شود؛ در غیر این صورت ۴ تا ۷ ردیف مناسب بساز؛ تعداد مجاز ۲ تا ۱۲ است؛ ترتیب منطقی/زمانی رعایت شود؛ شرح هر ردیف یک جملهٔ کوتاه و کامل باشد؛ موضوع تزئینی یا متن عمومیِ بی‌ارتباط اضافه نکن؛ واقعیت علمی/تاریخی را حدس نزن.',
+    correction ? `بازخورد اصلاحی معلم را دقیق اعمال کن: ${correction}` : '',
+    known ? `محتوای مرجعِ تأییدشده برای بازبینی (دادهٔ تازه نساز و مراحل را حذف نکن): ${JSON.stringify(known.items)}` : '',
+    `درخواست معلم: ${req.slice(0, 900)}`,
+    `موضوعی که باید در عنوان بماند: ${extractImageSubject(req)}`,
+  ].filter(Boolean).join('\n');
+
+  const ask = (repair?: string) => askTeacherAI(
+    [{ role: 'user', content: repair ? `${basePrompt}\n\nتلاش اصلاحی: پاسخ قبلی به این دلیل رد شد: ${repair}. از نو بساز و همهٔ معیارها را رعایت کن.` : basePrompt }],
+    { signal: opts?.signal, timeoutMs: 35000, systemPrompt: INFOGRAPHIC_SYSTEM_PROMPT },
   );
-  if (!response.ok) throw new Error('infographic-content-unavailable');
-  const content = parseInfographicResponse(response.text, req);
-  if (!content) throw new Error('infographic-content-unverified');
-  return content;
+
+  const first = await ask();
+  if (!first.ok) throw new InfographicContentError('ai-unavailable', { remoteCode: first.code });
+  let parsed = inspectInfographicResponse(first.text, req);
+  if (parsed.ok) return parsed.content;
+
+  // یک تلاش اصلاحی ساختاری؛ خطای شبکه/کلید را با «پاسخ نامعتبر» اشتباه نمی‌گیریم.
+  const retry = await ask(validationReasonFa(parsed.reason));
+  if (!retry.ok) throw new InfographicContentError('ai-unavailable', { remoteCode: retry.code });
+  parsed = inspectInfographicResponse(retry.text, req);
+  if (!parsed.ok) throw new InfographicContentError('invalid-content', { validationReason: parsed.reason });
+  return parsed.content;
 }
 
 const xml = (s: string) => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
@@ -185,7 +268,9 @@ export function buildInfographicSvg(data: InfographicContent): string {
   const rows = data.items.map((item, index) => {
     const y = top + index * rowHeight;
     const color = stageColors[index % stageColors.length];
-    const marker = data.source === 'verified-local' ? rostamMarkers[index] : item.title.split(/\s+/)[0].slice(0, 5);
+    const marker = data.source === 'verified-local' && data.title === ROSTAM_SEVEN_KHANS.title
+      ? rostamMarkers[index]
+      : item.title.split(/\s+/)[0].slice(0, 5);
     const titleLines = wrapLine(item.title, 29, 2);
     const titleText = titleLines.map((line, lineIndex) => `<text x="724" y="${y + (titleLines.length > 1 ? 43 + lineIndex * 26 : 58)}" text-anchor="end" direction="rtl" unicode-bidi="plaintext" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="${titleLines.length > 1 ? 23 : 27}" font-weight="700" fill="#2B2440">${xml(line)}</text>`).join('');
     const lines = wrapLine(item.detail, 56, 3);

@@ -7,6 +7,7 @@ import { makeTransferXlsxBase64, transferWorkbookToTables } from './dataTransfer
 import { transferFormatFromName, type DataTransferFormat } from './dataTransferRules';
 import { audioToDataUri, resolveAudioRef, saveAudioNote } from './audio';
 import { joinAudioDataUri, splitAudioDataUri, type TransferMediaChunk } from './dataTransferMediaCore';
+import { MAX_IMPORT_FILE_BYTES } from './security/fileLimits';
 import {
   buildPortableRows,
   buildTransferJson,
@@ -32,7 +33,7 @@ export class DataTransferError extends Error {
   }
 }
 
-export const MAX_TRANSFER_FILE_BYTES = 20 * 1024 * 1024;
+export const MAX_TRANSFER_FILE_BYTES = MAX_IMPORT_FILE_BYTES;
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const CSV_MIME = 'text/csv;charset=utf-8';
 const JSON_MIME = 'application/json;charset=utf-8';

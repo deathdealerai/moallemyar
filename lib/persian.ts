@@ -7,7 +7,8 @@ export function toFa(input: string | number): string {
 }
 
 export function toEn(input: string): string {
-  return input.replace(/[۰-۹]/g, (d) => String(faDigits.indexOf(d)));
+  const arDigits = '٠١٢٣٤٥٦٧٨٩';
+  return input.replace(/[۰-۹٠-٩]/g, (d) => String(d >= '۰' && d <= '۹' ? faDigits.indexOf(d) : arDigits.indexOf(d)));
 }
 
 const div = (a: number, b: number) => Math.floor(a / b);

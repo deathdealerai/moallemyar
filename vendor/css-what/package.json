@@ -1,0 +1,25 @@
+{
+  "name": "css-what",
+  "version": "8.1.0",
+  "description": "CSS selector parser; upstream v8.1.0 with a CommonJS compatibility build",
+  "license": "BSD-2-Clause",
+  "type": "module",
+  "main": "./dist/cjs/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/cjs/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "src",
+    "LICENSE",
+    "readme.md"
+  ]
+}

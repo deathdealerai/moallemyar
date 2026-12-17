@@ -38,7 +38,7 @@ import {
   generateTeachingImage, expandImagePromptDetailed, imageEngineLabelFa, isInfographicRequest,
   canUseFallbackImagePrompt, ImagePromptUnavailableError, type ImageEngineName,
 } from '../../lib/teacher/imageGen';
-import { buildInfographicContent, buildInfographicSvg, infographicDimensions, type InfographicContent } from '../../lib/teacher/infographic';
+import { buildInfographicContent, buildInfographicSvg, infographicDimensions, InfographicContentError, type InfographicContent } from '../../lib/teacher/infographic';
 import { transferVisual, type VisualTransferMode } from '../../lib/teacher/infographicExport';
 import { inferRequestMode } from '../../lib/teacher/requestIntent';
 import { copyText } from '../../lib/clipboard';
@@ -51,7 +51,7 @@ type ChatMsg = {
   text: string;
   prompt?: string;
   status?: 'pending' | 'done' | 'error' | 'offline';
-  errorCode?: 'limit' | 'network' | 'unknown' | 'key' | 'imagePrompt';
+  errorCode?: 'limit' | 'network' | 'unknown' | 'key' | 'imagePrompt' | 'infographicUnverified';
   retryAfterSec?: number;
   approved?: boolean;
   rejected?: boolean;
@@ -251,17 +251,29 @@ export function AiAssistant() {
       } : x)));
     } catch (error) {
       const promptFailed = error instanceof ImagePromptUnavailableError;
-      const infographicFailed = error instanceof Error && error.message.startsWith('infographic-content-');
+      const infographicError = error instanceof InfographicContentError ? error : null;
+      const remoteCode = infographicError?.remoteCode;
       const message = promptFailed
         ? error.message
-        : infographicFailed
-          ? 'برای جلوگیری از اینفوگرافیکِ نادقیق، محتوای موضوع را نتوانستم تأیید کنم. دوباره تلاش کن یا موضوع را دقیق‌تر بنویس.'
-          : 'ساخت تصویر ناموفق بود. دوباره تلاش کن.';
+        : infographicError?.failure === 'ai-unavailable'
+          ? remoteCode === 'key'
+            ? 'پاسخ اینفوگرافیک از موتور هوش مصنوعی دریافت نشد؛ کلید تنظیم‌شده معتبر نیست. کلید را اصلاح کن یا دوباره تلاش کن.'
+            : remoteCode === 'limit'
+              ? 'سهمیهٔ موتورهای هوش مصنوعی موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن.'
+              : remoteCode === 'network'
+                ? 'اتصال به موتورهای هوش مصنوعی برقرار نشد؛ اینترنت را بررسی کن و دوباره تلاش کن.'
+                : 'پاسخی از موتورهای هوش مصنوعی دریافت نشد؛ دوباره تلاش کن.'
+          : infographicError?.failure === 'invalid-content'
+            ? 'پاسخ هوش مصنوعی دریافت شد، اما عنوان، تعداد یا ساختار آن با درخواست نخواند؛ یک تلاش اصلاحی هم انجام شد. موضوع را دقیق‌تر بنویس یا دوباره تلاش کن.'
+            : 'ساخت تصویر ناموفق بود. دوباره تلاش کن.';
+      const errorCode = promptFailed ? 'imagePrompt'
+        : infographicError?.failure === 'invalid-content' ? 'infographicUnverified'
+        : remoteCode || 'unknown';
       setMessages((m) => m.map((x) => (x.id === mid ? {
         ...x,
         status: 'error' as const,
         text: message,
-        errorCode: promptFailed ? 'imagePrompt' as const : 'unknown' as const,
+        errorCode,
       } : x)));
     } finally {
       imgBusyRef.current = false;

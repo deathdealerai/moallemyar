@@ -1,6 +1,6 @@
 {
   "name": "moallemyar",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "description": "معلم‌یار — دستیار هوشمند معلم ایرانی؛ میز کار معلم، کلاس و دانش‌آموزان، دستیار هوش مصنوعی آموزشی، رشد حرفه‌ای و ارتباط با والدین. طراحی و توسعه: مهدی همتی علمدارلو",
   "author": "Mahdi Hemmati Alamdarloo <moallemaneha>",
   "license": "UNLICENSED",
@@ -8,11 +8,12 @@
   "dependencies": {
     "@expo/metro-runtime": "~57.0.16",
     "@expo/vector-icons": "^15.1.1",
-    "@react-native-async-storage/async-storage": "^3.1.1",
+    "@react-native-async-storage/async-storage": "2.2.0",
     "@react-navigation/native": "^7.5.0",
     "@react-navigation/native-stack": "^7.20.0",
+    "css-what": "file:vendor/css-what",
     "docx": "^9.16.2",
-    "expo": "~57.0.26",
+    "expo": "~57.0.34",
     "expo-asset": "^57.0.18",
     "expo-audio": "~57.0.5",
     "expo-clipboard": "~57.0.2",
@@ -38,19 +39,18 @@
     "expo-system-ui": "~57.0.4",
     "expo-updates": "~57.0.24",
     "pako": "^3.0.3",
-    "pdfjs-dist": "^3.11.174",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
-    "react-native-gesture-handler": "^3.3.0",
-    "react-native-reanimated": "^4.7.1",
-    "react-native-safe-area-context": "^5.10.1",
-    "react-native-screens": "^4.28.0",
+    "react-native-gesture-handler": "~2.32.0",
+    "react-native-reanimated": "4.5.1",
+    "react-native-safe-area-context": "~5.7.0",
+    "react-native-screens": "~4.26.0",
     "react-native-svg": "15.15.4",
     "react-native-view-shot": "5.1.0",
     "react-native-web": "^0.21.2",
-    "react-native-worklets": "^0.13.0",
-    "xlsx": "^0.18.5"
+    "react-native-worklets": "0.10.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
@@ -68,6 +68,12 @@
     "test": "tsx test/run.ts",
     "test:ai:hardening": "tsx test/aiHardening.ts",
     "test:web:smoke": "node test/webSmoke.mjs"
+  },
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "11.0.13"
+    },
+    "css-what": "$css-what"
   },
   "private": true
 }
