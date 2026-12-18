@@ -100,6 +100,7 @@ import {
   loadAiThreads, searchThreads, starredMessages, threadTitle, threadPreview, sanitizeThreads, createThread,
   AI_MAX_THREADS, type AiThread,
 } from '../lib/aiThreads';
+import { detectAiCard, cardToMarkdown } from '../lib/teacher/cards';
 
 type Test = { name: string; fn: () => void | Promise<void> };
 const tests: Test[] = [];
@@ -3165,6 +3166,126 @@ test('فاز ۲: صفحهٔ دستیار — کارت‌های ابزار، تو
   // قراردادهای فاز ۱ دست نخورده
   assert.ok(src.includes('askAI('), 'به موتور same-origin وصل نیست');
   assert.ok(!src.includes('keyFeed'), 'کلاینت نباید فید کلیدها را بخواند');
+});
+
+/* ------------------------------ فاز ۳ — کارت‌های A و B ------------------------------ */
+
+test('فاز ۳: پارسر کارت طرح درس — سرفصل‌ها، عنوان و مقدمهٔ تک‌خطی', () => {
+  const lesson = [
+    'طرح درس: آب و زندگی — علوم پنجم',
+    '## اهداف یادگیری',
+    '- دانش‌آموز چرخهٔ آب را توضیح می‌دهد',
+    '- اهمیت صرفه‌جویی در آب را بیان می‌کند',
+    '## مراحل تدریس',
+    '1. آغاز با پرسش چهار دقیقه‌ای',
+    '2. نمایش ویدیو کوتاه',
+    '## ارزشیابی',
+    'پنج پرسش شفاهی در پایان درس',
+  ].join('\n');
+  const card = detectAiCard(lesson);
+  assert.ok(card && card.kind === 'lesson', 'کارت طرح درس ساخته نشد');
+  if (card && card.kind === 'lesson') {
+    assert.equal(card.title, 'طرح درس: آب و زندگی — علوم پنجم', 'مقدمهٔ تک‌خطی باید عنوان شود');
+    assert.deepEqual(card.sections.map((s) => s.heading), ['اهداف یادگیری', 'مراحل تدریس', 'ارزشیابی']);
+    assert.equal(card.sections[0].lines.length, 2);
+    assert.ok(card.sections[1].lines[0].startsWith('1.'));
+  }
+  // سرفصل تکی یا متن آزاد کارت نمی‌شود
+  assert.equal(detectAiCard('## فقط یک سرفصل\nمتن کوتاه\nمتن دیگر'), null);
+  assert.equal(detectAiCard('سلام معلم عزیز، امروز می‌خواهم دربارهٔ اهمیت مطالعه صحبت کنم و نکات خوبی برایتان دارم.'), null);
+  assert.equal(detectAiCard(''), null);
+});
+
+test('فاز ۳: پارسر کارت آزمون — سؤال، گزینه، پاسخ، بارم و کلید پاسخ‌نامه با ارقام فارسی', () => {
+  const exam = [
+    'آزمون علوم — فصل آب',
+    '۱. چرخهٔ آب از کجا آغاز می‌شود؟',
+    'الف) باران',
+    'ب) تبخیر',
+    'ج) خاک',
+    'پاسخ: ب',
+    'بارم: 2',
+    '۲. کدام مصرف درست است؟',
+    'الف) شستن ماشین با شلنگ',
+    'ب) بستن شیر بعد از مصرف',
+    'پاسخ: ب',
+  ].join('\n');
+  const card = detectAiCard(exam);
+  assert.ok(card && card.kind === 'exam', 'کارت آزمون ساخته نشد');
+  if (card && card.kind === 'exam') {
+    assert.equal(card.title, 'آزمون علوم — فصل آب');
+    assert.equal(card.questions.length, 2);
+    assert.equal(card.questions[0].no, '1', 'ارقام فارسی باید به لاتین تبدیل شود');
+    assert.equal(card.questions[0].options.length, 3);
+    assert.ok(card.questions[0].options[0].startsWith('الف)'));
+    assert.equal(card.questions[0].answer, 'ب');
+    assert.equal(card.questions[0].score, '2');
+    assert.equal(card.questions[1].answer, 'ب');
+    assert.ok(!card.questions[0].text.includes('الف)'), 'گزینه نباید در متن سؤال بیفتد');
+  }
+
+  // کلید پاسخ‌نامه در بخش ## → پاسخ سؤال متناظر
+  const keyed = ['آزمون ریاضی', '1. [تشریحی] ۳ + ۵ × ۲ = ؟', '2. [تشریحی] ۱۰ تقسیم بر ۴ = ؟', '## پاسخ‌نامه', '1. 13', '2. 2.5'].join('\n');
+  const card2 = detectAiCard(keyed);
+  assert.ok(card2 && card2.kind === 'exam');
+  if (card2 && card2.kind === 'exam') {
+    assert.equal(card2.questions[0].text, '3 + 5 × 2 = ؟', 'برچسب [تشریحی] باید حذف شود');
+    assert.equal(card2.questions[0].answer, '13');
+    assert.equal(card2.questions[1].answer, '2.5');
+    assert.equal(card2.noteSections.length, 0, 'پاسخ‌نامه نباید بخش فرعی تکراری شود');
+  }
+
+  // سؤال‌های شماره‌دار بدون هیچ نشانه‌ای (فهرست معمولی) کارت آزمون نمی‌شود
+  assert.equal(detectAiCard('کارهای امروز\n1. تدریس فصل سوم\n2. تصحیح دفترها'), null);
+});
+
+test('فاز ۳: رفت‌وبرگشت کارت — markdown پایدار است و برای ذخیره به پارسر سؤال می‌رسد', () => {
+  const exam = ['آزمون فارسی', '۱. معنی واژهٔ «شوق» چیست؟', 'الف) امید', 'ب) غم', 'پاسخ: الف', 'بارم: 2', '2. جمله بساز.', 'پاسخ: —'].join('\n');
+  const card = detectAiCard(exam);
+  assert.ok(card && card.kind === 'exam');
+  if (card) {
+    const md = cardToMarkdown(card);
+    const again = detectAiCard(md);
+    assert.ok(again, 'markdown کارت دوباره پارسر نشد');
+    assert.deepEqual(again, card, 'رفت‌وبرگشت کارت پایدار نیست');
+    // ذخیره در بانک سؤال/امتحانات از همان متن کارت سر درمی‌آورد
+    if (card.kind === 'exam') {
+      const saved = parseNumberedQuestions(md);
+      assert.equal(saved.length, card.questions.length, 'پارسر ذخیره سؤال‌های کارت را نمی‌خواند');
+    }
+  }
+  const lesson = ['طرح درس', '## اهداف', 'یک هدف', 'دو هدف', '## مراحل', 'قدم اول', 'قدم دوم'].join('\n');
+  const l1 = detectAiCard(lesson);
+  assert.ok(l1 && l1.kind === 'lesson');
+  if (l1) assert.deepEqual(detectAiCard(cardToMarkdown(l1)), l1, 'رفت‌وبرگشت طرح درس پایدار نیست');
+});
+
+test('فاز ۳: قالب‌های ابزارهای A و B ساختار خروجی را می‌خواهند تا کارت ساخته شود', () => {
+  const lessonTpl = toolById('a-lesson-plan')!.template;
+  assert.ok(lessonTpl.includes('## اهداف یادگیری'), 'قالب طرح درس سرفصل نمی‌خواهد');
+  assert.ok(lessonTpl.includes('# عنوان طرح'), 'قالب طرح درس عنوان نمی‌خواهد');
+  const examTpl = toolById('b-exam')!.template;
+  assert.ok(examTpl.includes('## پاسخ‌نامه'), 'قالب آزمون پاسخ‌نامه نمی‌خواهد');
+  assert.ok(examTpl.includes('پاسخ:'), 'قالب آزمون نشانهٔ پاسخ نمی‌خواهد');
+  assert.ok(examTpl.includes('۱.'), 'قالب آزمون شماره‌گذاری نمی‌خواهد');
+  assert.ok(toolById('a-group-activity')!.template.includes('## برگهٔ کار گروهی'), 'قالب فعالیت گروهی ساختار ندارد');
+  assert.ok(toolById('b-levels')!.template.includes('الف)'), 'قالب سؤال سه‌سطحی ساختار ندارد');
+});
+
+test('فاز ۳: صفحهٔ دستیار — کارت طرح درس/آزمون با سوییچ متن خام وصل شده است', () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('detectAiCard'), 'تشخیص کارت به صفحه وصل نیست');
+  assert.ok(src.includes('renderCard'), 'رندر کارت نیست');
+  assert.ok(src.includes('کارت طرح درس'), 'برچسب کارت طرح درس نیست');
+  assert.ok(src.includes('کارت آزمون'), 'برچسب کارت آزمون نیست');
+  assert.ok(src.includes('نمایش متن خام'), 'سوییچ متن خام نیست');
+  assert.ok(src.includes('rawTextFor'), 'وضعیت سوییچ متن خام نگه داشته نمی‌شود');
+  assert.ok(src.includes('پاسخ: '), 'نمایش پاسخ در کارت آزمون نیست');
+  // ذخیرهٔ تأییدی همان مسیر قبلی است و دست نخورده
+  assert.ok(src.includes('افزودن به طرح درس') && src.includes('تأیید این خروجی'), 'مسیر ذخیرهٔ تأییدی حذف شده');
+  assert.ok(src.includes('parseNumberedQuestions') || src.includes('addToExams'), 'ذخیره در امتحانات وصل نیست');
+  // متن خام همچنان انتخاب‌پذیر است (کپی بخشی)
+  assert.ok(src.includes('selectable'), 'متن خام باید انتخاب‌پذیر بماند');
 });
 
 void (async () => {

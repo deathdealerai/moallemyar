@@ -203,8 +203,8 @@ export function parseNumberedQuestions(body: string): string[] {
   return (body || '')
     .split('\n')
     .map((l) => l.trim())
-    .filter((l) => /^\d+[.)、]/.test(l))
-    .map((l) => l.replace(/^\d+[.)、]\s*(?:\[[^\]]*\]\s*)?/, '').trim())
+    .filter((l) => /^[\d۰-۹]+[.)、]/.test(l))
+    .map((l) => l.replace(/^[\d۰-۹]+[.)、]\s*(?:\[[^\]]*\]\s*)?/, '').trim())
     .filter(Boolean)
     .slice(0, 30);
 }

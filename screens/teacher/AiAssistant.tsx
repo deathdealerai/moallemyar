@@ -49,6 +49,7 @@ import { useTourTarget } from '../../components/tour/registry';
 import { loadAiChat, saveAiChat, aiChatHistory, type PersistedAiChatMessage } from '../../lib/aiChat';
 import { MAIN_TOOLS, TOOL_CATEGORIES, isToolReady, type ToolItem } from '../../lib/teacher/toolCatalog';
 import { followUpsFor } from '../../lib/teacher/followUps';
+import { detectAiCard, type AiCard } from '../../lib/teacher/cards';
 import {
   loadAiThreads, saveAiThreads, searchThreads, starredMessages, threadTitle, threadPreview, createThread,
   type AiThread,
@@ -131,6 +132,7 @@ export function AiAssistant() {
   const [showJump, setShowJump] = useState(false);
   const [attach, setAttach] = useState<{ name: string; text: string } | null>(null);
   const [streamSec, setStreamSec] = useState(0);
+  const [rawTextFor, setRawTextFor] = useState<Record<string, boolean>>({});
   const atBottomRef = useRef(true);
   const abortRef = useRef<AbortController | null>(null);
   const stopReqRef = useRef(false);
@@ -844,6 +846,68 @@ export function AiAssistant() {
 
   /* ---------------- رندر پیام‌ها ---------------- */
 
+  /** کارت ساختاریافتهٔ طرح درس/آزمون (فاز ۳) — وقتی پارسر ساختار کافی دید */
+  const renderCard = (card: AiCard) => (
+    <View accessibilityLabel={card.kind === 'lesson' ? 'کارت طرح درس' : 'کارت آزمون'}
+      style={{ borderWidth: 1, borderColor: theme.primary + '40', backgroundColor: theme.card, borderRadius: 16, overflow: 'hidden' }}>
+      <Row gap={7} style={{ backgroundColor: theme.primarySoft, paddingHorizontal: 12, paddingVertical: 9, justifyContent: 'space-between' }}>
+        <Row gap={6}>
+          <Ionicons name={card.kind === 'lesson' ? 'school-outline' : 'clipboard-outline'} size={15} color={theme.primary} />
+          <T size={12} weight="800" color={theme.primary}>{card.kind === 'lesson' ? 'کارت طرح درس' : 'کارت آزمون'}</T>
+        </Row>
+        <T size={10.5} color={theme.subtext} numberOfLines={1} style={{ maxWidth: '55%', textAlign: 'left' }}>{card.title}</T>
+      </Row>
+      <View style={{ padding: 12, gap: 11 }}>
+        {card.kind === 'lesson' ? (
+          card.sections.map((s) => (
+            <View key={s.heading} style={{ gap: 4 }}>
+              <Row gap={6}>
+                <Ionicons name="ellipse" size={7} color={theme.primary} style={{ marginTop: 6 }} />
+                <T size={12} weight="800" color={theme.text}>{s.heading}</T>
+              </Row>
+              {s.lines.map((l, i) => (
+                <T key={i} size={12.5} color={theme.text} style={{ lineHeight: 24, textAlign: 'right' }}>{l}</T>
+              ))}
+            </View>
+          ))
+        ) : (
+          <>
+            {card.questions.map((q, i) => (
+              <View key={`${q.no}-${i}`} style={{ gap: 5, paddingBottom: 9, borderBottomWidth: i < card.questions.length - 1 ? 1 : 0, borderBottomColor: theme.border }}>
+                <Row gap={7} style={{ alignItems: 'flex-start' }}>
+                  <View style={{ minWidth: 24, height: 24, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}>
+                    <T size={11} weight="800" color={theme.primary}>{toFa(q.no)}</T>
+                  </View>
+                  <T size={12.5} color={theme.text} style={{ flex: 1, lineHeight: 23, textAlign: 'right' }}>{q.text}</T>
+                </Row>
+                {q.options.map((o, oi) => (
+                  <T key={oi} size={12} color={theme.subtext} style={{ lineHeight: 22, textAlign: 'right', paddingRight: 30 }}>{o}</T>
+                ))}
+                {(q.answer || q.score) && (
+                  <Row gap={6} style={{ paddingRight: 30, flexWrap: 'wrap' }}>
+                    {!!q.answer && <Pill label={`پاسخ: ${q.answer}`} color={theme.success} bg={theme.success + '1A'} />}
+                    {!!q.score && <Pill label={`بارم: ${toFa(q.score)}`} color={theme.accent} bg={theme.accent + '1A'} />}
+                  </Row>
+                )}
+              </View>
+            ))}
+            {card.noteSections.map((s) => (
+              <View key={s.heading} style={{ gap: 4 }}>
+                <Row gap={6}>
+                  <Ionicons name="ellipse" size={7} color={theme.primary} style={{ marginTop: 6 }} />
+                  <T size={12} weight="800" color={theme.text}>{s.heading}</T>
+                </Row>
+                {s.lines.map((l, i) => (
+                  <T key={i} size={12.5} color={theme.text} style={{ lineHeight: 24, textAlign: 'right' }}>{l}</T>
+                ))}
+              </View>
+            ))}
+          </>
+        )}
+      </View>
+    </View>
+  );
+
   const renderFooter = (m: ChatMsg) => {
     const isApproved = !!m.approved;
     const text = m.text;
@@ -986,7 +1050,28 @@ export function AiAssistant() {
           </Row>
         ) : (
           <>
-            <T size={13.5} color={theme.text} style={{ lineHeight: 26, textAlign: 'right' }} selectable>{stripActionBlocks(m.text)}</T>
+            {(() => {
+              const raw = stripActionBlocks(m.text);
+              const cardable = m.status === 'done' || m.status === 'offline';
+              const card = cardable && !m.infographic && !m.image && !m.kind ? detectAiCard(raw) : null;
+              if (!card) return <T size={13.5} color={theme.text} style={{ lineHeight: 26, textAlign: 'right' }} selectable>{raw}</T>;
+              const showRaw = !!rawTextFor[m.id];
+              return (
+                <View style={{ gap: 7 }}>
+                  {showRaw ? (
+                    <T size={13.5} color={theme.text} style={{ lineHeight: 26, textAlign: 'right' }} selectable>{raw}</T>
+                  ) : renderCard(card)}
+                  <Pressable
+                    onPress={() => setRawTextFor((s) => ({ ...s, [m.id]: !s[m.id] }))}
+                    accessibilityLabel={showRaw ? 'نمایش کارت ساختاریافته' : 'نمایش متن خام پاسخ'}
+                    hitSlop={6}
+                    style={{ alignSelf: 'flex-end', flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
+                    <Ionicons name={showRaw ? 'reader-outline' : 'code-slash-outline'} size={12} color={theme.muted} />
+                    <T size={10.5} weight="700" color={theme.muted}>{showRaw ? 'نمایش کارت ↕' : 'نمایش متن خام'}</T>
+                  </Pressable>
+                </View>
+              );
+            })()}
             {!!m.infographic && (
               <View style={{ gap: 8, marginTop: 3 }}>
                 {(() => {
