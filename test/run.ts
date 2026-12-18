@@ -3583,6 +3583,77 @@ test('هوش‌های دیگر: ذخیره‌سازی کلید در دستگاه
   assert.ok(remote.includes("extraProvider(ek.p)"), 'حلقهٔ extraKeys به ارکستریتور وصل نیست');
 });
 
+test('هوش‌های دیگر: کلید پلتفرم env سرور در runChat به زنجیره وصل است — کلید شخصی مقدم و keyless کنار می‌رود', async () => {
+  const origFetch = (globalThis as any).fetch;
+  const urls: string[] = [];
+  const events: Array<{ t: string; engine?: string }> = [];
+  const sse = (text: string) =>
+    new Response(`data: {"choices":[{"delta":{"content":"${text}"}}]}\n\ndata: [DONE]\n\n`, {
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream' },
+    });
+  try {
+    delete (process as any).env.GEMINI_API_KEYS;
+    delete (process as any).env.GROQ_API_KEYS;
+    (process as any).env.OPENAI_API_KEYS = 'sk-platformAAAAAAAAAAAAAAAA';
+    (process as any).env.DEEPSEEK_API_KEYS = 'sk-platformBBBBBBBBBBBBBBBB';
+    resetKeysFeedCache();
+    (globalThis as any).fetch = async (u: any, init: any) => {
+      const label = `${String(u)} ${JSON.stringify(init?.headers || {})}`;
+      urls.push(label);
+      if (label.includes('keys.json')) return new Response('bad', { status: 500 }); // فید در دسترس نیست → خالی
+      if (label.includes('api.openai.com') && label.includes('sk-user')) return new Response('bad key', { status: 401 });
+      return sse(label.includes('deepseek') ? 'پاسخ DeepSeek' : label.includes('openai') ? 'پاسخ OpenAI' : 'پاسخ کلید ندارد');
+    };
+
+    // ۱) بدون هیچ ورودی extraKeys از کلاینت — فقط env سرور
+    const plain = validateChatRequest({ turns: [{ role: 'user', content: 'سلام' }] });
+    assert.ok(plain.ok);
+    if (!plain.ok) return;
+    await runChat(plain.value, (ev) => events.push(ev as any));
+    assert.ok(urls.some((u) => u.includes('api.openai.com')), 'کلید env سرور باید وارد زنجیره شود');
+    const firstReal = urls.find((u) => !u.includes('keys.json')); // اولین درخواست واقعی مدل (فید کلیدها جدا است)
+    assert.ok(
+      firstReal?.includes('api.openai.com') && firstReal.includes('sk-platformAAAAAAAAAAAAAAAA'),
+      `OpenAI (platform) باید اولین تلاش مدل باشد: ${firstReal?.slice(0, 140)}`,
+    );
+    const done1 = events[events.length - 1];
+    assert.equal(done1.t, 'done', 'باید پاسخ کامل بیاید');
+    assert.equal(done1.engine, 'openai', 'engine باید openai باشد');
+
+    // ۲) کلید شخصی معلم (پنل کلیدها) قبل از کلید پلتفرم امتحان می‌شود
+    urls.length = 0;
+    events.length = 0;
+    const withUser = validateChatRequest({
+      turns: [{ role: 'user', content: 'سلام' }],
+      extraKeys: [{ p: 'openai', k: 'sk-userBBBBBBBBBBBBBBBBBB' }],
+    });
+    assert.ok(withUser.ok);
+    if (!withUser.ok) return;
+    await runChat(withUser.value, (ev) => events.push(ev as any));
+    const openaiCalls = urls.filter((u) => u.includes('api.openai.com'));
+    assert.equal(openaiCalls.length, 2, `کلید شخصی (401) باید به پلتفرم بچرخد: ${openaiCalls.length} درخواست`);
+    assert.ok(openaiCalls[0].includes('sk-user'), 'کلید شخصی باید مقدم باشد');
+    assert.ok(openaiCalls[1].includes('sk-platformAAAAAAAAAAAAAAAA'), 'کلید پلتفرم باید پشتیبان باشد');
+    assert.equal(events[events.length - 1]?.t, 'done', 'پس از چرخش باید پاسخ بیاید');
+
+    // ۳) حالت keyless — کلیدهای پلتفرم افزوده مانند Gemini/Groq کنار می‌روند
+    urls.length = 0;
+    events.length = 0;
+    const keyless = validateChatRequest({ turns: [{ role: 'user', content: 'سلام' }], keyless: true });
+    assert.ok(keyless.ok);
+    if (!keyless.ok) return;
+    await runChat(keyless.value, (ev) => events.push(ev as any));
+    assert.ok(!urls.some((u) => u.includes('api.openai.com') || u.includes('api.deepseek.com')), 'در keyless نباید به هوش افزوده وصل شد');
+    assert.ok(urls.some((u) => u.includes('pollinations')), 'در keyless باید به موتور بدون کلید برود');
+  } finally {
+    (globalThis as any).fetch = origFetch;
+    delete (process as any).env.OPENAI_API_KEYS;
+    delete (process as any).env.DEEPSEEK_API_KEYS;
+    resetKeysFeedCache();
+  }
+});
+
 /* ------------------------------ برنامه هفتگی معلم — نام/پیش‌فرض/متن اطلاع ------------------------------ */
 
 test('برنامه هفتگی: نام جدید در همهٔ منوها، زنگ پیشفرض ۴ و حذف متن اختصاصی‌سازی', () => {

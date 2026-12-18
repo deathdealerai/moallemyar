@@ -9,6 +9,7 @@
 import { askTeacherAI } from '../../lib/teacher/aiRemote';
 import type { EngineName } from '../../lib/teacher/aiErrors';
 import { platformKeys } from './keys';
+import { envExtraKeys, EXTRA_PROVIDERS } from './providers';
 import { rateLimit } from './rateLimit';
 import { validateChatRequest, type ChatRequest } from './validate';
 
@@ -70,10 +71,25 @@ export async function runChat(input: ChatRequest, emit: (ev: SseEvent) => void):
     const geminiKeys = input.keyless ? [] : dedupe(input.userGeminiKey ? [input.userGeminiKey] : [], await platformKeys('gemini'));
     const groqKeys = input.keyless ? [] : dedupe(input.userGroqKey ? [input.userGroqKey] : [], await platformKeys('groq'));
 
+    // هوش‌های افزوده: کلیدهای شخصی معلم اول (پنل کلیدها)، بعد کلیدهای پلتفرم env سرور
+    // (OPENAI_API_KEYS/…) — هرگز وارد باندل نمی‌شوند؛ در حالت keyless مانند Gemini/Groq کنار می‌روند.
+    const platformExtras = input.keyless
+      ? []
+      : EXTRA_PROVIDERS.flatMap((p) => envExtraKeys(p.id).map((k) => ({ p: p.id, k })));
+    const seenExtra = new Set<string>();
+    const extraKeys = [...(input.extraKeys || []), ...platformExtras]
+      .filter((e) => {
+        const id = `${e.p}|${e.k}`;
+        if (seenExtra.has(id)) return false;
+        seenExtra.add(id);
+        return true;
+      })
+      .slice(0, 12);
+
     const res = await askTeacherAI(input.turns, {
       apiKeys: geminiKeys,
       groqKeys,
-      ...(input.extraKeys && input.extraKeys.length ? { extraKeys: input.extraKeys } : {}),
+      ...(extraKeys.length ? { extraKeys } : {}),
       ...(input.system ? { systemPrompt: input.system } : {}),
       onDelta: (full) => emit({ t: 'delta', text: full }),
     });
