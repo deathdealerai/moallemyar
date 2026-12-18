@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import chatHandler from '../api/ai/chat';
 import analyzeHandler from '../api/ai/analyze';
+import importHandler from '../api/ai/import';
 import imgHandler from '../api/img';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -144,12 +145,13 @@ createServer(async (req, res) => {
         await imgHandler(req, res); // خودش بدنه را میخواند (قرارداد node خام)
         return;
       }
-      if (url === '/api/ai/chat' || url === '/api/ai/analyze') {
+      if (url === '/api/ai/chat' || url === '/api/ai/analyze' || url === '/api/ai/import') {
         const body = await readBody(req);
         const shim = adaptRes(res);
         const fakeReq = { method: req.method, headers: req.headers, body };
         if (url === '/api/ai/chat') await chatHandler(fakeReq as any, shim);
-        else await analyzeHandler(fakeReq as any, shim);
+        else if (url === '/api/ai/analyze') await analyzeHandler(fakeReq as any, shim);
+        else await importHandler(fakeReq as any, shim);
         return;
       }
       res.statusCode = 404;

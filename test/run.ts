@@ -13,7 +13,7 @@ import { matchPages, matchFields, normalizeFa, PAGES } from '../lib/searchIndex'
 import { TOUR_STEPS, GUIDES, TOUR_SECTIONS } from '../lib/tour';
 import { studentAttendanceHistory } from '../lib/domain/attendance';
 import { migrate } from '../lib/model/migrate';
-import { parseStudentGrid, detectFamilyFirstFromData } from '../lib/smartParse';
+import { parseStudentGrid, detectFamilyFirstFromData, rowsToStudents } from '../lib/smartParse';
 import { mergeImportedStudents, mergeSummary, identityKeys } from '../lib/domain/students';
 import { clearedSampleData } from '../lib/domain/sampleData';
 import { seed } from '../lib/model/seed';
@@ -3500,6 +3500,148 @@ test('فاز ۶: PDF فارسی — هگز+ToUnicode، تبدیل ترتیب ب�
   // stream باینری با کلمه BT (شبیه فونت TrueType) نباید بهعنوان متن حساب شود
   const bin = extractText(buildBinaryFontPdf(), 'font.pdf', 'application/pdf');
   assert.ok(!bin.ok && bin.code === 'no-text', 'باینری فونت نباید متنِ قابل استخراج باشد');
+});
+
+/* ---------------- ورود اطلاعات دانش‌آموزان از PDF / عکس ---------------- */
+
+test('ورود از سند: پاکسازی CSV خروجی مدل (فنس، جملات اضافه، NO_STUDENTS، سرستون تنها)', async () => {
+  const { normalizeStudentsCsv } = await import('../server/ai/studentsDoc');
+
+  const fenced = '```csv\nنام,نام خانوادگی,کد ملی\nعلی,رضایی,1234567890\n```';
+  assert.equal(
+    normalizeStudentsCsv(fenced),
+    'نام,نام خانوادگی,کد ملی\nعلی,رضایی,1234567890',
+    'فنس کد باید حذف و CSV نگه داشته شود',
+  );
+
+  const prose = 'این فهرست کلاس است:\nنام,نام خانوادگی\nمهدی,علمدارلو\nامیدوارم مفید باشد';
+  assert.equal(normalizeStudentsCsv(prose), 'نام,نام خانوادگی\nمهدی,علمدارلو', 'جملات اضافهٔ قبل/بعد باید حذف شوند');
+
+  assert.equal(normalizeStudentsCsv('NO_STUDENTS'), null, 'NO_STUDENTS باید null شود');
+  assert.equal(normalizeStudentsCsv('این سند فهرست دانش‌آموز نیست.'), null, 'متن آزاد بدون جدول باید null شود');
+  assert.equal(normalizeStudentsCsv('نام,نام خانوادگی,نام پدر'), null, 'سرستون بدون ردیف داده نباید فهرست حساب شود');
+  assert.equal(normalizeStudentsCsv(''), null, 'ورودی خالی باید null شود');
+});
+
+test('ورود از سند: CSV تبدیل‌شده مستقیم وارد همان خط لولهٔ دانش‌آموز میشود', () => {
+  const csv = [
+    'نام,نام خانوادگی,نام پدر,کد ملی,تلفن,تاریخ تولد',
+    'علی,رضایی,احمد,1234567890,09121234567,1403/01/15',
+    'سارا,محمدی,رضا,9876543210,09351112233,1402/05/20',
+  ].join('\n');
+  const grid = csv.split('\n').map((l) => l.split(','));
+  const students = rowsToStudents(grid);
+  assert.equal(students.length, 2, 'هر ردیف باید یک دانش‌آموز شود');
+  assert.equal(students[0].name, 'علی رضایی', 'نام باید «نام + نام خانوادگی» ساخته شود');
+  assert.equal(students[0].nationalId, '1234567890', 'کد ملی باید بماند');
+  assert.equal(students[1].name, 'سارا محمدی', 'ردیف دوم هم باید درست شود');
+});
+
+test('ورود از سند: handler /api/ai/import — 405/400، عکس با inlineData، و PDF متنی', async () => {
+  const { default: importHandler } = await import('../api/ai/import');
+  const origFetch = (globalThis as any).fetch;
+  const origEnv = process.env.GEMINI_API_KEYS;
+  const mkRes = () => {
+    const r: any = {
+      statusCode: 200, headers: {} as Record<string, string>, body: undefined,
+      status(c: number) { r.statusCode = c; return r; }, json(p: unknown) { r.body = p; },
+      setHeader(k: string, v: string) { r.headers[k] = v; },
+    };
+    return r;
+  };
+  const CSV =
+    'نام,نام خانوادگی,نام پدر,کد ملی,تلفن,تاریخ تولد\n' +
+    'علی,رضایی,احمد,1234567890,09121234567,1403/01/15\n' +
+    'سارا,محمدی,رضا,9876543210,09351112233,1402/05/20';
+  try {
+    resetRateLimit();
+    let res = mkRes();
+    await importHandler({ method: 'GET', headers: {} }, res);
+    assert.equal(res.statusCode, 405, 'GET باید 405 بدهد');
+
+    res = mkRes();
+    await importHandler({ method: 'POST', body: { fileName: 'x.pdf' }, headers: {} }, res);
+    assert.equal(res.statusCode, 400, 'بدون data باید 400 بدهد');
+
+    res = mkRes();
+    await importHandler({ method: 'POST', body: { fileName: 'a.docx', mime: 'application/msword', data: 'AAAA' }, headers: {} }, res);
+    assert.equal(res.statusCode, 400, 'غیر PDF/عکس باید 400 بدهد');
+    assert.ok(String((res.body as any)?.message || '').includes('PDF'), 'پیام باید مسیر PDF/عکس را توضیح دهد');
+
+    res = mkRes();
+    const fakePdf = Buffer.from('definitely-not-a-pdf-content').toString('base64');
+    await importHandler({ method: 'POST', body: { fileName: 'x.pdf', mime: 'application/pdf', data: fakePdf }, headers: {} }, res);
+    assert.equal(res.statusCode, 400, 'PDF خراب باید 400 بدهد');
+    assert.ok(String((res.body as any)?.message || '').length > 10, 'پیام استخراج باید فارسی و صادقانه باشد');
+
+    // بدون هیچ کلیدی: عکس باید صادقانه «کلید لازم است» بگوید
+    delete process.env.GEMINI_API_KEYS;
+    resetKeysFeedCache();
+    (globalThis as any).fetch = async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    resetRateLimit();
+    res = mkRes();
+    await importHandler({ method: 'POST', body: { fileName: 'p.png', mime: 'image/png', data: Buffer.from('x').toString('base64') }, headers: {} }, res);
+    assert.equal(res.statusCode, 400, 'بدون کلید باید 400 بدهد');
+    assert.equal((res.body as any)?.code, 'key', 'کد خطا باید key باشد');
+    assert.ok(String((res.body as any)?.message || '').includes('کلید'), 'پیام باید نیاز به کلید را بگوید');
+
+    // عکس سالم با کلید پلتفرم: درخواست باید inlineData تصویر + پرامپت CSV داشته باشد
+    process.env.GEMINI_API_KEYS = 'AIzaSyDummyKeyForImportTest1';
+    resetKeysFeedCache();
+    let sawImageReq: any = null;
+    (globalThis as any).fetch = async (url: any, init?: any) => {
+      if (String(url).includes(':generateContent')) {
+        sawImageReq = JSON.parse(String(init?.body || '{}'));
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '```csv\n' + CSV + '\n```' }] } }] }), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ models: [{ name: 'models/gemini-flash-lite-latest' }] }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      });
+    };
+    resetRateLimit();
+    res = mkRes();
+    await importHandler({ method: 'POST', body: { fileName: 'list.png', mime: 'image/png', data: Buffer.from('fakepng').toString('base64') }, headers: {} }, res);
+    assert.equal(res.statusCode, 200, 'عکس سالم باید 200 بدهد');
+    const imgBody = res.body as any;
+    assert.equal(imgBody.ok, true);
+    assert.equal(imgBody.source, 'image', 'منبع باید image باشد');
+    assert.ok(String(imgBody.csv || '').includes('علی,رضایی'), 'CSV باید به دست برسد');
+    const parts = sawImageReq?.contents?.[0]?.parts || [];
+    assert.ok(
+      parts.some((p: any) => p.inlineData?.mimeType === 'image/png' && typeof p.inlineData?.data === 'string'),
+      'inlineData تصویر باید در درخواست Gemini باشد',
+    );
+    const sys = String(sawImageReq?.systemInstruction?.parts?.[0]?.text || '');
+    assert.ok(sys.includes('نام,نام خانوادگی'), 'پرامپت باید سرستون فارسی CSV داشته باشد');
+
+    // PDF متنی: extractText + تبدیل با همان زنجیرهٔ موتورها
+    (globalThis as any).fetch = async (url: any) => {
+      if (String(url).includes(':generateContent')) {
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: CSV }] } }] }), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ models: [{ name: 'models/gemini-flash-lite-latest' }] }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      });
+    };
+    resetRateLimit();
+    res = mkRes();
+    const studentPdf = Buffer.from(buildAnalyzePdf('(Ali Rezaei 1234567890) Tj')).toString('base64');
+    await importHandler({ method: 'POST', body: { fileName: 'list.pdf', mime: 'application/pdf', data: studentPdf }, headers: {} }, res);
+    assert.equal(res.statusCode, 200, 'PDF متنی سالم باید 200 بدهد');
+    const pdfBody = res.body as any;
+    assert.equal(pdfBody.ok, true);
+    assert.equal(pdfBody.source, 'pdf', 'منبع باید pdf باشد');
+    assert.ok(String(pdfBody.csv || '').includes('سارا,محمدی'), 'CSV تبدیل‌شده باید برگردد');
+  } finally {
+    (globalThis as any).fetch = origFetch;
+    if (origEnv === undefined) delete process.env.GEMINI_API_KEYS;
+    else process.env.GEMINI_API_KEYS = origEnv;
+    resetKeysFeedCache();
+  }
 });
 
 test('فاز ۶: handler /api/ai/analyze — 405/400، استخراج و جریان SSE سالم', async () => {

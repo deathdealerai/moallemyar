@@ -201,3 +201,62 @@ export async function analyzeAI(opts: AnalyzeOpts): Promise<AskAiResult> {
     opts.signal?.removeEventListener('abort', onAbort);
   }
 }
+
+export type ImportStudentsOpts = {
+  fileName: string;
+  mime: string;
+  /** base64 محتوای PDF یا عکس — سقف ۷۰۰KB */
+  data: string;
+  userGeminiKey?: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+};
+
+export type ImportStudentsResult =
+  | { ok: true; csv: string; source: 'pdf' | 'image'; engine?: string; model?: string }
+  | RemoteErr;
+
+const IMPORT_PATH = '/api/ai/import';
+
+/** ورود فهرست دانش‌آموزان از PDF/عکس از طریق /api/ai/import — پاسخ JSON با csv آماده */
+export async function importStudentsAI(opts: ImportStudentsOpts): Promise<ImportStudentsResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 150_000);
+  const onAbort = () => controller.abort();
+  opts.signal?.addEventListener('abort', onAbort);
+
+  try {
+    const res = await fetch(IMPORT_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileName: opts.fileName,
+        mime: opts.mime,
+        data: opts.data,
+        ...(opts.userGeminiKey ? { userGeminiKey: opts.userGeminiKey } : {}),
+      }),
+      signal: controller.signal,
+    });
+    let payload: any = null;
+    try {
+      payload = await res.json();
+    } catch {
+      /* پاسخ غیر JSON */
+    }
+    if (payload && payload.ok === true && typeof payload.csv === 'string' && payload.csv.trim()) {
+      return {
+        ok: true,
+        csv: payload.csv,
+        source: payload.source === 'image' ? 'image' : 'pdf',
+        ...(typeof payload.engine === 'string' ? { engine: payload.engine } : {}),
+        ...(typeof payload.model === 'string' ? { model: payload.model } : {}),
+      };
+    }
+    return errFromPayload(res.status, payload);
+  } catch {
+    return { ok: false, code: 'network', message: remoteErrorFa('network') };
+  } finally {
+    clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', onAbort);
+  }
+}

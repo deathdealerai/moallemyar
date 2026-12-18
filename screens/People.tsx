@@ -8,7 +8,8 @@ import { DateField } from '../components/Fields';
 import { openExternalUrl } from '../lib/security/urls';
 import { useStore, uid, Student, StudentRecord, StudentRecordType, RECORD_META, STUDENT_FLAGS, StudentFlags, DatedNote, SchoolClass } from '../lib/store';
 import { toFa, todayJalali, jalaliKey, formatJalali } from '../lib/persian';
-import { ParsedStudent, pickStudentsFile } from '../lib/csv';
+import { ParsedStudent, pickStudentsFile, csvTextToGrid, rowsToStudents } from '../lib/csv';
+import { importStudentsAI } from '../lib/teacher/aiClient';
 import { parseStudentGrid, ROLE_LABEL, ColRole } from '../lib/smartParse';
 import { addClass, updateClass, renameClassReferences } from '../lib/domain/classes';
 import { useUndo } from '../components/kit/snackbar';
@@ -188,13 +189,34 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
       const res = await pickStudentsFile();
       if (res.error === 'cancel') return;
       if (res.error === 'too-large') {
-        setIErr('حجم فایل بیش از ۲۰ مگابایت است. فایل کوچک‌تری انتخاب کنید.');
+        setIErr('حجم فایل بیش از حد مجاز است (عکس تا ۲۰ مگابایت و PDF تا ۷۰۰ کیلوبایت). فایل کوچک‌تری انتخاب کنید.');
         setIGrid([]); setIOpen(true); return;
       }
       if (res.error === 'read') { setIErr('فایل خوانده نشد. لطفاً فایل را دوباره انتخاب کنید.'); setIGrid([]); setIOpen(true); return; }
       if (res.error === 'unsupported') {
-        setIErr('فقط فایل‌های XLSX و CSV برای ورود فهرست دانش‌آموزان پذیرفته می‌شوند؛ PDF، Word و تصویر ورودی نیستند.');
+        setIErr('فقط XLSX، CSV، PDF و عکس متن (PNG/JPEG/WebP) برای ورود فهرست دانش‌آموزان پذیرفته می‌شوند؛ Word و فایل دیگر ورودی نیستند.');
         setIGrid([]); setIOpen(true); return;
+      }
+      // PDF / عکس: خواندن متن سمت سرور (استخراج PDF یا خواندن تصویر) و تبدیل به فهرست
+      if (res.upload) {
+        const out = await importStudentsAI({ fileName: res.upload.fileName, mime: res.upload.mime, data: res.upload.data });
+        if (!out.ok) {
+          setIErr(out.message || 'سند خوانده نشد؛ دوباره تلاش کن.');
+          setIGrid([]); setIOpen(true); return;
+        }
+        const grid = csvTextToGrid(out.csv);
+        const students = rowsToStudents(grid);
+        if (!students.length) {
+          setIErr('در این سند دانش‌آموزی شناسایی نشد. سند باید فهرست کلاس با نام دانش‌آموزان باشد.');
+          setIGrid([]); setIOpen(true); return;
+        }
+        setIFamilyFirst(false);
+        setIFamTouched(false);
+        setIOverrides({});
+        setIEditCol(null);
+        setIGrid(grid);
+        setIOpen(true);
+        return;
       }
       if (!res.students.length) {
         setIErr('در این فایل دانش‌آموزی شناسایی نشد. ستون‌ها می‌توانند «نام»، «نام خانوادگی»، «نام پدر»، «کد ملی»، «تلفن» و «تاریخ تولد» باشند.');
