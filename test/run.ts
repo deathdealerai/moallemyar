@@ -94,7 +94,8 @@ import { runChat } from '../server/ai/orchestrator';
 import chatHandler from '../api/ai/chat';
 
 /* ---- فاز ۲: بازطراحی UI — کاتالوگ ابزار، ادامهٔ پیشنهادی، چند گفتگو ---- */
-import { MAIN_TOOLS, TOOL_CATEGORIES, isToolReady, toolById } from '../lib/teacher/toolCatalog';
+import { MAIN_TOOLS, TOOL_CATEGORIES, isToolReady, toolById, RELEASED_PHASE } from '../lib/teacher/toolCatalog';
+import { buildClassContext, CONTEXT_MAX_CHARS } from '../lib/teacher/context';
 import { followUpsFor } from '../lib/teacher/followUps';
 import {
   loadAiThreads, searchThreads, starredMessages, threadTitle, threadPreview, sanitizeThreads, createThread,
@@ -3064,8 +3065,8 @@ test('فاز ۲: کاتالوگ ابزار — ۴ ابزار اصلی، شش د�
   for (const t of MAIN_TOOLS) assert.ok(ids.has(t.id), `${t.id} داخل دسته‌ها نیست`);
   assert.ok((toolById('a-lesson-plan')?.title || '').includes('طرح درس'));
   assert.equal(toolById('does-not-exist'), null);
-  // E و F آماده نیستند تا دکمهٔ بی‌کارکرد ساخته نشود
-  assert.ok(!isToolReady(TOOL_CATEGORIES[4].items[0]), 'ابزار فاز ۵ نباید فعال باشد');
+  // E از فاز ۵ آزاد شد؛ F هنوز جامعه نیست تا دکمهٔ بی‌کارکرد ساخته نشود
+  assert.ok(isToolReady(TOOL_CATEGORIES[4].items[0]), 'ابزار فاز ۵ باید آزاد شده باشد');
   assert.ok(!isToolReady(TOOL_CATEGORIES[5].items[0]), 'ابزار فاز ۶ نباید فعال باشد');
 });
 
@@ -3340,6 +3341,44 @@ test('فاز ۴: قالب‌های ساختاریافتهٔ C/D و دکمهٔ چ
   assert.ok(src.includes('cardPrint'), 'ماژول چاپ کارت وارد نشده');
   assert.ok(src.includes('cardKindInfo'), 'برچسب نوع کارت (کاربرگ/سند) نمایش داده نمی‌شود');
   assert.ok(src.includes('detectAiCard(raw, m.prompt)'), 'تشخیص نوع کارت به پرامپت وصل نیست');
+});
+
+/* ------------------------------ فاز ۵ — زمینه‌سازی کلاس و ابزارهای E ------------------------------ */
+
+test('فاز ۵: زمینه‌سازی کلاس — بدون نام دانش‌آموز، برش مرتبط و سقف کاراکتر', () => {
+  const classes = [{ id: 'c1', name: '۷/الف', students: [{ id: 's1', name: 'علی رضایی' }, { id: 's2', name: 'زهرا محمدی' }] }];
+  const attendance: Record<string, Record<string, Record<string, string>>> = {};
+  for (let i = 1; i <= 14; i++) {
+    const d = `1405-09-${String(i).padStart(2, '0')}`;
+    attendance[d] = i <= 3 ? { c1: { s1: 'absent', s2: 'present' } } : { c1: { s1: 'present', s2: 'present' } };
+  }
+  const grades = [
+    { id: 'g1', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'numeric' as const, value: '9', dateKey: '1405-09-01' },
+    { id: 'g2', studentId: 's2', classId: 'c1', subject: 'ریاضی', kind: 'numeric' as const, value: '10', dateKey: '1405-09-01' },
+    { id: 'g3', studentId: 's1', classId: 'c1', subject: 'علوم', kind: 'numeric' as const, value: '18', dateKey: '1405-09-02' },
+  ];
+  const ctx = buildClassContext({ classes, attendance, grades });
+  assert.ok(!ctx.includes('علی رضایی') && !ctx.includes('زهرا محمدی'), 'نام دانش‌آموز نباید در زمینه بیاید');
+  assert.ok(ctx.includes('شاگرد'), 'کد جایگزین «شاگرد N» بیاید');
+  assert.ok(ctx.includes('غیبت'), 'آمار غیبت بیاید');
+  assert.ok(ctx.includes('ریاضی'), 'دروس با افت بیاید');
+  assert.ok(ctx.includes('۷/الف'), 'نام کلاس بیاید');
+  assert.ok(ctx.length <= CONTEXT_MAX_CHARS, 'سقف پیش‌فرض رعایت شود');
+  assert.equal(buildClassContext({}), '', 'بدون داده، زمینه خالی باشد');
+  const tiny = buildClassContext({ classes }, { maxChars: 20 });
+  assert.ok(tiny.length <= 20, 'سقف سفارشی رعایت شود');
+  // فقط برش مرتبط: رشته‌های طولانی store نباید عیناً کپی شوند
+  assert.ok(!ctx.includes('nationalId') && !ctx.includes('parentPhone'), 'ستون‌های حساس پخش نشوند');
+});
+
+test('فاز ۵: ابزار E آزاد، F هنوز جامعه، و زمینه در applyTool پیوست می‌شود', () => {
+  assert.equal(RELEASED_PHASE, 5, 'فاز رسیده باید ۵ باشد');
+  assert.ok(isToolReady(toolById('e-attendance')!), 'ابزار E باید آزاد باشد');
+  assert.ok(!isToolReady(toolById('f-summarize')!), 'ابزار F هنوز جامعه نباشد');
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('buildClassContext'), 'پیوست زمینه به صفحه وصل نیست');
+  assert.ok(src.includes('tool.phase === 5'), 'شرط زمینه برای ابزارهای E نیست');
+  assert.ok(src.includes('بدون نام دانش‌آموز'), 'پیام ناشناس‌سازی زمینه نیست');
 });
 
 void (async () => {

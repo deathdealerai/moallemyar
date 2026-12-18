@@ -49,6 +49,7 @@ import { useTourTarget } from '../../components/tour/registry';
 import { loadAiChat, saveAiChat, aiChatHistory, type PersistedAiChatMessage } from '../../lib/aiChat';
 import { MAIN_TOOLS, TOOL_CATEGORIES, isToolReady, type ToolItem } from '../../lib/teacher/toolCatalog';
 import { followUpsFor } from '../../lib/teacher/followUps';
+import { buildClassContext } from '../../lib/teacher/context';
 import { detectAiCard, type AiCard, type SectionKind } from '../../lib/teacher/cards';
 import { printCard } from '../../lib/teacher/cardPrint';
 import {
@@ -513,7 +514,8 @@ export function AiAssistant() {
     setRenameDraft('');
   };
 
-  /** کارت/آیتم ابزار: پرامپت قالبی در کامپونر می‌نشیند تا معلم ویرایشش کند و بفرستد */
+  /** کارت/آیتم ابزار: پرامپت قالبی در کامپونر می‌نشیند تا معلم ویرایشش کند و بفرستد.
+   * ابزارهای E (تحلیل کلاس): زمینهٔ مرتبط store به‌صورت ناشناس پیوست می‌شود (فاز ۵). */
   const applyTool = (tool: ToolItem) => {
     if (locked()) { flash('اول اجازه بده پاسخ تمام شود.'); return; }
     if (input.trim()) {
@@ -523,9 +525,24 @@ export function AiAssistant() {
       flash('اول متن فعلی را بفرست یا پاک کن تا پرامپت قالبی جایگزین شود.');
       return;
     }
-    setInput(tool.template);
     setToolsOpen(false);
     setHistoryOpen(false);
+    if (tool.phase === 5) {
+      const ctx = buildClassContext({
+        classes: data.classes,
+        attendance: data.attendance,
+        grades: data.grades,
+      });
+      if (ctx) {
+        setInput(`${tool.template}\n\n— زمینهٔ کلاس (بدون نام دانش‌آموز) —\n${ctx}`);
+        flash('داده‌های کلاس بدون نام دانش‌آموز پیوست شد ✓');
+      } else {
+        setInput(tool.template);
+        flash('داده‌ای برای زمینه پیدا نشد؛ خودت بنویس یا اول داده ثبت کن.');
+      }
+      return;
+    }
+    setInput(tool.template);
   };
 
   const toggleStar = (id: string) => {
