@@ -7,12 +7,15 @@
  * خامی به موتورها نمی‌رسد و سقف‌ها از سمت سرور تحمیل می‌شوند.
  */
 import type { ChatTurn } from '../../lib/teacher/aiErrors';
+import { isExtraProviderId } from '../../lib/teacher/extraProviders';
 
 export type ChatRequest = {
   turns: ChatTurn[];
   system?: string;
   userGeminiKey?: string;
   userGroqKey?: string;
+  /** کلیدهای ارائه‌دهندههای افزودهٔ کاربر (پنل «هوش‌های دیگر») */
+  extraKeys?: Array<{ p: string; k: string }>;
   keyless?: boolean;
 };
 
@@ -28,6 +31,8 @@ export const LIMITS = {
 const ROLES = new Set(['system', 'user', 'assistant']);
 /** شکل ظاهری کلیدهای مجاز: Google (AIza…/AQ.…) یا Groq (gsk_…) — چیز دیگری پذیرفته نمی‌شود */
 const KEY_RE = /^(AIza[\w-]{12,}|AQ\.[\w-]{16,}|gsk_[\w-]{10,})$/;
+/** کلید ارائه‌دهندههای افزوده (OpenAI/DeepSeek با sk- و Mistral بدون پیشوند خاص) */
+const EXTRA_KEY_RE = /^[\w-]{16,150}$/;
 
 export function checkKey(v: unknown, field: string, errors: string[]): string | undefined {
   if (v === undefined || v === null || v === '') return undefined;
@@ -83,7 +88,38 @@ export function validateChatRequest(body: unknown): ValidateResult {
   const userGroqKey = checkKey(b.userGroqKey, 'userGroqKey', errors);
   const keyless = b.keyless === true;
 
+  let extraKeys: Array<{ p: string; k: string }> | undefined;
+  if (b.extraKeys !== undefined && b.extraKeys !== null) {
+    if (!Array.isArray(b.extraKeys) || b.extraKeys.length > 4) {
+      errors.push('extraKeys: حداکثر ۴ مورد مجاز است');
+    } else {
+      for (let i = 0; i < b.extraKeys.length; i++) {
+        const e = b.extraKeys[i] as Record<string, unknown> | null;
+        if (!e || typeof e !== 'object') {
+          errors.push(`extraKeys[${i}]: نامعتبر`);
+          continue;
+        }
+        if (!isExtraProviderId(e.p)) {
+          errors.push(`extraKeys[${i}].p: ارائه‌دهنده ناشناخته`);
+          continue;
+        }
+        if (typeof e.k !== 'string' || !EXTRA_KEY_RE.test(e.k.trim())) {
+          errors.push(`extraKeys[${i}].k: کلید نامعتبر`);
+          continue;
+        }
+        (extraKeys ||= []).push({ p: e.p as string, k: e.k.trim() });
+      }
+    }
+  }
+
   if (errors.length) return { ok: false, errors };
-  const value: ChatRequest = { turns, ...(system ? { system } : {}), ...(userGeminiKey ? { userGeminiKey } : {}), ...(userGroqKey ? { userGroqKey } : {}), keyless };
+  const value: ChatRequest = {
+    turns,
+    ...(system ? { system } : {}),
+    ...(userGeminiKey ? { userGeminiKey } : {}),
+    ...(userGroqKey ? { userGroqKey } : {}),
+    ...(extraKeys && extraKeys.length ? { extraKeys } : {}),
+    keyless,
+  };
   return { ok: true, value };
 }

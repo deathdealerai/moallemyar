@@ -73,6 +73,7 @@ export async function runChat(input: ChatRequest, emit: (ev: SseEvent) => void):
     const res = await askTeacherAI(input.turns, {
       apiKeys: geminiKeys,
       groqKeys,
+      ...(input.extraKeys && input.extraKeys.length ? { extraKeys: input.extraKeys } : {}),
       ...(input.system ? { systemPrompt: input.system } : {}),
       onDelta: (full) => emit({ t: 'delta', text: full }),
     });

@@ -175,3 +175,88 @@ export function setGeminiModel(model: string | null) {
 export function clearGeminiModel() {
   setGeminiModel(null);
 }
+
+/* ---------------- هوش‌های دیگر (OpenAI/DeepSeek/Mistral) ----------------
+ * کلیدهای ارائه‌دهندههای افزوده — فقط روی همین دستگاه (localStorage)،
+ * با همان الگوی کلیدهای شخصی Gemini؛ هرگز وارد باندل/سرور نمی‌شوند.
+ */
+
+const LS_EXTRA = 'moallemyar.aikeys.extra.v1';
+const EXTRA_IDS = ['openai', 'deepseek', 'mistral'] as const;
+export type ExtraKeyProviderId = (typeof EXTRA_IDS)[number];
+
+export const EXTRA_PROVIDER_IDS: readonly ExtraKeyProviderId[] = EXTRA_IDS;
+
+let memExtra: Record<string, string[]> | null = null;
+
+function loadExtra(): Record<string, string[]> {
+  if (memExtra) return memExtra;
+  let map: Record<string, string[]> = {};
+  try {
+    const raw = lsGet(LS_EXTRA);
+    const j = raw ? JSON.parse(raw) : null;
+    if (j && typeof j === 'object') {
+      for (const id of EXTRA_IDS) {
+        const list = Array.isArray((j as any)[id]) ? (j as any)[id] : [];
+        map[id] = list.map((k: unknown) => String(k || '').trim()).filter(Boolean).slice(0, 10);
+      }
+    }
+  } catch {
+    map = {};
+  }
+  memExtra = map;
+  return memExtra;
+}
+
+function saveExtra(map: Record<string, string[]>) {
+  memExtra = map;
+  lsSet(LS_EXTRA, JSON.stringify(map));
+}
+
+/** شکل ظاهری کلید هر ارائه‌دهنده (OpenAI/DeepSeek: sk-…؛ Mistral: بلند بدون پیشوند خاص) */
+export function looksLikeExtraKey(provider: string, key: string): boolean {
+  const k = (key || '').trim();
+  if (provider === 'openai' || provider === 'deepseek') return /^sk-[\w-]{16,}$/.test(k);
+  if (provider === 'mistral') return /^[A-Za-z0-9_-]{20,}$/.test(k) && !/^sk-/.test(k);
+  return false;
+}
+
+export function getExtraKeys(provider: string): string[] {
+  return [...(loadExtra()[provider] || [])];
+}
+
+/** افزودن کلید — false یعنی تکراری یا شکل نامعتبر */
+export function addExtraKey(provider: string, key: string): boolean {
+  const k = (key || '').trim();
+  if (!EXTRA_IDS.includes(provider as ExtraKeyProviderId)) return false;
+  if (!looksLikeExtraKey(provider, k)) return false;
+  const map = { ...loadExtra() };
+  const list = [...(map[provider] || [])];
+  if (list.includes(k)) return false;
+  list.push(k);
+  map[provider] = list;
+  saveExtra(map);
+  return true;
+}
+
+export function removeExtraKey(provider: string, key: string) {
+  const map = { ...loadExtra() };
+  map[provider] = (map[provider] || []).filter((x) => x !== key);
+  saveExtra(map);
+}
+
+/** اولین کلید سالم هر ارائه‌دهنده برای ارسال با درخواست چت */
+export function extraKeyPools(): Record<string, string> {
+  const out: Record<string, string> = {};
+  const map = loadExtra();
+  for (const id of EXTRA_IDS) {
+    const first = (map[id] || [])[0];
+    if (first) out[id] = first;
+  }
+  return out;
+}
+
+/** فقط برای تست‌ها */
+export function resetExtraKeyMem() {
+  memExtra = null;
+}

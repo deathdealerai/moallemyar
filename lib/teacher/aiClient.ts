@@ -21,6 +21,8 @@ export type AskAiOpts = {
   userGroqKey?: string;
   /** حالت «بدون کلید»: موتور بدون کلید سرور (همان رفتار قبلی «ادامه بدون کلید») */
   keyless?: boolean;
+  /** کلیدهای «هوش‌های دیگر» کاربر: { openai: 'sk-…', deepseek: 'sk-…', mistral: '…' } */
+  extraKeys?: Record<string, string>;
   onDelta?: (full: string) => void;
   signal?: AbortSignal;
   timeoutMs?: number;
@@ -134,6 +136,13 @@ export async function askAI(turns: ChatTurn[], opts: AskAiOpts = {}): Promise<As
         ...(opts.systemPrompt ? { system: opts.systemPrompt } : {}),
         ...(opts.userGeminiKey ? { userGeminiKey: opts.userGeminiKey } : {}),
         ...(opts.userGroqKey ? { userGroqKey: opts.userGroqKey } : {}),
+        ...(opts.extraKeys && Object.keys(opts.extraKeys).length
+          ? {
+              extraKeys: Object.entries(opts.extraKeys)
+                .filter(([p, k]) => p && typeof k === 'string' && k)
+                .map(([p, k]) => ({ p, k })),
+            }
+          : {}),
         ...(opts.keyless ? { keyless: true } : {}),
       }),
       signal: controller.signal,

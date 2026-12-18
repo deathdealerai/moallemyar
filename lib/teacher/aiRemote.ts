@@ -14,6 +14,7 @@ import { getGeminiModel, setGeminiModel, geminiKeyPool, keyTail, isGeminiKeyElig
 import { isGroqKeyEligible, markGroqKeyLimit, markGroqKeyBad, groqKeyState } from './groqKey';
 import { remoteErrorFa } from './aiErrors';
 import type { ChatTurn, RemoteOk, RemoteErr, RemoteResult, EngineName } from './aiErrors';
+import { extraProvider, type ExtraProvider } from './extraProviders';
 /** انواع/پیام‌های مشترک — از ماژول جداگانه بازصادر می‌شوند تا کلاینت هرگز این ماژول (با دامنه‌های خارجی) را نکشد */
 export { remoteErrorFa } from './aiErrors';
 export type { ChatTurn, RemoteOk, RemoteErr, RemoteResult, EngineName } from './aiErrors';
@@ -522,6 +523,103 @@ export async function askGroqWithKeys(
 
 /* ---------------- هماهنگ‌کننده: زنجیرهٔ چندموتوره — کار معلم هرگز متوقف نمی‌شود ---------------- */
 
+/* ---------------- هوش‌های افزوده: OpenAI-compatible (OpenAI/DeepSeek/Mistral) ---------------- */
+
+/**
+ * دامنههای API فقط سمت سرور (همین ماژول هرگز وارد باندل کلاینت نمیشود —
+ * فایل lib/teacher/extraProviders فقط برچسب/شناسه برای UI است).
+ */
+const EXTRA_BASES: Record<string, string> = {
+  openai: 'https://api.openai.com/v1',
+  deepseek: 'https://api.deepseek.com/v1',
+  mistral: 'https://api.mistral.ai/v1',
+};
+
+export type ExtraProviderResult = RemoteResult & { modelUsed?: string; keyTail?: string };
+
+/**
+ * یک کلید از ارائه‌دهندهٔ افزوده را روی مدل‌هایش امتحان می‌کند (سازگار با OpenAI).
+ * جریان SSE با همان parseSseData؛ خطای کلید/سهمیه صادقانه برمی‌گردد تا زنجیره تصمیم بگیرد.
+ */
+export async function askOpenAIStyle(
+  provider: ExtraProvider,
+  apiKey: string,
+  turns: ChatTurn[],
+  opts: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; systemPrompt?: string },
+): Promise<ExtraProviderResult> {
+  const stream = !!opts.onDelta;
+  const messages = [{ role: 'system' as const, content: opts.systemPrompt ?? AI_SYSTEM_PROMPT }, ...turns.filter((t) => t.role !== 'system')];
+  const base = EXTRA_BASES[provider.id];
+  if (!base) return { ok: false, code: 'unknown', message: 'ارائه‌دهندهٔ ناشناخته است.' };
+
+  for (const model of provider.models) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 60_000);
+    const onAbort = () => controller.abort();
+    opts.signal?.addEventListener('abort', onAbort);
+    try {
+      const res = await fetch(`${base}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({ model, messages, stream }),
+        signal: controller.signal,
+      });
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, code: 'key', message: `کلید ${provider.label} معتبر نیست؛ کلید را اصلاح یا حذف کن.` };
+      }
+      if (res.status === 429) {
+        const ra = Number(res.headers.get('Retry-After') || 0);
+        return {
+          ok: false,
+          code: 'limit',
+          retryAfterSec: Number.isFinite(ra) && ra > 0 ? ra : undefined,
+          message: remoteErrorFa('limit', ra),
+        };
+      }
+      if (!res.ok) continue; // مدل/سرویس در دسترس نبود → مدل بعدی فهرست
+
+      if (stream && res.body) {
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let full = '';
+        let buf = '';
+        const feed = (chunk: string) => {
+          for (const line of chunk.split('\n')) {
+            const d = parseSseData(line);
+            if (d) {
+              full += d;
+              opts.onDelta?.(full);
+            }
+          }
+        };
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const nl = buf.lastIndexOf('\n');
+          if (nl >= 0) {
+            feed(buf.slice(0, nl));
+            buf = buf.slice(nl + 1);
+          }
+        }
+        buf += dec.decode();
+        feed(buf);
+        if (full.trim()) return { ok: true, text: full, modelUsed: model, keyTail: keyTail(apiKey) };
+        continue;
+      }
+      const j = await res.json();
+      const text = j?.choices?.[0]?.message?.content;
+      if (typeof text === 'string' && text.trim()) return { ok: true, text, modelUsed: model, keyTail: keyTail(apiKey) };
+    } catch {
+      /* شبکه/abort → مدل بعدی */
+    } finally {
+      clearTimeout(timer);
+      opts.signal?.removeEventListener('abort', onAbort);
+    }
+  }
+  return { ok: false, code: 'network', message: `${provider.label} در دسترس نشد؛ اینترنت را بررسی کن و دوباره تلاش کن.` };
+}
+
 export type TeacherAiResult = (RemoteOk & { engine: EngineName; note?: string; keyTail?: string; modelUsed?: string }) | (RemoteErr & { engine?: EngineName });
 
 /**
@@ -532,7 +630,17 @@ export type TeacherAiResult = (RemoteOk & { engine: EngineName; note?: string; k
  */
 export async function askTeacherAI(
   turns: ChatTurn[],
-  opts?: { apiKey?: string | null; apiKeys?: string[] | null; groqKeys?: string[] | null; onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; systemPrompt?: string },
+  opts?: {
+    apiKey?: string | null;
+    apiKeys?: string[] | null;
+    groqKeys?: string[] | null;
+    /** کلیدهای ارائه‌دهندههای افزودهٔ کاربر: [{p:'openai'|'deepseek'|'mistral', k:'…'}] */
+    extraKeys?: Array<{ p: string; k: string }> | null;
+    onDelta?: (full: string) => void;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+    systemPrompt?: string;
+  },
 ): Promise<TeacherAiResult> {
   const keys = (opts?.apiKeys ?? (opts?.apiKey ? [opts.apiKey] : [])).map((k) => (k || '').trim()).filter(Boolean);
   const groqKeys = (opts?.groqKeys ?? []).map((k) => (k || '').trim()).filter(Boolean);
@@ -564,6 +672,36 @@ export async function askTeacherAI(
     }
     if (q.code === 'key') { keyErr = keyErr || q; keyErrEngine = keyErrEngine || 'groq'; }
     else limitErr = q;
+    opts?.onDelta?.('');
+  }
+
+  // هوش‌های افزودهٔ کاربر (OpenAI/DeepSeek/Mistral از پنل کلیدها) — بعد از Gemini/Groq
+  for (const ek of opts?.extraKeys || []) {
+    const prov = extraProvider(ek.p);
+    if (!prov || !ek.k) continue;
+    if (opts?.signal?.aborted) break;
+    const r = await askOpenAIStyle(prov, ek.k, turns, {
+      onDelta: opts?.onDelta,
+      signal: opts?.signal,
+      timeoutMs: opts?.timeoutMs,
+      systemPrompt: opts?.systemPrompt,
+    });
+    if (r.ok) {
+      return {
+        ok: true,
+        text: r.text,
+        engine: prov.id,
+        keyTail: r.keyTail,
+        modelUsed: r.modelUsed,
+        note: keys.length || groqKeys.length ? `پاسخ از ${prov.label} ساخته شد.` : undefined,
+      };
+    }
+    if (r.code === 'key') {
+      keyErr = keyErr || r;
+      keyErrEngine = keyErrEngine || prov.id;
+    } else if (r.code === 'limit') {
+      limitErr = r;
+    }
     opts?.onDelta?.('');
   }
 

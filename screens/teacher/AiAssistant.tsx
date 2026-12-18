@@ -27,7 +27,9 @@ import type { ChatTurn, EngineName } from '../../lib/teacher/aiRemote';
 import {
   geminiKeyPool, getGeminiKeys, addGeminiKey, removeGeminiKey, looksLikeGeminiKey,
   keyTail, resetGeminiKeyStates, geminiKeyState,
+  getExtraKeys, addExtraKey, removeExtraKey, looksLikeExtraKey, extraKeyPools, EXTRA_PROVIDER_IDS,
 } from '../../lib/teacher/aiKey';
+import { EXTRA_PROVIDERS } from '../../lib/teacher/extraProviders';
 import {
   addGroqKey, getGroqKeys, removeGroqKey, looksLikeGroqKey, groqKeyPool,
   resetGroqKeyStates, groqKeyState,
@@ -103,6 +105,9 @@ export function AiAssistant() {
   const [showEngine, setShowEngine] = useState(false);
   const [keyInput, setKeyInput] = useState('');
   const [keyVer, setKeyVer] = useState(0);
+  /** هوش‌های دیگر: ارائه‌دهندهٔ انتخاب‌شده در پنل کلیدها و کلید در حال افزودن */
+  const [extraSel, setExtraSel] = useState('');
+  const [extraInput, setExtraInput] = useState('');
   const pool = useMemo(() => geminiKeyPool(), [keyVer]);
   const groqPool = useMemo(() => groqKeyPool(), [keyVer]);
   const personalKeys = useMemo(() => getGeminiKeys(), [keyVer]);
@@ -283,6 +288,7 @@ export function AiAssistant() {
             keyless,
             userGeminiKey: pool[0],
             userGroqKey: groqPool[0],
+            extraKeys: extraKeyPools(),
             signal: ctl.signal,
             onDelta,
           });
@@ -673,6 +679,26 @@ export function AiAssistant() {
     resetGroqKeyStates();
     setKeyVer((v) => v + 1);
     flash('کلیدهای شخصی دوباره در چرخش قرار گرفتند ✓');
+  };
+
+  /** افزودن کلید «هوش‌های دیگر» (OpenAI/DeepSeek/Mistral) — فقط روی همین دستگاه */
+  const saveExtra = () => {
+    const k = extraInput.trim();
+    if (!extraSel) { flash('اول یک ارائه‌دهنده را انتخاب کن.'); return; }
+    if (!looksLikeExtraKey(extraSel, k)) {
+      flash('شکل کلید درست نیست؛ OpenAI/DeepSeek با sk- شروع می‌شود.');
+      return;
+    }
+    if (!addExtraKey(extraSel, k)) { flash('این کلید قبلاً اضافه شده یا نامعتبر است.'); return; }
+    setExtraInput('');
+    setKeyVer((v) => v + 1);
+    flash(`کلید ${EXTRA_PROVIDERS.find((p) => p.id === extraSel)?.label || extraSel} اضافه شد ✓`);
+  };
+
+  const removeExtraOne = (provider: string, key: string) => {
+    removeExtraKey(provider, key);
+    setKeyVer((v) => v + 1);
+    flash('کلید حذف شد.');
   };
 
   const keyStatusFa = (st: { status: string; retryAt?: number }): { label: string; color: string } => {
@@ -1251,6 +1277,16 @@ export function AiAssistant() {
             {m.status === 'done' && m.engine === 'gemini' && <Row gap={5}><Pill label="Google Gemini" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
             {m.status === 'done' && m.engine === 'groq' && <Row gap={5}><Pill label="Groq — موتور پشتیبان" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
             {m.status === 'done' && m.engine === 'pollinations' && <Pill label="موتور بدون کلید" color={theme.accent} bg={theme.accent + '1A'} />}
+            {m.status === 'done' && !!m.engine && !['gemini', 'groq', 'pollinations'].includes(m.engine) && (
+              <Row gap={5}>
+                <Pill
+                  label={EXTRA_PROVIDERS.find((p) => p.id === m.engine)?.label || m.engine}
+                  color={theme.success}
+                  bg={theme.success + '1A'}
+                />
+                {!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}
+              </Row>
+            )}
             {m.status === 'done' && typeof m.ms === 'number' && m.ms > 0 && (
               <Pill label={`⚡ ${toFa((m.ms / 1000).toFixed(1))} ثانیه`} color={theme.muted} bg={theme.cardAlt} />
             )}
@@ -1334,6 +1370,72 @@ export function AiAssistant() {
           {/* Groq */}
           <Row gap={6}><Ionicons name="flash-outline" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>Groq — موتور پشتیبان</T></Row>
           {bankRows('groq')}
+
+          {/* هوش‌های دیگر — ارائه‌دهندههای سازگار با OpenAI (فاز: امکان افزودن) */}
+          <Row gap={6}><Ionicons name="add-circle-outline" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>هوش‌های دیگر — OpenAI / DeepSeek / Mistral (اختیاری)</T></Row>
+          <Row gap={6} style={{ flexWrap: 'wrap' }}>
+            {EXTRA_PROVIDERS.map((p) => {
+              const active = extraSel === p.id;
+              const count = getExtraKeys(p.id).length;
+              return (
+                <Pressable
+                  key={p.id}
+                  onPress={() => setExtraSel(active ? '' : p.id)}
+                  accessibilityLabel={`انتخاب ارائه‌دهنده ${p.label}`}
+                  style={{
+                    borderRadius: 999, borderWidth: 1,
+                    borderColor: active ? theme.primary : theme.border,
+                    backgroundColor: active ? theme.primarySoft : theme.cardAlt,
+                    paddingHorizontal: 10, paddingVertical: 6,
+                  }}
+                >
+                  <T size={11} weight="700" color={active ? theme.primary : theme.subtext}>
+                    {p.label}{count ? ` · ${toFa(count)}` : ''}
+                  </T>
+                </Pressable>
+              );
+            })}
+          </Row>
+          {!extraSel && (
+            <T size={11} color={theme.muted} style={{ textAlign: 'right' }}>
+              یک ارائه‌دهنده را انتخاب کن تا کلیدش را اضافه کنی؛ پاسخ‌هایش به زنجیرهٔ Gemini ← Groq اضافه می‌شود.
+            </T>
+          )}
+          {extraSel && (
+            <>
+              {getExtraKeys(extraSel).map((k) => (
+                <Row key={`x-${extraSel}-${k}`} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.cardAlt, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
+                  <Row gap={6}>
+                    <Ionicons name="key-outline" size={14} color={theme.subtext} />
+                    <T size={11.5} weight="700" color={theme.text} style={{ textAlign: 'left' }}>{keyTail(k)}</T>
+                    <Pill label="فعال" color={theme.success} bg={theme.success + '18'} />
+                  </Row>
+                  <Pressable onPress={() => removeExtraOne(extraSel, k)} hitSlop={8} accessibilityLabel={`حذف کلید ${keyTail(k)}`}>
+                    <Ionicons name="trash-outline" size={15} color={theme.danger} />
+                  </Pressable>
+                </Row>
+              ))}
+              {!getExtraKeys(extraSel).length && (
+                <T size={11} color={theme.muted} style={{ textAlign: 'right' }}>
+                  کلیدی ثبت نشده — کلید این ارائه‌دهنده را از پنل خودش بگیر و پایین بچسبان.
+                </T>
+              )}
+              <TextInput
+                value={extraInput}
+                onChangeText={setExtraInput}
+                placeholder={`کلید ${EXTRA_PROVIDERS.find((p) => p.id === extraSel)?.label || ''} را بچسبان و «افزودن» بزن`}
+                placeholderTextColor={theme.muted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 9, color: theme.text, fontSize: 12.5, textAlign: 'left' }}
+              />
+              <Row gap={8}>
+                <Pressable onPress={saveExtra} accessibilityLabel="افزودن کلید هوش افزوده" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                  <Ionicons name="add-circle-outline" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">افزودن کلید</T>
+                </Pressable>
+              </Row>
+            </>
+          )}
 
           {/* افزودن کلید */}
           <TextInput

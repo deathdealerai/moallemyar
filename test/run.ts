@@ -3493,6 +3493,96 @@ test('فاز ۷: زمان پاسخ از رویداد done می‌آید، ذخی
   assert.ok(orch.includes('logMetric') && orch.includes('ms'), 'لاگ پایش سرور نیست');
 });
 
+/* ------------------------------ هوش‌های دیگر — ارائه‌دهندههای افزوده ------------------------------ */
+
+test('هوش‌های دیگر: اعتبارسنجی extraKeys در سرور — ارائه‌دهنده معتبر، کلید و سقف', async () => {
+  const { validateChatRequest } = await import('../server/ai/validate');
+  const base = { turns: [{ role: 'user', content: 'سلام' }] };
+
+  const ok = validateChatRequest({ ...base, extraKeys: [{ p: 'openai', k: 'sk-abcdefghijklmnop' }, { p: 'deepseek', k: 'sk-qrstuvwxyz012345' }] });
+  assert.ok(ok.ok, 'extraKeys معتبر باید پذیرفته شود');
+  if (ok.ok) assert.equal(ok.value.extraKeys?.length, 2, 'هر دو کلید باید بمانند');
+
+  const badProvider = validateChatRequest({ ...base, extraKeys: [{ p: 'grok', k: 'sk-abcdefghijklmnop' }] });
+  assert.ok(!badProvider.ok, 'ارائه‌دهنده ناشناخته باید رد شود');
+
+  const badKey = validateChatRequest({ ...base, extraKeys: [{ p: 'openai', k: 'short' }] });
+  assert.ok(!badKey.ok, 'کلید کوتاه باید رد شود');
+
+  const tooMany = validateChatRequest({ ...base, extraKeys: new Array(5).fill({ p: 'openai', k: 'sk-abcdefghijklmnop' }) });
+  assert.ok(!tooMany.ok, 'بیش از ۴ مورد باید رد شود');
+
+  const none = validateChatRequest(base);
+  assert.ok(none.ok && !none.value.extraKeys, 'بدون extraKeys، فیلد نباید ساخته شود');
+});
+
+test('هوش‌های دیگر: زنجیرهٔ موتور — کلید افزوده بعد از Gemini/Groq با engine درست برمی‌گردد', async () => {
+  const { askTeacherAI } = await import('../lib/teacher/aiRemote');
+  const origFetch = (globalThis as any).fetch;
+  const urls: string[] = [];
+  try {
+    (globalThis as any).fetch = async (u: any) => {
+      urls.push(String(u));
+      const sse = 'data: {"choices":[{"delta":{"content":"پاسخ OpenAI"}}]}\n\ndata: [DONE]\n\n';
+      return new Response(sse, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    };
+    const res = await askTeacherAI([{ role: 'user', content: 'سلام' }], {
+      apiKeys: [],
+      groqKeys: [],
+      extraKeys: [{ p: 'openai', k: 'sk-testkey0123456789abcdef' }],
+      onDelta: () => {}, // مسیر تولیدی (runChat/analyze) همیشه جریانی است
+    });
+    assert.ok(res.ok, `باید از موتور افزوده پاسخ بیاید: ${res.ok ? '' : res.message}`);
+    if (res.ok) {
+      assert.equal(res.engine, 'openai', 'engine باید openai باشد');
+      assert.ok(res.text.includes('OpenAI'), 'متن پاسخ باید برسد');
+    }
+    assert.ok(urls.some((u) => u.includes('api.openai.com')), 'باید به OpenAI وصل شود');
+    assert.ok(!urls.some((u) => u.includes('pollinations')), 'با موفقیت افزوده نباید به موتور بدون کلید برود');
+  } finally {
+    (globalThis as any).fetch = origFetch;
+  }
+});
+
+test('هوش‌های دیگر: ذخیره‌سازی کلید در دستگاه + env سرور + پنل در صفحه', async () => {
+  const aiKey = await import('../lib/teacher/aiKey');
+  const { envExtraKeys } = await import('../server/ai/providers');
+
+  // اعتبارسنجی شکل کلید
+  assert.ok(aiKey.looksLikeExtraKey('openai', 'sk-abcdefghijklmnop'), 'کلید sk- باید معتبر باشد');
+  assert.ok(!aiKey.looksLikeExtraKey('openai', 'بدون_پیشوند'), 'کلید بدون sk- برای OpenAI رد شود');
+  assert.ok(aiKey.looksLikeExtraKey('mistral', 'abcdefghijklmnop123456'), 'کلید Mistral بلند پذیرفته شود');
+
+  // افزودن/حذف/فهرست (در حافظهٔ نبودِ localStorage هم کار می‌کند)
+  aiKey.resetExtraKeyMem();
+  assert.ok(aiKey.addExtraKey('openai', 'sk-abcdefghijklmnop'), 'افزودن کلید OpenAI');
+  assert.ok(!aiKey.addExtraKey('openai', 'sk-abcdefghijklmnop'), 'تکراری پذیرفته نشود');
+  assert.equal(aiKey.getExtraKeys('openai').length, 1, 'کلید در فهرست باشد');
+  assert.deepEqual(aiKey.extraKeyPools(), { openai: 'sk-abcdefghijklmnop' }, 'اولین کلید هر ارائه‌دهنده برای ارسال بیاید');
+  aiKey.removeExtraKey('openai', 'sk-abcdefghijklmnop');
+  assert.equal(aiKey.getExtraKeys('openai').length, 0, 'حذف باید کار کند');
+  aiKey.resetExtraKeyMem();
+
+  // env سرور (کلید پلتفرم اختیاری — بدون نمایش به کلاینت)
+  (process as any).env.OPENAI_API_KEYS = 'sk-platform000000000000, sk-second000000000000';
+  try {
+    const envKeys = envExtraKeys('openai');
+    assert.equal(envKeys.length, 2, 'env سرور باید خوانده شود');
+    assert.ok(envKeys[0].startsWith('sk-platform'), 'ترتیب env حفظ شود');
+  } finally {
+    delete (process as any).env.OPENAI_API_KEYS;
+  }
+
+  // پنل و زنجیره در صفحه وصل‌اند
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('هوش‌های دیگر'), 'بخش «هوش‌های دیگر» در پنل کلیدها نیست');
+  assert.ok(src.includes('extraKeyPools()'), 'کلیدهای افزوده به askAI وصل نیستند');
+  assert.ok(src.includes('EXTRA_PROVIDERS'), 'فهرست ارائه‌دهندهها در صفحه نیست');
+  const remote = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
+  assert.ok(remote.includes('askOpenAIStyle'), 'تابع موتور افزوده در زنجیره نیست');
+  assert.ok(remote.includes("extraProvider(ek.p)"), 'حلقهٔ extraKeys به ارکستریتور وصل نیست');
+});
+
 void (async () => {
   for (const t of tests) {
     try {
