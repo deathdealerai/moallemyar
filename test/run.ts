@@ -292,6 +292,7 @@ test('انتقال CSV: متن فارسی، نقل‌قول، خط چندگان�
     questions: [{ id: 'q1', grade: 'هفتم', subject: 'فارسی', chapter: 'درس اول', type: 'تشریحی', text: 'چرا آسمان آبی است؟', options: [], answer: 'پاسخ نمونه', difficulty: 'متوسط', score: 2 }],
     academicYear: '1405-1406',
     moduleOrder: ['طرح درس', 'دفتر نمرات'],
+    homeQuick: ['حضور و غیاب', 'تکالیف'],
     profile: { school: 'مدرسهٔ نمونه', teacherName: 'مریم رضایی' },
   } as any;
   const csv = portableRowsToCsv(buildPortableRows(source));
@@ -301,6 +302,23 @@ test('انتقال CSV: متن فارسی، نقل‌قول، خط چندگان�
   assert.deepEqual(parsed!.data, source);
   assert.equal(parsed!.data.lessonPlans[0].body, 'متن فارسی، با ویرگول\nو سطر دوم');
   assert.equal(parsed!.data.classes[0].students[0].name, 'آزاده احمدی');
+});
+
+test('میان‌برهای صفحهٔ اصلی: ترتیب/نمایش در ذخیره‌سازی، ورود داده و رابط کاربردی پایدار می‌مانند', () => {
+  // ۱) بخش ذخیرهٔ جداگانه + فیلد در مدل داده تا بعد از خروج/ورود حفظ شود
+  const persistence = readFileSync('lib/store/persistence.ts', 'utf8');
+  assert.ok(persistence.includes("'homeQuick'"), 'homeQuick در SECTION_KEYS نیست');
+  const types = readFileSync('lib/model/types.ts', 'utf8');
+  assert.ok(types.includes('homeQuick?: string[]'), 'فیلد homeQuick در DataShape نیست');
+  // ۲) پاک‌ساز ورود داده: مقدار نامعتبر (غیر آرایه) رد می‌شود
+  const core = readFileSync('lib/dataTransferCore.ts', 'utf8');
+  assert.ok(core.includes("key === 'homeQuick'"), 'پاک‌ساز homeQuick در ورود داده نیست');
+  // ۳) صفحهٔ اصلی ترتیب را اعمال و ویرایشگر کامل دارد
+  const home = readFileSync('screens/teacher/TeacherHome.tsx', 'utf8');
+  assert.ok(home.includes('data.homeQuick'), 'ترتیب میان‌برها در صفحهٔ اصلی اعمال نمی‌شود');
+  assert.ok(home.includes('HomeQuickEditor'), 'ویرایشگر میان‌برها در صفحهٔ اصلی نیست');
+  assert.ok(home.includes('بازنشانی به پیش‌فرض'), 'دکمهٔ بازنشانی ویرایشگر نیست');
+  assert.ok(home.includes('quickActionRows(quick, width)'), 'چیدمان واکنش‌گرا باید حفظ شود');
 });
 
 test('CSV کامل: همهٔ کلیدهای DataShape بدون حذف بخش‌های خالی رفت‌وبرگشت می‌کنند', () => {

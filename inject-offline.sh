@@ -68,7 +68,9 @@ ASSETS=$(grep -oE '(src|href)="/[^"]+"' "$HTML" 2>/dev/null \
   | grep -E '^/(_expo|assets)/' || true)
 
 # ب) فونت‌ها و تصاویر خود اپ (dist/assets/assets/**) — برای این‌که useFonts آفلاین هم حل شود
-APP_ASSETS=$(cd "$DIST" && find assets/assets -type f 2>/dev/null | sed 's|^|/|' || true)
+#    استثنا: icon.png (آیکون ۱۰۲۴px مخصوص فروشگاه/نیتیو) در وب هرگز رندر نمی‌شود و فقط
+#    ۹۴۳KB بار نصب PWA را سنگین می‌کند — در precache نمی‌آید.
+APP_ASSETS=$(cd "$DIST" && find assets/assets -type f ! -name 'icon.*' 2>/dev/null | sed 's|^|/|' || true)
 
 # ب.۲) تکه‌کدهای تنبل (xlsx/pdf) هم پیش‌کش شوند تا «وارد کردن اطلاعات» آفلاین هم کار کند
 LAZY_CHUNKS=$(cd "$DIST" && find _expo/static/js -type f -name '*.js' 2>/dev/null | sed 's|^|/|' || true)

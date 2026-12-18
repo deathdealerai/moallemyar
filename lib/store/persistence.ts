@@ -17,7 +17,7 @@ const THEME_KEY = 'moallemyar.theme.v1';
 const SECTION_KEYS = [
   'classes', 'attendance', 'schedule', 'schedulePeriods', 'teacherSchedule', 'teacherSchedulePeriods', 'academicYears', 'academicYear',
   'exams', 'meetings', 'events', 'sms', 'documents',
-  'calendarSettings', 'plans', 'moduleOrder', 'profile',
+  'calendarSettings', 'plans', 'moduleOrder', 'homeQuick', 'profile',
   'grades', 'homework', 'portfolio', 'lessonPlans', 'questions', 'teacherExams',
   'sampleIds',
 ] as const;

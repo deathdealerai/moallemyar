@@ -3,13 +3,13 @@
  * طراحی و توسعه: مهدی همتی علمدارلو (Mahdi Hemmati Alamdarloo)
  * © ۱۴۰۵ — کلیه حقوق محفوظ است.
  */
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, ScrollView, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
-import { T, Card, Row, useTheme, useLayout, SectionHeader, StatTile, Pill, EmptyState } from '../../components/ui';
+import { T, Card, Row, useTheme, useLayout, SectionHeader, StatTile, Pill, EmptyState, Sheet } from '../../components/ui';
 import { useStore } from '../../lib/store';
 import { primaryGradient } from '../../lib/theme';
 import { toFa, todayKeyJ, todayJalali, jalaliWeekDay, shortDateLabel, weekDayNameOfKey } from '../../lib/persian';
@@ -25,6 +25,20 @@ const KIND_ICON: Record<string, string> = {
 const KIND_LABEL: Record<string, string> = {
   attendance: 'حضور و غیاب', exam: 'آزمون', plan: 'کار در انتظار', homework: 'تکلیف', meeting: 'ملاقات',
 };
+
+/** میان‌برهای «شروع سریع» — برچسب‌ها ثابت‌اند تا ترتیب/نمایش دلخواه معلم (homeQuick) پایدار بماند */
+type QuickDef = { label: string; icon: string; screen?: string; tab?: number };
+const QUICK_DEFS: QuickDef[] = [
+  { label: 'حضور و غیاب', icon: 'checkmark-done-outline', screen: 'Attendance' },
+  { label: 'برنامهٔ امروز', icon: 'calendar-outline', screen: 'TeacherSchedule' },
+  { label: 'دستیار هوشمند', icon: 'sparkles-outline', tab: 3 },
+  { label: 'کلاس‌های من', icon: 'school-outline', tab: 1 },
+  { label: 'تکالیف', icon: 'book-outline', screen: 'Homework' },
+  { label: 'دفتر نمرات', icon: 'stats-chart-outline', screen: 'GradeBook' },
+  { label: 'کتابخانه آموزشی', icon: 'library-outline', screen: 'Library' },
+  { label: 'پیام به اولیا', icon: 'chatbubbles-outline', screen: 'Sms' },
+];
+const QUICK_LABELS = QUICK_DEFS.map((d) => d.label);
 
 const DAILY_NUDGES = [
   'یک بازخورد مثبت و مشخص، گاهی از یک نمره بیشتر در ذهن دانش‌آموز می‌ماند.',
@@ -46,6 +60,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
   const insets = useSafeAreaInsets();
   const { contentWidth, gutter, width } = useLayout();
   const { data } = useStore();
+  const [quickEdit, setQuickEdit] = useState(false);
   const today = todayKeyJ();
   const [jy, jm, jd] = todayJalali();
   const dow = jalaliWeekDay(jy, jm, jd); // شنبه=۰
@@ -83,16 +98,24 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
     else goTab(1);
   };
 
-  const quick = [
-    { icon: 'checkmark-done-outline', label: 'حضور و غیاب', detail: 'ثبت وضعیت کلاس', color: theme.success, screen: 'Attendance' },
-    { icon: 'calendar-outline', label: 'برنامهٔ امروز', detail: 'مدرسه‌ها و زنگ‌های من', color: theme.primary, screen: 'TeacherSchedule' },
-    { icon: 'sparkles-outline', label: 'دستیار هوشمند', detail: 'طرح درس و محتوای آموزشی', color: theme.accent, tab: 3 },
-    { icon: 'school-outline', label: 'کلاس‌های من', detail: `${toFa(summaries.length)} کلاس • ${toFa(studentCount)} دانش‌آموز`, color: theme.warning, tab: 1 },
-    { icon: 'book-outline', label: 'تکالیف', detail: 'پیگیری تمرین‌ها', color: theme.primary, screen: 'Homework' },
-    { icon: 'stats-chart-outline', label: 'دفتر نمرات', detail: 'عملکرد و ارزشیابی', color: theme.success, screen: 'GradeBook' },
-    { icon: 'library-outline', label: 'کتابخانه آموزشی', detail: 'منابع آمادهٔ تدریس', color: theme.accent, screen: 'Library' },
-    { icon: 'chatbubbles-outline', label: 'پیام به اولیا', detail: 'ارتباط محترمانه و سریع', color: theme.warning, screen: 'Sms' },
-  ];
+  const quickMeta: Record<string, { detail: string; color: string }> = {
+    'حضور و غیاب': { detail: 'ثبت وضعیت کلاس', color: theme.success },
+    'برنامهٔ امروز': { detail: 'مدرسه‌ها و زنگ‌های من', color: theme.primary },
+    'دستیار هوشمند': { detail: 'طرح درس و محتوای آموزشی', color: theme.accent },
+    'کلاس‌های من': { detail: `${toFa(summaries.length)} کلاس • ${toFa(studentCount)} دانش‌آموز`, color: theme.warning },
+    'تکالیف': { detail: 'پیگیری تمرین‌ها', color: theme.primary },
+    'دفتر نمرات': { detail: 'عملکرد و ارزشیابی', color: theme.success },
+    'کتابخانه آموزشی': { detail: 'منابع آمادهٔ تدریس', color: theme.accent },
+    'پیام به اولیا': { detail: 'ارتباط محترمانه و سریع', color: theme.warning },
+  };
+  // ترتیب و نمایش دلخواه معلم (homeQuick)؛ تعریف‌نشده = همان پیش‌فرض
+  const quickLabels = data.homeQuick === undefined ? QUICK_LABELS : data.homeQuick;
+  const quick: (QuickDef & { detail: string; color: string })[] = [];
+  for (const label of quickLabels) {
+    const def = QUICK_DEFS.find((d) => d.label === label);
+    const meta = quickMeta[label];
+    if (def && meta) quick.push({ ...def, ...meta });
+  }
   // موبایل باریک: یک ستونِ تمام‌عرض؛ متن هیچ‌وقت به‌خاطر آیکون فشرده یا زیر آن نمی‌رود.
   const quickRows = quickActionRows(quick, width);
 
@@ -151,7 +174,23 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
         </View>
 
         {/* شروع سریع؛ ابزارهای پرتکرار در بالای صفحه */}
-        <SectionHeader icon="flash-outline" title="شروع سریع" subtitle="یک لمس تا کارهای اصلی روزانه" />
+        <SectionHeader icon="flash-outline" title="شروع سریع" subtitle="یک لمس تا کارهای اصلی روزانه" actionLabel="ویرایش" onAction={() => setQuickEdit(true)} />
+        {quick.length === 0 && (
+          <Card style={{ borderColor: theme.warning + '45', backgroundColor: theme.warning + '0A' }}>
+            <Row gap={11} style={{ alignItems: 'flex-start' }}>
+              <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.warning + '18', alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="eye-off-outline" size={20} color={theme.warning} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T weight="800">همهٔ میان‌برها مخفی شده‌اند</T>
+                <T size={11.5} color={theme.muted} style={{ marginTop: 3, lineHeight: 18 }}>از «ویرایش» می‌توانی هر کدام را دوباره نمایش بدهی یا ترتیبشان را عوض کنی.</T>
+              </View>
+              <Pressable onPress={() => setQuickEdit(true)} hitSlop={8} accessibilityLabel="ویرایش میان‌برهای شروع سریع">
+                <Ionicons name="chevron-back" size={18} color={theme.warning} />
+              </Pressable>
+            </Row>
+          </Card>
+        )}
         <View ref={tQuick as any} collapsable={false} style={{ gap: 9 }}>
           {quickRows.map((row, rowIndex) => (
             <Row key={`quick-${rowIndex}`} gap={9} style={{ alignItems: 'stretch' }}>
@@ -300,6 +339,114 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
           </Pressable>
         </Card>
       </ScrollView>
+      <HomeQuickEditor visible={quickEdit} onClose={() => setQuickEdit(false)} />
     </View>
+  );
+}
+
+/** ویرایشگر میان‌برهای «شروع سریع»: ترتیب با فلش، نمایش/مخفی‌سازی با چشم — ذخیرهٔ فوری */
+function HomeQuickEditor({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const theme = useTheme();
+  const { data, update } = useStore();
+  const [vis, setVis] = useState<string[]>(QUICK_LABELS);
+
+  // همگام‌سازی با دادهٔ ذخیره‌شده هنگام باز شدن (یا تغییر بیرونی)
+  useEffect(() => {
+    if (!visible) return;
+    const saved = data.homeQuick;
+    setVis(saved === undefined ? QUICK_LABELS : saved.filter((l) => QUICK_LABELS.includes(l)));
+  }, [visible, data.homeQuick]);
+
+  const hidden = QUICK_LABELS.filter((l) => !vis.includes(l));
+  const persist = (next: string[]) => {
+    setVis(next);
+    update((d) => ({ ...d, homeQuick: next }));
+  };
+  const move = (index: number, dir: -1 | 1) => {
+    const j = index + dir;
+    if (j < 0 || j >= vis.length) return;
+    const next = [...vis];
+    const tmp = next[index];
+    next[index] = next[j];
+    next[j] = tmp;
+    persist(next);
+  };
+
+  const renderRow = (label: string, index: number | null, shown: boolean) => {
+    const def = QUICK_DEFS.find((d) => d.label === label);
+    if (!def) return null;
+    return (
+      <Row
+        key={`${shown ? 'v' : 'h'}-${label}`}
+        style={{ gap: 9, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 15, paddingHorizontal: 11, paddingVertical: 9, alignItems: 'center' }}
+      >
+        <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <Ionicons name={def.icon as any} size={17} color={theme.primary} />
+        </View>
+        <T size={13} weight="700" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{label}</T>
+        {index !== null && (
+          <>
+            <Pressable
+              onPress={() => move(index, -1)}
+              disabled={index === 0}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`بالا بردن ${label}`}
+              style={{ opacity: index === 0 ? 0.3 : 1, padding: 4 }}
+            >
+              <Ionicons name="chevron-up" size={18} color={theme.subtext} />
+            </Pressable>
+            <Pressable
+              onPress={() => move(index, 1)}
+              disabled={index === vis.length - 1}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`پایین بردن ${label}`}
+              style={{ opacity: index === vis.length - 1 ? 0.3 : 1, padding: 4 }}
+            >
+              <Ionicons name="chevron-down" size={18} color={theme.subtext} />
+            </Pressable>
+          </>
+        )}
+        <Pressable
+          onPress={() => (shown ? persist(vis.filter((l) => l !== label)) : persist([...vis, label]))}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={shown ? `مخفی کردن ${label}` : `نمایش ${label}`}
+          style={{ padding: 5, borderRadius: 10, backgroundColor: shown ? theme.primarySoft : theme.cardAlt }}
+        >
+          <Ionicons name={shown ? 'eye-outline' : 'eye-off-outline'} size={18} color={shown ? theme.primary : theme.muted} />
+        </Pressable>
+      </Row>
+    );
+  };
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title="میان‌برهای شروع سریع">
+      <View style={{ paddingHorizontal: 16, paddingBottom: 26, paddingTop: 4, gap: 8 }}>
+        <T size={12} color={theme.subtext} style={{ lineHeight: 20 }}>
+          ترتیب را با فلش‌ها عوض و با چشم آیتم‌ها را نمایش/مخفی کن؛ تغییرها بلافاصله ذخیره می‌شود.
+        </T>
+        {vis.map((label, i) => renderRow(label, i, true))}
+        {hidden.length > 0 && (
+          <>
+            <View style={{ height: 1, backgroundColor: theme.border, marginVertical: 5 }} />
+            <T size={11} weight="800" color={theme.muted}>مخفی‌شده</T>
+            {hidden.map((label) => renderRow(label, null, false))}
+          </>
+        )}
+        <Pressable
+          onPress={() => {
+            update((d) => ({ ...d, homeQuick: undefined }));
+            onClose();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="بازنشانی میان‌برها به پیش‌فرض"
+          style={{ marginTop: 8, alignSelf: 'flex-start', backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 }}
+        >
+          <T size={12} weight="800" color={theme.primary}>بازنشانی به پیش‌فرض</T>
+        </Pressable>
+      </View>
+    </Sheet>
   );
 }
