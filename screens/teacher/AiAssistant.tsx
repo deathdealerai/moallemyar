@@ -49,7 +49,8 @@ import { useTourTarget } from '../../components/tour/registry';
 import { loadAiChat, saveAiChat, aiChatHistory, type PersistedAiChatMessage } from '../../lib/aiChat';
 import { MAIN_TOOLS, TOOL_CATEGORIES, isToolReady, type ToolItem } from '../../lib/teacher/toolCatalog';
 import { followUpsFor } from '../../lib/teacher/followUps';
-import { detectAiCard, type AiCard } from '../../lib/teacher/cards';
+import { detectAiCard, type AiCard, type SectionKind } from '../../lib/teacher/cards';
+import { printCard } from '../../lib/teacher/cardPrint';
 import {
   loadAiThreads, saveAiThreads, searchThreads, starredMessages, threadTitle, threadPreview, createThread,
   type AiThread,
@@ -846,19 +847,36 @@ export function AiAssistant() {
 
   /* ---------------- رندر پیام‌ها ---------------- */
 
-  /** کارت ساختاریافتهٔ طرح درس/آزمون (فاز ۳) — وقتی پارسر ساختار کافی دید */
-  const renderCard = (card: AiCard) => (
-    <View accessibilityLabel={card.kind === 'lesson' ? 'کارت طرح درس' : 'کارت آزمون'}
+  /** برچسب و آیکون کارت برای هر نوع (طرح درس، آزمون، کاربرگ، سند اداری) */
+  const cardKindInfo = (kind: SectionKind | 'exam'): { label: string; icon: string } => {
+    if (kind === 'exam') return { label: 'کارت آزمون', icon: 'clipboard-outline' };
+    if (kind === 'worksheet') return { label: 'کارت کاربرگ', icon: 'grid-outline' };
+    if (kind === 'document') return { label: 'کارت سند اداری', icon: 'document-text-outline' };
+    return { label: 'کارت طرح درس', icon: 'school-outline' };
+  };
+
+  /** کارت ساختاریافتهٔ طرح درس/آزمون/کاربرگ/سند (فازهای ۳ و ۴) — وقتی پارسر ساختار کافی دید */
+  const renderCard = (card: AiCard) => {
+    const kindInfo = cardKindInfo(card.kind);
+    return (
+    <View accessibilityLabel={kindInfo.label}
       style={{ borderWidth: 1, borderColor: theme.primary + '40', backgroundColor: theme.card, borderRadius: 16, overflow: 'hidden' }}>
       <Row gap={7} style={{ backgroundColor: theme.primarySoft, paddingHorizontal: 12, paddingVertical: 9, justifyContent: 'space-between' }}>
         <Row gap={6}>
-          <Ionicons name={card.kind === 'lesson' ? 'school-outline' : 'clipboard-outline'} size={15} color={theme.primary} />
-          <T size={12} weight="800" color={theme.primary}>{card.kind === 'lesson' ? 'کارت طرح درس' : 'کارت آزمون'}</T>
+          <Ionicons name={kindInfo.icon as any} size={15} color={theme.primary} />
+          <T size={12} weight="800" color={theme.primary}>{kindInfo.label}</T>
         </Row>
-        <T size={10.5} color={theme.subtext} numberOfLines={1} style={{ maxWidth: '55%', textAlign: 'left' }}>{card.title}</T>
+        <Row gap={8} style={{ maxWidth: '60%', alignItems: 'center' }}>
+          <T size={10.5} color={theme.subtext} numberOfLines={1} style={{ textAlign: 'left' }}>{card.title}</T>
+          {Platform.OS === 'web' && (
+            <Pressable onPress={() => printCard(card)} accessibilityLabel="چاپ کارت در برگهٔ A4" hitSlop={6}>
+              <T size={10.5} weight="700" color={theme.primary}>چاپ A4</T>
+            </Pressable>
+          )}
+        </Row>
       </Row>
       <View style={{ padding: 12, gap: 11 }}>
-        {card.kind === 'lesson' ? (
+        {card.kind !== 'exam' ? (
           card.sections.map((s) => (
             <View key={s.heading} style={{ gap: 4 }}>
               <Row gap={6}>
@@ -906,7 +924,8 @@ export function AiAssistant() {
         )}
       </View>
     </View>
-  );
+    );
+  };
 
   const renderFooter = (m: ChatMsg) => {
     const isApproved = !!m.approved;
@@ -1053,7 +1072,7 @@ export function AiAssistant() {
             {(() => {
               const raw = stripActionBlocks(m.text);
               const cardable = m.status === 'done' || m.status === 'offline';
-              const card = cardable && !m.infographic && !m.image && !m.kind ? detectAiCard(raw) : null;
+              const card = cardable && !m.infographic && !m.image && !m.kind ? detectAiCard(raw, m.prompt) : null;
               if (!card) return <T size={13.5} color={theme.text} style={{ lineHeight: 26, textAlign: 'right' }} selectable>{raw}</T>;
               const showRaw = !!rawTextFor[m.id];
               return (

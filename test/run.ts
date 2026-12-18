@@ -100,7 +100,7 @@ import {
   loadAiThreads, searchThreads, starredMessages, threadTitle, threadPreview, sanitizeThreads, createThread,
   AI_MAX_THREADS, type AiThread,
 } from '../lib/aiThreads';
-import { detectAiCard, cardToMarkdown } from '../lib/teacher/cards';
+import { detectAiCard, cardToMarkdown, cardToPrintHtml } from '../lib/teacher/cards';
 
 type Test = { name: string; fn: () => void | Promise<void> };
 const tests: Test[] = [];
@@ -3286,6 +3286,60 @@ test('فاز ۳: صفحهٔ دستیار — کارت طرح درس/آزمون �
   assert.ok(src.includes('parseNumberedQuestions') || src.includes('addToExams'), 'ذخیره در امتحانات وصل نیست');
   // متن خام همچنان انتخاب‌پذیر است (کپی بخشی)
   assert.ok(src.includes('selectable'), 'متن خام باید انتخاب‌پذیر بماند');
+});
+
+/* ------------------------------ فاز ۴ — کارت‌های C/D و چاپ A4 ------------------------------ */
+
+test('فاز ۴: پارسر کاربرگ (C) و سند اداری (D) با پرامپت شناسایی و رفت‌وبرگشت پایدار دارند', () => {
+  const wsText = '# کاربرگ ریاضی پایه هفتم\n\n## تمرین‌ها\n\n۱. ۱۲ × ۳ چند می‌شود؟\n۲. ۱۵ − ۷ = چند؟\n\n## فضای پاسخ\n\n- پاسخ دانش‌آموز بنویسید\n- روش حل را توضیح دهید';
+  const wsCard = detectAiCard(wsText, 'یک کاربرگ تمرینی برای کلاس بساز');
+  assert.ok(wsCard && wsCard.kind === 'worksheet', 'کارت کاربرگ با پرامپت C شناسایی شود');
+  if (wsCard && wsCard.kind !== 'exam') {
+    const wsBack = detectAiCard(cardToMarkdown(wsCard), 'یک کاربرگ تمرینی برای کلاس بساز');
+    assert.ok(wsBack && JSON.stringify(wsBack) === JSON.stringify(wsCard), 'رفت‌وبرگشت کارت کاربرگ پایدار بماند');
+    assert.ok(wsCard.sections.length >= 2, 'بخش‌های کاربرگ حفظ شوند');
+  }
+
+  const docText = '# نامه دبیر به مدیر مدرسه\n\n## سربرگ\n\nدبیرستان شهید بهشتی — ۱۴۰۵/۰۹/۱۹\n\n## مقدمه\n\nبا احترام خدمت مدیر محترم\n\n## بدنه\n\n۱. درخواست تعمیر سیستم صوتی سالن\n۲. زمان پیشنهادی: هفتهٔ آینده\n\n## جمع‌بندی و امضا\n\nبا تشکر — امضا: دبیر';
+  const dCard = detectAiCard(docText, 'یک نامه اداری برای مدیر بنویس');
+  assert.ok(dCard && dCard.kind === 'document', 'کارت سند اداری با پرامپت D شناسایی شود');
+  if (dCard && dCard.kind !== 'exam') {
+    const dBack = detectAiCard(cardToMarkdown(dCard), 'یک نامه اداری برای مدیر بنویس');
+    assert.ok(dBack && JSON.stringify(dBack) === JSON.stringify(dCard), 'رفت‌وبرگشت کارت سند پایدار بماند');
+    assert.ok(dBack && dBack.sections.length >= 3, 'بخش‌های سند اداری حفظ شوند');
+  }
+
+  // بدون پرامپت: طرح درس عادی نباید سند/کاربرگ شود
+  const plain = detectAiCard('# طرح درس ریاضی\n\n## اهداف\n\n۱. هدف اول\n۲. هدف دوم\n\n## فعالیت\n\n۱. کار گروهی');
+  assert.ok(plain && plain.kind === 'lesson', 'طرح درس عادی بدون پرامپت، درسی بماند');
+});
+
+test('فاز ۴: چاپ A4 — سند کامل با @page و escape متن‌های کارت', () => {
+  const card = detectAiCard('# کاربرگ ریاضی\n\n## تمرین‌ها\n\n۱. سؤال اول\n۲. سؤال دوم\n\n## پاسخ\n\n- جای پاسخ', 'کاربرگ تمرینی بساز');
+  assert.ok(card, 'کارت نمونه برای چاپ ساخته نشد');
+  const html = cardToPrintHtml(card as any, { subject: 'ریاضی', className: '۷/الف', date: '۱۴۰۵/۰۹/۱۹' });
+  assert.ok(html.includes('@page') && html.includes('A4'), 'استایل چاپ A4 در سند باشد');
+  assert.ok(html.includes('کاربرگ ریاضی'), 'عنوان کارت در سند چاپ باشد');
+  assert.ok(html.includes('ریاضی') && html.includes('۷/الف'), 'متادیتای کلاس/درس در سند چاپ باشد');
+  assert.ok(html.includes('dir="rtl"') && html.includes('lang="fa"'), 'سند چاپ RTL و فارسی باشد');
+  const evil = { kind: 'document' as const, title: '<script>alert(1)</script>', sections: [{ heading: 'x', lines: ['<img src=x onerror=1>'] }] };
+  const evilHtml = cardToPrintHtml(evil);
+  assert.ok(!evilHtml.includes('<script>alert') && evilHtml.includes('&lt;script&gt;'), 'متن کارت در سند چاپ escape شود');
+});
+
+test('فاز ۴: قالب‌های ساختاریافتهٔ C/D و دکمهٔ چاپ در صفحه', () => {
+  const wsT = toolById('c-worksheet');
+  assert.ok(wsT && wsT.template.includes('## '), 'قالب c-worksheet ساختاریافته باشد');
+  const dlT = toolById('d-letter');
+  assert.ok(dlT && dlT.template.includes('## '), 'قالب d-letter ساختاریافته باشد');
+  const repT = toolById('d-report');
+  assert.ok(repT && repT.template.includes('## زمینه'), 'قالب d-report ساختاریافته باشد');
+
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('چاپ A4'), 'دکمهٔ چاپ A4 در کارت نیست');
+  assert.ok(src.includes('cardPrint'), 'ماژول چاپ کارت وارد نشده');
+  assert.ok(src.includes('cardKindInfo'), 'برچسب نوع کارت (کاربرگ/سند) نمایش داده نمی‌شود');
+  assert.ok(src.includes('detectAiCard(raw, m.prompt)'), 'تشخیص نوع کارت به پرامپت وصل نیست');
 });
 
 void (async () => {
