@@ -34,6 +34,8 @@ export type PersistedAiChatMessage = {
   engine?: string;
   note?: string;
   keyTail?: string;
+  /** زمان پاسخ (میلی‌ثانیه) از رویداد done — برای نمایش زمان در کارت پیام */
+  ms?: number;
   kind?: 'image';
   starred?: boolean;
   infographic?: unknown;

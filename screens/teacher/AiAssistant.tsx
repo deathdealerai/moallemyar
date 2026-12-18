@@ -73,6 +73,8 @@ type ChatMsg = {
   engine?: EngineName;
   note?: string;
   keyTail?: string;
+  /** زمان پاسخ سرور از رویداد done (میلی‌ثانیه) — نمایش «⚡ X ثانیه» */
+  ms?: number;
   kind?: 'image';
   infographic?: InfographicContent;
   image?: { uri: string; engine: ImageEngineName };
@@ -287,7 +289,7 @@ export function AiAssistant() {
       if (res.ok) {
         historyRef.current = [...historyRef.current, { role: 'assistant', content: res.text }];
         setMessages((m) => m.map((x) => (x.id === aid ? {
-          ...x, text: res.text, status: 'done' as const, engine: res.engine, note: res.note, keyTail: res.keyTail,
+          ...x, text: res.text, status: 'done' as const, engine: res.engine, note: res.note, keyTail: res.keyTail, ms: res.ms,
         } : x)));
         busyRef.current = false;
         setBusy(false);
@@ -1249,6 +1251,9 @@ export function AiAssistant() {
             {m.status === 'done' && m.engine === 'gemini' && <Row gap={5}><Pill label="Google Gemini" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
             {m.status === 'done' && m.engine === 'groq' && <Row gap={5}><Pill label="Groq — موتور پشتیبان" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
             {m.status === 'done' && m.engine === 'pollinations' && <Pill label="موتور بدون کلید" color={theme.accent} bg={theme.accent + '1A'} />}
+            {m.status === 'done' && typeof m.ms === 'number' && m.ms > 0 && (
+              <Pill label={`⚡ ${toFa((m.ms / 1000).toFixed(1))} ثانیه`} color={theme.muted} bg={theme.cardAlt} />
+            )}
             {!!m.note && <T size={10.5} color={theme.muted} style={{ lineHeight: 18 }}>{m.note}</T>}
             {m.status === 'offline' && <Pill label="پاسخ آفلاین — بدون هوش مصنوعی" color={theme.warning} bg={theme.warning + '1A'} />}
             {m.status === 'done' && renderActions(m)}

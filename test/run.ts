@@ -3479,6 +3479,20 @@ test('فاز ۶: صفحه دستیار — پیوست PDF، analyzeAI و آزا�
   assert.ok(ready(byId('f-pdf')!), 'ابزار PDF باید آزاد شده باشد');
 });
 
+/* ------------------------------ فاز ۷ — پایش زمان پاسخ ------------------------------ */
+
+test('فاز ۷: زمان پاسخ از رویداد done می‌آید، ذخیره می‌شود و «⚡ X ثانیه» نمایش داده می‌شود', () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('ms: res.ms'), 'زمان پاسخ در پیام ذخیره نمی‌شود');
+  assert.ok(src.includes('m.ms / 1000'), 'نمایش ثانیه از میلی‌ثانیه وصل نیست');
+  assert.ok(src.includes('⚡'), 'برچسب زمان پاسخ نیست');
+  const chat = readFileSync('lib/aiChat.ts', 'utf8');
+  assert.ok(/ms\?: number/.test(chat), 'فیلد ms در پیام ذخیره‌شده تعریف نشده');
+  // پایش سرور: هر پاسخ با موتور/زمان لاگ ساخت‌یافته می‌شود
+  const orch = readFileSync('server/ai/orchestrator.ts', 'utf8');
+  assert.ok(orch.includes('logMetric') && orch.includes('ms'), 'لاگ پایش سرور نیست');
+});
+
 void (async () => {
   for (const t of tests) {
     try {
