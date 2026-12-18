@@ -21,7 +21,8 @@ const DAY_COUNT = 6;
 const DAY_W = 76;
 const CELL_W = 118;
 const CELL_H = 92;
-const DEFAULT_PERIODS = 6;
+/** پیش‌فرض تعداد زنگ برای برنامهٔ تازهٔ معلم (قابل تغییر و افزودن تا ۸ زنگ) */
+const DEFAULT_PERIODS = 4;
 const NO_CHOICE = '__none';
 const MANUAL_CHOICE = '__manual';
 
@@ -170,14 +171,14 @@ export function TeacherSchedule({ onBack }: { onBack: () => void }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header onBack={onBack} title="برنامهٔ هفتگی من" subtitle={`سال تحصیلی ${toFa(year)} • برنامهٔ شخصی معلم`} />
+      <Header onBack={onBack} title="برنامه هفتگی" subtitle={`سال تحصیلی ${toFa(year)} • برنامهٔ شخصی معلم`} />
       <ScrollView contentContainerStyle={{ paddingTop: 13, paddingBottom: insets.bottom + 110, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <View style={{ paddingHorizontal: gutter }}>
           <Card style={{ marginBottom: 12, paddingVertical: 12, backgroundColor: theme.primarySoft, borderColor: theme.primary + '35' }}>
             <Row gap={10} style={{ alignItems: 'flex-start' }}>
               <Ionicons name="information-circle-outline" size={21} color={theme.primary} />
               <T size={11.5} color={theme.subtext} style={{ flex: 1, lineHeight: 20 }}>
-                این جدول فقط برای برنامهٔ شخصی معلم است و با برنامهٔ کلاسیِ نمای مدیر مشترک نیست. هر زنگ را می‌توان به دو بخش ۴۵ دقیقه‌ای تقسیم کرد و برای هر بخش مدرسه، کلاس، درس و دبیر جداگانه ثبت کرد.
+                هر زنگ را می‌توان به دو بخش ۴۵ دقیقه‌ای تقسیم کرد و برای هر بخش مدرسه، کلاس، درس و دبیر جداگانه ثبت کرد.
               </T>
             </Row>
           </Card>

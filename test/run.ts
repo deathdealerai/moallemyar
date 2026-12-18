@@ -3583,6 +3583,33 @@ test('هوش‌های دیگر: ذخیره‌سازی کلید در دستگاه
   assert.ok(remote.includes("extraProvider(ek.p)"), 'حلقهٔ extraKeys به ارکستریتور وصل نیست');
 });
 
+/* ------------------------------ برنامه هفتگی معلم — نام/پیش‌فرض/متن اطلاع ------------------------------ */
+
+test('برنامه هفتگی: نام جدید در همهٔ منوها، زنگ پیشفرض ۴ و حذف متن اختصاصی‌سازی', () => {
+  const ts = readFileSync('screens/teacher/TeacherSchedule.tsx', 'utf8');
+  assert.ok(ts.includes('const DEFAULT_PERIODS = 4'), 'زنگ پیشفرض باید ۴ باشد');
+  assert.ok(!ts.includes('این جدول فقط برای برنامهٔ شخصی معلم'), 'متن اختصاصی حذف نشده');
+  assert.ok(!ts.includes('با برنامهٔ کلاسیِ نمای مدیر مشترک نیست'), 'جملهٔ دوم متن اختصاصی هم باید برود');
+  assert.ok(ts.includes('هر زنگ را می‌توان به دو بخش'), 'راهنمای تقسیم زنگ باید بماند');
+  assert.ok(ts.includes('title="برنامه هفتگی"'), 'تیتر صفحه باید «برنامه هفتگی» باشد');
+  assert.ok(!ts.includes('برنامهٔ هفتگی من'), 'نام قدیمی در صفحه نماند');
+  // قابلیت افزودن/تغییر تعداد زنگ دستنخورده
+  assert.ok(ts.includes('تعداد زنگ‌ها'), 'دکمهٔ تغییر تعداد زنگ نیست');
+  assert.ok(ts.includes('clampTeacherPeriodCount'), 'محدودهٔ مجاز زنگ حفظ نشده');
+
+  const drawer = readFileSync('components/Drawer.tsx', 'utf8');
+  assert.ok(drawer.includes("label: 'برنامه هفتگی'"), 'آیتم کشو به‌روز نشده');
+  const ed = readFileSync('screens/teacher/EdTools.tsx', 'utf8');
+  assert.ok(ed.includes("title: 'برنامه هفتگی'"), 'ابزارک EdTools به‌روز نشده');
+  const more = readFileSync('screens/teacher/MoreTeacher.tsx', 'utf8');
+  assert.ok(more.includes("title: 'برنامه هفتگی'"), 'فهرست MoreTeacher به‌روز نشده');
+  const myClass = readFileSync('screens/teacher/MyClass.tsx', 'utf8');
+  assert.ok(myClass.includes("label: 'برنامه هفتگی'"), 'کلاس من به‌روز نشده');
+  const search = readFileSync('lib/searchIndex.ts', 'utf8');
+  assert.ok(search.includes("title: 'برنامه هفتگی'"), 'عنوان جستجو به‌روز نشده');
+  assert.ok(search.includes('برنامهٔ هفتگی من'), 'کلیدواژهٔ قدیمی جستجو باید برای سازگاری بماند');
+});
+
 void (async () => {
   for (const t of tests) {
     try {

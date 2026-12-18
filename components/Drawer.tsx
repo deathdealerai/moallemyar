@@ -32,7 +32,7 @@ const MORE_ITEMS: DrawerItem[] = [
   { label: 'تکالیف', icon: 'book-outline', action: { kind: 'screen', name: 'Homework' } },
   { label: 'طرح درس', icon: 'school-outline', action: { kind: 'screen', name: 'LessonPlans' } },
   { label: 'آزمون‌ساز و بانک سؤال', icon: 'help-circle-outline', action: { kind: 'screen', name: 'ExamBuilder' } },
-  { label: 'برنامهٔ هفتگی من (معلم)', icon: 'calendar-outline', action: { kind: 'screen', name: 'TeacherSchedule' } },
+  { label: 'برنامه هفتگی', icon: 'calendar-outline', action: { kind: 'screen', name: 'TeacherSchedule' } },
   { label: 'آزمون‌های برنامه‌ریزی‌شده', icon: 'calendar-number-outline', action: { kind: 'screen', name: 'Exams' } },
   { label: 'کتابخانه منابع', icon: 'library-outline', action: { kind: 'screen', name: 'Library' } },
   { label: 'ارتباط با والدین', icon: 'chatbubbles-outline', action: { kind: 'screen', name: 'ParentComm' } },
