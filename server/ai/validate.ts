@@ -29,7 +29,7 @@ const ROLES = new Set(['system', 'user', 'assistant']);
 /** شکل ظاهری کلیدهای مجاز: Google (AIza…/AQ.…) یا Groq (gsk_…) — چیز دیگری پذیرفته نمی‌شود */
 const KEY_RE = /^(AIza[\w-]{12,}|AQ\.[\w-]{16,}|gsk_[\w-]{10,})$/;
 
-function checkKey(v: unknown, field: string, errors: string[]): string | undefined {
+export function checkKey(v: unknown, field: string, errors: string[]): string | undefined {
   if (v === undefined || v === null || v === '') return undefined;
   if (typeof v !== 'string' || v.length > LIMITS.maxKeyChars || !KEY_RE.test(v.trim())) {
     errors.push(`${field}: کلید نامعتبر است`);

@@ -3065,9 +3065,9 @@ test('فاز ۲: کاتالوگ ابزار — ۴ ابزار اصلی، شش د�
   for (const t of MAIN_TOOLS) assert.ok(ids.has(t.id), `${t.id} داخل دسته‌ها نیست`);
   assert.ok((toolById('a-lesson-plan')?.title || '').includes('طرح درس'));
   assert.equal(toolById('does-not-exist'), null);
-  // E از فاز ۵ آزاد شد؛ F هنوز جامعه نیست تا دکمهٔ بی‌کارکرد ساخته نشود
+  // E و F با رسیدن فازهای ۵ و ۶ آزاد شدند (فاز ۶ = آخرین فاز ابزارها)
   assert.ok(isToolReady(TOOL_CATEGORIES[4].items[0]), 'ابزار فاز ۵ باید آزاد شده باشد');
-  assert.ok(!isToolReady(TOOL_CATEGORIES[5].items[0]), 'ابزار فاز ۶ نباید فعال باشد');
+  assert.ok(isToolReady(TOOL_CATEGORIES[5].items[0]), 'ابزار فاز ۶ باید آزاد شده باشد');
 });
 
 test('فاز ۲: ادامهٔ پیشنهادی از روی محتوا ساخته می‌شود و برای پاسخ کوتاه چیپی نمی‌سازد', () => {
@@ -3371,14 +3371,112 @@ test('فاز ۵: زمینه‌سازی کلاس — بدون نام دانش‌�
   assert.ok(!ctx.includes('nationalId') && !ctx.includes('parentPhone'), 'ستون‌های حساس پخش نشوند');
 });
 
-test('فاز ۵: ابزار E آزاد، F هنوز جامعه، و زمینه در applyTool پیوست می‌شود', () => {
-  assert.equal(RELEASED_PHASE, 5, 'فاز رسیده باید ۵ باشد');
+test('فاز ۵: ابزار E آزاد، و زمینه در applyTool پیوست می‌شود', () => {
+  assert.ok(RELEASED_PHASE >= 5, 'فاز رسیده باید دست‌کم ۵ باشد');
   assert.ok(isToolReady(toolById('e-attendance')!), 'ابزار E باید آزاد باشد');
-  assert.ok(!isToolReady(toolById('f-summarize')!), 'ابزار F هنوز جامعه نباشد');
   const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
   assert.ok(src.includes('buildClassContext'), 'پیوست زمینه به صفحه وصل نیست');
   assert.ok(src.includes('tool.phase === 5'), 'شرط زمینه برای ابزارهای E نیست');
   assert.ok(src.includes('بدون نام دانش‌آموز'), 'پیام ناشناس‌سازی زمینه نیست');
+});
+
+/* ------------------------------ فاز ۶ — آپلود سند و /api/ai/analyze ------------------------------ */
+
+/** PDF حداقلی برای تست: stream خام (بدون FlateDecode) با یک شیء متنی */
+function buildAnalyzePdf(contentOp: string): Uint8Array {
+  const stream = `BT\n${contentOp}\nET\n`;
+  const doc =
+    `%PDF-1.4\n1 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}endstream\nendobj\ntrailer\n<< /Size 1 >>\n%%EOF\n`;
+  return new TextEncoder().encode(doc);
+}
+
+test('فاز ۶: استخراج متن پیوست — متنی، PDF متنی، سقف و صداقت در PDF بدون متن', async () => {
+  const { extractText, MAX_ATTACH_BYTES } = await import('../server/ai/extract');
+
+  const txt = extractText(new TextEncoder().encode('متن نمونهٔ سند معلمی با جزئیات کافی'), 'note.txt', 'text/plain');
+  assert.ok(txt.ok && txt.text.includes('نمونه'), 'فایل متنی باید خوانده شود');
+
+  const big = extractText(new Uint8Array(MAX_ATTACH_BYTES + 1), 'big.txt');
+  assert.ok(!big.ok && big.code === 'too-large', 'ورودی بزرگ‌تر از سقف باید rejected شود');
+
+  const pdf = extractText(buildAnalyzePdf('(Quarterly results text for teachers) Tj'), 'doc.pdf', 'application/pdf');
+  assert.ok(pdf.ok && pdf.text.includes('Quarterly results'), 'متن PDF متنی باید استخراج شود');
+
+  const noText = extractText(buildAnalyzePdf('q 100 0 10 0 0 cm /Im0 Do Q'), 'scan.pdf', 'application/pdf');
+  assert.ok(!noText.ok && noText.code === 'no-text', 'PDF بدون متن باید صادقانه no-text بدهد');
+
+  const fake = extractText(new TextEncoder().encode('not a pdf'), 'x.pdf', 'application/pdf');
+  assert.ok(!fake.ok && fake.code === 'unsupported', 'فایل غیرPDF با ادعای PDF باید unsupported بدهد');
+});
+
+test('فاز ۶: handler /api/ai/analyze — 405/400، استخراج و جریان SSE سالم', async () => {
+  const { default: analyzeHandler } = await import('../api/ai/analyze');
+  const origFetch = (globalThis as any).fetch;
+  const mkRes = () => {
+    const chunks: string[] = [];
+    const r: any = {
+      statusCode: 200, headers: {} as Record<string, string>, body: undefined, ended: false, chunks,
+      status(c: number) { r.statusCode = c; return r; }, json(p: unknown) { r.body = p; },
+      setHeader(k: string, v: string) { r.headers[k] = v; }, flushHeaders() {},
+      write(c: string) { chunks.push(c); return true; }, end() { r.ended = true; },
+    };
+    return r;
+  };
+  try {
+    let res = mkRes();
+    await analyzeHandler({ method: 'GET', headers: {} }, res);
+    assert.equal(res.statusCode, 405, 'GET باید 405 بدهد');
+
+    res = mkRes();
+    await analyzeHandler({ method: 'POST', body: { fileName: 'a.pdf', data: 'AAAA', question: '' }, headers: {} }, res);
+    assert.equal(res.statusCode, 400, 'پرسش خالی باید 400 بدهد');
+
+    res = mkRes();
+    const fakePdf = Buffer.from('definitely-not-a-pdf-content').toString('base64');
+    await analyzeHandler({ method: 'POST', body: { fileName: 'x.pdf', mime: 'application/pdf', data: fakePdf, question: 'خلاصه کن' }, headers: {} }, res);
+    assert.equal(res.statusCode, 400, 'PDF خراب باید 400 بدهد');
+    assert.ok(String((res.body as any)?.message || '').length > 10, 'پیام استخراج باید صادقانه و فارسی باشد');
+
+    // مسیر سالم: PDF متنی + keyless با موتور بدون کلید (mock SSE همان قرارداد چت)
+    resetRateLimit();
+    (globalThis as any).fetch = async () => new Response(
+      'data: {"choices":[{"delta":{"content":"خلاصهٔ سند"}}]}\n\ndata: [DONE]\n\n',
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    );
+    const data = Buffer.from(buildAnalyzePdf('(Board meeting notes for the school) Tj')).toString('base64');
+    res = mkRes();
+    await analyzeHandler(
+      { method: 'POST', body: { fileName: 'q.pdf', mime: 'application/pdf', data, question: 'خلاصه کن', keyless: true }, headers: { 'x-forwarded-for': '198.51.100.21' } },
+      res,
+    );
+    assert.equal(res.statusCode, 200, 'مسیر سالم باید 200 بدهد');
+    assert.ok(String(res.headers['Content-Type']).includes('text/event-stream'), 'هدر SSE نیست');
+    const text = res.chunks.join('');
+    assert.ok(text.includes('"t":"delta"'), 'رویداد delta نیست');
+    assert.ok(text.includes('"t":"done"'), 'رویداد done نیست');
+    assert.ok(text.includes('[DONE]'), 'پایان جریان نیست');
+    assert.ok(res.ended, 'جریان باید بسته شود');
+  } finally {
+    (globalThis as any).fetch = origFetch;
+    resetRateLimit();
+  }
+});
+
+test('فاز ۶: صفحه دستیار — پیوست PDF، analyzeAI و آزادی ابزارهای F', async () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('analyzeAI('), 'به /api/ai/analyze وصل نیست');
+  assert.ok(src.includes('.pdf'), 'انتخاب‌گر PDF ندارد');
+  assert.ok(src.includes('readAsArrayBuffer'), 'خواندن باینری PDF نیست');
+  assert.ok(src.includes('application/pdf'), 'mime پیوست PDF ثبت نمی‌شود');
+  assert.ok(src.includes('tool.phase === 6'), 'راهنمای پیوست ابزارهای F نیست');
+  assert.ok(src.includes('پیوست فایل متنی یا PDF'), 'برچسب دسترس‌پذیر پیوست به‌روز نشده');
+  const client = readFileSync('lib/teacher/aiClient.ts', 'utf8');
+  assert.ok(client.includes('export async function analyzeAI'), 'تابع analyzeAI در کلاینت نیست');
+  assert.ok(client.includes("/api/ai/analyze"), 'مسیر analyze در کلاینت نیست');
+  const { RELEASED_PHASE: rp, isToolReady: ready, toolById: byId } = await import('../lib/teacher/toolCatalog');
+  assert.equal(rp, 6, 'فاز رسیده باید ۶ باشد');
+  assert.ok(ready(byId('f-summarize')!), 'ابزار F باید آزاد شده باشد');
+  assert.ok(ready(byId('f-pdf')!), 'ابزار PDF باید آزاد شده باشد');
 });
 
 void (async () => {

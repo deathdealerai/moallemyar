@@ -331,7 +331,7 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
  * ابزارهایی که phase‌شان از این کمتر یا برابر است نمایش داده می‌شوند؛
  * ابزارهای باقی‌مانده هنوز جامعه نیستند (بدون دکمهٔ بی‌کارکرد).
  */
-export const RELEASED_PHASE = 5;
+export const RELEASED_PHASE = 6;
 
 /** آیا ابزار در فاز رسیده قابل استفاده است؟ */
 export function isToolReady(item: ToolItem): boolean {

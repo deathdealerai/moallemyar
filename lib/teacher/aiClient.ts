@@ -27,6 +27,7 @@ export type AskAiOpts = {
 };
 
 const API_PATH = '/api/ai/chat';
+const ANALYZE_PATH = '/api/ai/analyze';
 
 type WireEvent =
   | { t: 'delta'; text?: unknown }
@@ -39,6 +40,82 @@ function errFromPayload(status: number, payload: any): RemoteErr {
   const message = typeof payload?.message === 'string' && payload.message ? payload.message : remoteErrorFa(code);
   const retryAfterSec = typeof payload?.retryAfterSec === 'number' ? payload.retryAfterSec : undefined;
   return { ok: false, code, message, ...(retryAfterSec ? { retryAfterSec } : {}) };
+}
+
+/** خواندن رویدادهای SSE یک پاسخ — برای /api/ai/chat و /api/ai/analyze مشترک است */
+async function consumeSse(res: Response, onDelta?: (full: string) => void): Promise<AskAiResult> {
+  if (!res.ok) {
+    let payload: unknown = null;
+    try {
+      payload = await res.json();
+    } catch {
+      /* پاسخ غیر JSON */
+    }
+    return errFromPayload(res.status, payload);
+  }
+  if (!res.body) return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  let full = '';
+  let done: AskAiResult | null = null;
+
+  const handleLine = (line: string) => {
+    const l = line.trim();
+    if (!l.startsWith('data:')) return;
+    const payload = l.slice(5).trim();
+    if (!payload || payload === '[DONE]') return;
+    let ev: WireEvent | null = null;
+    try {
+      ev = JSON.parse(payload) as WireEvent;
+    } catch {
+      return;
+    }
+    if (ev.t === 'delta') {
+      full = typeof ev.text === 'string' ? ev.text : full;
+      onDelta?.(full);
+    } else if (ev.t === 'done') {
+      if (!full.trim()) {
+        done = { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+        return;
+      }
+      done = {
+        ok: true,
+        text: full,
+        engine: typeof ev.engine === 'string' ? (ev.engine as EngineName) : undefined,
+        model: typeof ev.model === 'string' ? ev.model : undefined,
+        keyTail: typeof ev.keyTail === 'string' ? ev.keyTail : undefined,
+        note: typeof ev.note === 'string' ? ev.note : undefined,
+        ms: typeof ev.ms === 'number' ? ev.ms : undefined,
+      };
+    } else if (ev.t === 'error') {
+      const code: RemoteErr['code'] = ev.code === 'limit' || ev.code === 'key' || ev.code === 'network' ? ev.code : 'unknown';
+      done = {
+        ok: false,
+        code,
+        message: typeof ev.message === 'string' && ev.message ? ev.message : remoteErrorFa(code),
+        ...(typeof ev.retryAfterSec === 'number' ? { retryAfterSec: ev.retryAfterSec } : {}),
+      };
+    }
+  };
+
+  for (;;) {
+    const { value, done: streamDone } = await reader.read();
+    if (streamDone) break;
+    buf += dec.decode(value, { stream: true });
+    let nl = buf.indexOf('\n');
+    while (nl >= 0) {
+      handleLine(buf.slice(0, nl));
+      buf = buf.slice(nl + 1);
+      nl = buf.indexOf('\n');
+    }
+  }
+  buf += dec.decode();
+  handleLine(buf);
+
+  // جریان بدون رویداد پایان: صادقانه خطا (یا همان نتیجهٔ دریافتی)
+  return done ?? { ok: false, code: 'network', message: 'پاسخ کامل نشد؛ اتصال را بررسی کن و دوباره تلاش کن.' };
 }
 
 /** گفت‌وگو با دستیار از طریق سرور همین اپ — جریانی، قابل توقف با signal */
@@ -62,79 +139,52 @@ export async function askAI(turns: ChatTurn[], opts: AskAiOpts = {}): Promise<As
       signal: controller.signal,
     });
 
-    if (!res.ok) {
-      let payload: unknown = null;
-      try {
-        payload = await res.json();
-      } catch {
-        /* پاسخ غیر JSON */
-      }
-      return errFromPayload(res.status, payload);
-    }
-    if (!res.body) return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+    return await consumeSse(res, opts.onDelta);
+  } catch {
+    return { ok: false, code: 'network', message: remoteErrorFa('network') };
+  } finally {
+    clearTimeout(timer);
+    opts.signal?.removeEventListener('abort', onAbort);
+  }
+}
 
-    const reader = res.body.getReader();
-    const dec = new TextDecoder();
-    let buf = '';
-    let full = '';
-    let done: AskAiResult | null = null;
+export type AnalyzeOpts = {
+  fileName: string;
+  mime: string;
+  /** base64 محتوای فایل (PDF یا متنی) — سقف ۷۰۰KB */
+  data: string;
+  question: string;
+  userGeminiKey?: string;
+  userGroqKey?: string;
+  keyless?: boolean;
+  onDelta?: (full: string) => void;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+};
 
-    const handleLine = (line: string) => {
-      const l = line.trim();
-      if (!l.startsWith('data:')) return;
-      const payload = l.slice(5).trim();
-      if (!payload || payload === '[DONE]') return;
-      let ev: WireEvent | null = null;
-      try {
-        ev = JSON.parse(payload) as WireEvent;
-      } catch {
-        return;
-      }
-      if (ev.t === 'delta') {
-        full = typeof ev.text === 'string' ? ev.text : full;
-        opts.onDelta?.(full);
-      } else if (ev.t === 'done') {
-        if (!full.trim()) {
-          done = { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
-          return;
-        }
-        done = {
-          ok: true,
-          text: full,
-          engine: typeof ev.engine === 'string' ? (ev.engine as EngineName) : undefined,
-          model: typeof ev.model === 'string' ? ev.model : undefined,
-          keyTail: typeof ev.keyTail === 'string' ? ev.keyTail : undefined,
-          note: typeof ev.note === 'string' ? ev.note : undefined,
-          ms: typeof ev.ms === 'number' ? ev.ms : undefined,
-        };
-      } else if (ev.t === 'error') {
-        const code: RemoteErr['code'] = ev.code === 'limit' || ev.code === 'key' || ev.code === 'network' ? ev.code : 'unknown';
-        done = {
-          ok: false,
-          code,
-          message: typeof ev.message === 'string' && ev.message ? ev.message : remoteErrorFa(code),
-          ...(typeof ev.retryAfterSec === 'number' ? { retryAfterSec: ev.retryAfterSec } : {}),
-        };
-      }
-    };
+/** تحلیل سند پیوسته از طریق /api/ai/analyze — استخراج متن سمت سرور، جریان SSE همانند چت */
+export async function analyzeAI(opts: AnalyzeOpts): Promise<AskAiResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 150_000);
+  const onAbort = () => controller.abort();
+  opts.signal?.addEventListener('abort', onAbort);
 
-    for (;;) {
-      const { value, done: streamDone } = await reader.read();
-      if (streamDone) break;
-      buf += dec.decode(value, { stream: true });
-      let nl = buf.indexOf('\n');
-      while (nl >= 0) {
-        handleLine(buf.slice(0, nl));
-        buf = buf.slice(nl + 1);
-        nl = buf.indexOf('\n');
-      }
-    }
-    buf += dec.decode();
-    handleLine(buf);
-
-    if (done) return done;
-    // جریان بدون رویداد پایان قطع شد — صادقانه خطا برمی‌گردانیم
-    return { ok: false, code: 'network', message: 'پاسخ کامل نشد؛ اتصال را بررسی کن و دوباره تلاش کن.' };
+  try {
+    const res = await fetch(ANALYZE_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fileName: opts.fileName,
+        mime: opts.mime,
+        data: opts.data,
+        question: opts.question,
+        ...(opts.userGeminiKey ? { userGeminiKey: opts.userGeminiKey } : {}),
+        ...(opts.userGroqKey ? { userGroqKey: opts.userGroqKey } : {}),
+        ...(opts.keyless ? { keyless: true } : {}),
+      }),
+      signal: controller.signal,
+    });
+    return await consumeSse(res, opts.onDelta);
   } catch {
     return { ok: false, code: 'network', message: remoteErrorFa('network') };
   } finally {

@@ -22,7 +22,7 @@ import { ImageLightbox } from '../../components/ImageLightbox';
 import { useStore, uid } from '../../lib/store';
 import { parseNumberedQuestions } from '../../lib/domain/teacher';
 import { todayKeyJ, toFa } from '../../lib/persian';
-import { askAI } from '../../lib/teacher/aiClient';
+import { askAI, analyzeAI } from '../../lib/teacher/aiClient';
 import type { ChatTurn, EngineName } from '../../lib/teacher/aiRemote';
 import {
   geminiKeyPool, getGeminiKeys, addGeminiKey, removeGeminiKey, looksLikeGeminiKey,
@@ -132,7 +132,8 @@ export function AiAssistant() {
   const [toolsOpen, setToolsOpen] = useState(false);
   const [online, setOnline] = useState(true);
   const [showJump, setShowJump] = useState(false);
-  const [attach, setAttach] = useState<{ name: string; text: string } | null>(null);
+  /** پیوست: متنی (text) یا سند PDF/متنی خام برای /api/ai/analyze (data = base64) */
+  const [attach, setAttach] = useState<{ name: string; text?: string; mime?: string; data?: string } | null>(null);
   const [streamSec, setStreamSec] = useState(0);
   const [rawTextFor, setRawTextFor] = useState<Record<string, boolean>>({});
   const atBottomRef = useRef(true);
@@ -245,7 +246,12 @@ export function AiAssistant() {
     abortRef.current?.abort();
   };
 
-  const runAssistant = async (prompt: string, keyless = false, speakAloud = false) => {
+  const runAssistant = async (
+    prompt: string,
+    keyless = false,
+    speakAloud = false,
+    file?: { name: string; mime: string; data: string },
+  ) => {
     const aid = uid();
     busyRef.current = true;
     setBusy(true);
@@ -255,16 +261,29 @@ export function AiAssistant() {
     let latest = '';
     setMessages((m) => [...m, { id: aid, role: 'assistant', text: '', prompt, status: 'pending' }]);
     try {
-      const res = await askAI(historyRef.current, {
-        keyless,
-        userGeminiKey: pool[0],
-        userGroqKey: groqPool[0],
-        signal: ctl.signal,
-        onDelta: (full) => {
-          latest = full;
-          setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: full } : x)));
-        },
-      });
+      const onDelta = (full: string) => {
+        latest = full;
+        setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: full } : x)));
+      };
+      const res = file
+        ? await analyzeAI({
+            fileName: file.name,
+            mime: file.mime,
+            data: file.data,
+            question: prompt,
+            userGeminiKey: pool[0],
+            userGroqKey: groqPool[0],
+            keyless,
+            signal: ctl.signal,
+            onDelta,
+          })
+        : await askAI(historyRef.current, {
+            keyless,
+            userGeminiKey: pool[0],
+            userGroqKey: groqPool[0],
+            signal: ctl.signal,
+            onDelta,
+          });
       if (res.ok) {
         historyRef.current = [...historyRef.current, { role: 'assistant', content: res.text }];
         setMessages((m) => m.map((x) => (x.id === aid ? {
@@ -310,18 +329,30 @@ export function AiAssistant() {
   const send = () => {
     if (busyRef.current || imgBusyRef.current) { flash('هوش مصنوعی در حال نوشتن یا ساخت تصویر است…'); return; }
     let t = input.trim();
-    const hasAttach = !!attach && !!attach.text.trim();
+    const hasTextAttach = !!attach && !!attach.text && !!attach.text.trim();
+    const file = attach && attach.data
+      ? { name: attach.name, mime: attach.mime || 'application/pdf', data: attach.data }
+      : undefined;
+    const hasAttach = hasTextAttach || !!file;
     if (!t && !hasAttach) { flash('درخواستت را بنویس… مثلاً: «یک آزمون کوتاه ریاضی برای فردا بساز»'); return; }
     const mode = inferRequestMode(t || input);
     const makeImage = imageMode || mode === 'image';
-    if (makeImage && hasAttach) { flash('برای ساخت تصویر به پیوست متنی نیاز نیست؛ اول پیوست را بردار.'); return; }
-    if (hasAttach) t = `پیوست «${attach!.name}»:\n${attach!.text.trim()}\n${t ? `---\n${t}` : ''}`;
+    if (makeImage && hasAttach) { flash('برای ساخت تصویر به پیوست نیاز نیست؛ اول پیوست را بردار.'); return; }
+    if (hasTextAttach && attach?.text) t = `پیوست «${attach.name}»:\n${attach.text.trim()}\n${t ? `---\n${t}` : ''}`;
+    else if (file) t = t || 'این سند را خلاصه کن و نکات کلیدی‌اش را استخراج کن';
     setInput('');
     setImageMode(false);
     setAttach(null);
     // حالت انتخاب‌شده در نوار ورودی یا تشخیص خودکار: تصویر→تصویرساز، صوت→پاسخ گفتاری، متن→چت.
     if (makeImage) {
       runImage(t);
+      return;
+    }
+    // سند پیوسته (فاز ۶): تحلیل از طریق /api/ai/analyze — استخراج متن سمت سرور
+    if (file) {
+      setMessages((m) => [...m, { id: uid(), role: 'user', text: `پیوست «${file.name}»: ${t}` }]);
+      historyRef.current = [...historyRef.current, { role: 'user', content: t }];
+      runAssistant(t, false, false, file);
       return;
     }
     setMessages((m) => [...m, { id: uid(), role: 'user', text: t }]);
@@ -527,6 +558,12 @@ export function AiAssistant() {
     }
     setToolsOpen(false);
     setHistoryOpen(false);
+    if (tool.phase === 6) {
+      // ابزارهای F: پرامپت قالبی + راهنمای پیوست (فاز ۶ — بدون دکمهٔ بی‌کارکرد)
+      setInput(tool.template);
+      flash('فایل PDF یا متنی را با دکمهٔ 📎 پیوست کن، بعد بفرست.');
+      return;
+    }
     if (tool.phase === 5) {
       const ctx = buildClassContext({
         classes: data.classes,
@@ -549,12 +586,12 @@ export function AiAssistant() {
     setMessages((prev) => prev.map((x) => (x.id === id ? { ...x, starred: !x.starred } : x)));
   };
 
-  /** پیوست فایل متنی (وب): محتوا تا ۶۰۰۰ نویسه با درخواست ارسال می‌شود */
+  /** پیوست فایل (وب): متنی تا ۶۰۰۰ نویسه در همان درخواست می‌رود؛ PDF تا ۷۰۰KB به /api/ai/analyze (فاز ۶) */
   const pickAttach = () => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') { flash('پیوست فایل فعلاً فقط در نسخهٔ وب ممکن است.'); return; }
     const box = document.createElement('input');
     box.type = 'file';
-    box.accept = '.txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json';
+    box.accept = '.txt,.md,.csv,.json,.pdf,text/plain,text/markdown,text/csv,application/json,application/pdf';
     box.style.display = 'none';
     document.body.appendChild(box);
     let settled = false;
@@ -566,6 +603,26 @@ export function AiAssistant() {
     box.onchange = () => {
       const f = box.files && box.files[0];
       if (!f) return finish();
+      const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+      if (isPdf) {
+        if (f.size > 700_000) { finish(); flash('PDF بزرگ‌تر از ۷۰۰ کیلوبایت است؛ صفحه‌های کمتری بفرست.'); return; }
+        const reader = new FileReader();
+        reader.onerror = () => { finish(); flash('خواندن فایل ممکن نشد.'); };
+        reader.onload = () => {
+          finish();
+          const buf = new Uint8Array(reader.result as ArrayBuffer);
+          let bin = '';
+          for (let i = 0; i < buf.length; i += 0x8000) {
+            bin += String.fromCharCode.apply(null, Array.from(buf.subarray(i, i + 0x8000)) as unknown as number[]);
+          }
+          const data = typeof btoa === 'function' ? btoa(bin) : '';
+          if (!data) { flash('تبدیل فایل ممکن نشد.'); return; }
+          setAttach({ name: f.name, mime: 'application/pdf', data });
+          flash(`سند «${f.name}» پیوست شد؛ پرسشت را بنویس و بفرست.`);
+        };
+        reader.readAsArrayBuffer(f);
+        return;
+      }
       if (f.size > 300_000) { finish(); flash('فایل بزرگ‌تر از ۳۰۰ کیلوبایت است؛ کوچک‌ترش کن.'); return; }
       const reader = new FileReader();
       reader.onerror = () => { finish(); flash('خواندن فایل ممکن نشد.'); };
@@ -1466,7 +1523,7 @@ export function AiAssistant() {
               <Ionicons name={listening ? 'stop-circle-outline' : 'mic-outline'} size={20} color={listening ? '#fff' : theme.primary} />
             </Pressable>
             {Platform.OS === 'web' && (
-              <Pressable onPress={pickAttach} accessibilityLabel="پیوست فایل متنی" hitSlop={6}
+              <Pressable onPress={pickAttach} accessibilityLabel="پیوست فایل متنی یا PDF" hitSlop={6}
                 style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="attach-outline" size={19} color={theme.subtext} />
               </Pressable>
