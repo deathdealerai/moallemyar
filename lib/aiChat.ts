@@ -35,6 +35,7 @@ export type PersistedAiChatMessage = {
   note?: string;
   keyTail?: string;
   kind?: 'image';
+  starred?: boolean;
   infographic?: unknown;
   image?: PersistedAiChatImage;
 };

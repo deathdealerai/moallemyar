@@ -46,7 +46,13 @@ import { inferRequestMode } from '../../lib/teacher/requestIntent';
 import { copyText } from '../../lib/clipboard';
 import { shareText } from '../../lib/share';
 import { useTourTarget } from '../../components/tour/registry';
-import { loadAiChat, saveAiChat, aiChatHistory } from '../../lib/aiChat';
+import { loadAiChat, saveAiChat, aiChatHistory, type PersistedAiChatMessage } from '../../lib/aiChat';
+import { MAIN_TOOLS, TOOL_CATEGORIES, isToolReady, type ToolItem } from '../../lib/teacher/toolCatalog';
+import { followUpsFor } from '../../lib/teacher/followUps';
+import {
+  loadAiThreads, saveAiThreads, searchThreads, starredMessages, threadTitle, threadPreview, createThread,
+  type AiThread,
+} from '../../lib/aiThreads';
 
 type ChatMsg = {
   id: string;
@@ -60,6 +66,7 @@ type ChatMsg = {
   rejected?: boolean;
   feedback?: string;
   correction?: string;
+  starred?: boolean;
   engine?: EngineName;
   note?: string;
   keyTail?: string;
@@ -111,6 +118,25 @@ export function AiAssistant() {
   const visualRefs = useRef<Record<string, any>>({});
   const highResInfographicRefs = useRef<Record<string, any>>({});
   const exportBusyRef = useRef(false);
+  /* ---------------- فاز ۲ — چند گفتگو، تاریخچه، ابزارها، توقف، اتصال ---------------- */
+  const [threads, setThreads] = useState<AiThread[]>([]);
+  const [activeId, setActiveId] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState('');
+  const [renameId, setRenameId] = useState('');
+  const [renameDraft, setRenameDraft] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState('');
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [online, setOnline] = useState(true);
+  const [showJump, setShowJump] = useState(false);
+  const [attach, setAttach] = useState<{ name: string; text: string } | null>(null);
+  const [streamSec, setStreamSec] = useState(0);
+  const atBottomRef = useRef(true);
+  const abortRef = useRef<AbortController | null>(null);
+  const stopReqRef = useRef(false);
+  const toPersisted = (m: ChatMsg[]): PersistedAiChatMessage[] => m as unknown as PersistedAiChatMessage[];
+  const toChat = (m: PersistedAiChatMessage[]): ChatMsg[] => m as unknown as ChatMsg[];
+  const locked = () => busyRef.current || imgBusyRef.current;
   const scrollAiModesIntoView = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
 
   const tGreeting = useTourTarget('ai-modes', scrollAiModesIntoView);
@@ -119,32 +145,81 @@ export function AiAssistant() {
 
   const flash = (m: string) => { setFlashMsg(m); setTimeout(() => setFlashMsg(''), 3500); };
   useEffect(() => {
-    const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 90);
-    return () => clearTimeout(t);
+    if (atBottomRef.current) {
+      const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 90);
+      return () => clearTimeout(t);
+    }
   }, [messages.length]);
 
-  /* ماندگاری گفت‌وگو: عوض‌شدن تب یا بستن برنامه دیگر چت‌های قبلی را پاک نمی‌کند */
+  /* نشان اتصال: آنلاین/آفلاین مرورگر، لحظه‌ای */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    setOnline(navigator.onLine !== false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
+
+  /* زمان سپری‌شدهٔ تولید برای هدر پیام در حال نوشتن */
+  useEffect(() => {
+    if (!busy) { setStreamSec(0); return; }
+    const started = Date.now();
+    setStreamSec(0);
+    const iv = setInterval(() => setStreamSec(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(iv);
+  }, [busy]);
+
+  /* ماندگاری گفت‌وگو: عوض‌شدن تب یا بستن برنامه دیگر چت‌های قبلی را پاک نمی‌کند — فاز ۲: چند گفتگویی */
   const chatHydratedRef = useRef(false);
   const messagesRef = useRef<ChatMsg[]>([]);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => {
     let alive = true;
-    void loadAiChat<ChatMsg>().then((loaded) => {
-      if (!alive) return;
-      // اگر کاربر در همین لحظه پیامی فرستاده باشد، چیزی را بازنویسی نمی‌کنیم
-      if (loaded.length && messagesRef.current.length === 0) {
-        setMessages(loaded);
-        historyRef.current = aiChatHistory(loaded);
+    void (async () => {
+      let ts = await loadAiThreads();
+      const seed = messagesRef.current;
+      if (!ts.length && seed.length) {
+        // کاربر پیش از پایان بارگذاری نوشته؛ همان را نخستین گفتگو می‌کنیم
+        const th: AiThread = { ...createThread(), title: threadTitle(seed), messages: toPersisted(seed) };
+        setThreads([th]);
+        setActiveId(th.id);
+      } else {
+        if (!ts.length) {
+          // سازگاری با کلید قدیمی تک‌گفتگو (وقتی مهاجرت داخل loadAiThreads انجام نشده باشد)
+          const legacy = await loadAiChat<ChatMsg>();
+          if (legacy.length) ts = [{ ...createThread(), title: threadTitle(legacy), messages: toPersisted(legacy) }];
+        }
+        if (!alive) return;
+        const active = ts[0] || createThread();
+        const list = ts.length ? ts : [active];
+        setThreads(list);
+        setActiveId(active.id);
+        if (seed.length === 0) {
+          setMessages(toChat(active.messages));
+          historyRef.current = aiChatHistory(active.messages);
+        }
       }
       chatHydratedRef.current = true;
-    });
+    })();
     return () => { alive = false; };
   }, []);
   useEffect(() => {
-    if (!chatHydratedRef.current) return;
-    const t = setTimeout(() => { void saveAiChat(messages); }, 500);
+    if (!chatHydratedRef.current || !activeId) return;
+    const t = setTimeout(() => {
+      void saveAiChat(messages);
+      setThreads((ts) => ts.map((th) => (th.id === activeId
+        ? { ...th, messages: toPersisted(messages), updatedAt: Date.now(), title: th.title && th.title !== 'گفتگوی تازه' ? th.title : threadTitle(messages) }
+        : th)));
+    }, 500);
     return () => clearTimeout(t);
-  }, [messages]);
+  }, [messages, activeId]);
+  useEffect(() => {
+    if (!chatHydratedRef.current) return;
+    const t = setTimeout(() => { void saveAiThreads(threads); }, 400);
+    return () => clearTimeout(t);
+  }, [threads]);
 
   /* کلیدهای پلتفرم سمت سروراند؛ کلاینت فقط کلیدهای شخصی این دستگاه را نگه می‌دارد */
 
@@ -159,17 +234,32 @@ export function AiAssistant() {
     });
   };
 
+  /** توقف تولید با دکمهٔ ⏹ — متن نیمه‌کاره صادقانه نگه داشته می‌شود */
+  const stopGeneration = () => {
+    if (!busyRef.current) return;
+    stopReqRef.current = true;
+    abortRef.current?.abort();
+  };
+
   const runAssistant = async (prompt: string, keyless = false, speakAloud = false) => {
     const aid = uid();
     busyRef.current = true;
     setBusy(true);
+    stopReqRef.current = false;
+    const ctl = new AbortController();
+    abortRef.current = ctl;
+    let latest = '';
     setMessages((m) => [...m, { id: aid, role: 'assistant', text: '', prompt, status: 'pending' }]);
     try {
       const res = await askAI(historyRef.current, {
         keyless,
         userGeminiKey: pool[0],
         userGroqKey: groqPool[0],
-        onDelta: (full) => setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: full } : x))),
+        signal: ctl.signal,
+        onDelta: (full) => {
+          latest = full;
+          setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: full } : x)));
+        },
       });
       if (res.ok) {
         historyRef.current = [...historyRef.current, { role: 'assistant', content: res.text }];
@@ -179,6 +269,14 @@ export function AiAssistant() {
         busyRef.current = false;
         setBusy(false);
         speakReply(res.text, speakAloud);
+      } else if (stopReqRef.current) {
+        // توقف خواستهٔ معلم: آنچه رسیده به‌عنوان پاسخ نگه داشته می‌شود
+        if (latest.trim()) {
+          historyRef.current = [...historyRef.current, { role: 'assistant', content: latest }];
+          setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: latest, status: 'done' as const, note: 'توسط شما متوقف شد' } : x)));
+        } else {
+          setMessages((m) => m.filter((x) => x.id !== aid));
+        }
       } else {
         setMessages((m) => m.map((x) => (x.id === aid ? {
           ...x, text: res.message, status: 'error' as const, errorCode: res.code, retryAfterSec: res.retryAfterSec, engine: res.engine,
@@ -186,23 +284,37 @@ export function AiAssistant() {
       }
     } catch {
       // هر خطای غیرمنتظره باید کارت بازیابی بسازد و قفل «در حال نوشتن» را آزاد کند.
-      setMessages((m) => m.map((x) => (x.id === aid ? {
-        ...x, text: 'پاسخ کامل نشد؛ اتصال را بررسی کن و دوباره تلاش کن.', status: 'error' as const, errorCode: 'network' as const,
-      } : x)));
+      if (stopReqRef.current) {
+        if (latest.trim()) {
+          historyRef.current = [...historyRef.current, { role: 'assistant', content: latest }];
+          setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: latest, status: 'done' as const, note: 'توسط شما متوقف شد' } : x)));
+        } else {
+          setMessages((m) => m.filter((x) => x.id !== aid));
+        }
+      } else {
+        setMessages((m) => m.map((x) => (x.id === aid ? {
+          ...x, text: 'پاسخ کامل نشد؛ اتصال را بررسی کن و دوباره تلاش کن.', status: 'error' as const, errorCode: 'network' as const,
+        } : x)));
+      }
     } finally {
       busyRef.current = false;
       setBusy(false);
+      abortRef.current = null;
     }
   };
 
   const send = () => {
-    const t = input.trim();
-    if (!t) { flash('درخواستت را بنویس… مثلاً: «یک آزمون کوتاه ریاضی برای فردا بساز»'); return; }
     if (busyRef.current || imgBusyRef.current) { flash('هوش مصنوعی در حال نوشتن یا ساخت تصویر است…'); return; }
-    const mode = inferRequestMode(t);
+    let t = input.trim();
+    const hasAttach = !!attach && !!attach.text.trim();
+    if (!t && !hasAttach) { flash('درخواستت را بنویس… مثلاً: «یک آزمون کوتاه ریاضی برای فردا بساز»'); return; }
+    const mode = inferRequestMode(t || input);
     const makeImage = imageMode || mode === 'image';
+    if (makeImage && hasAttach) { flash('برای ساخت تصویر به پیوست متنی نیاز نیست؛ اول پیوست را بردار.'); return; }
+    if (hasAttach) t = `پیوست «${attach!.name}»:\n${attach!.text.trim()}\n${t ? `---\n${t}` : ''}`;
     setInput('');
     setImageMode(false);
+    setAttach(null);
     // حالت انتخاب‌شده در نوار ورودی یا تشخیص خودکار: تصویر→تصویرساز، صوت→پاسخ گفتاری، متن→چت.
     if (makeImage) {
       runImage(t);
@@ -331,11 +443,122 @@ export function AiAssistant() {
     }
   };
 
+  /* ---------------- چند گفتگو و تاریخچه (فاز ۲) ---------------- */
+
   const newChat = () => {
+    if (locked()) { flash('اول اجازه بده پاسخ تمام شود یا با ⏹ متوقفش کن.'); return; }
+    const now = Date.now();
+    const th = createThread(now);
+    setThreads((ts) => [th, ...ts.map((t) => (t.id === activeId ? { ...t, messages: toPersisted(messages), updatedAt: now } : t))]);
     historyRef.current = [];
     setMessages([]);
     setInput('');
     setImageMode(false);
+    setAttach(null);
+    setActionState({});
+    setLightboxUri(null);
+    setActiveId(th.id);
+    setHistoryOpen(false);
+    atBottomRef.current = true;
+    setShowJump(false);
+  };
+
+  const switchThread = (id: string) => {
+    if (id === activeId) { setHistoryOpen(false); return; }
+    if (locked()) { flash('اول اجازه بده پاسخ تمام شود یا با ⏹ متوقفش کن.'); return; }
+    const now = Date.now();
+    const flushed = threads.map((t) => (t.id === activeId ? { ...t, messages: toPersisted(messages), updatedAt: now } : t));
+    const target = flushed.find((t) => t.id === id);
+    if (!target) return;
+    setThreads(flushed);
+    setMessages(toChat(target.messages));
+    historyRef.current = aiChatHistory(target.messages);
+    setActiveId(id);
+    setActionState({});
+    setLightboxUri(null);
+    setHistoryOpen(false);
+    setHistoryQuery('');
+    setRenameId('');
+    setConfirmDeleteId('');
+    atBottomRef.current = true;
+    setShowJump(false);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 60);
+  };
+
+  const removeThread = (id: string) => {
+    if (locked()) { flash('اول اجازه بده پاسخ تمام شود.'); return; }
+    const rest = threads.filter((t) => t.id !== id);
+    const list = rest.length ? rest : [createThread()];
+    setThreads(list);
+    setConfirmDeleteId('');
+    if (id === activeId) {
+      const target = list[0];
+      setMessages(toChat(target.messages));
+      historyRef.current = aiChatHistory(target.messages);
+      setActiveId(target.id);
+      setActionState({});
+      atBottomRef.current = true;
+      setShowJump(false);
+    }
+  };
+
+  const renameThreadNow = (id: string) => {
+    const title = renameDraft.trim().slice(0, 60);
+    if (!title) { setRenameId(''); return; }
+    setThreads((ts) => ts.map((t) => (t.id === id ? { ...t, title } : t)));
+    setRenameId('');
+    setRenameDraft('');
+  };
+
+  /** کارت/آیتم ابزار: پرامپت قالبی در کامپونر می‌نشیند تا معلم ویرایشش کند و بفرستد */
+  const applyTool = (tool: ToolItem) => {
+    if (locked()) { flash('اول اجازه بده پاسخ تمام شود.'); return; }
+    if (input.trim()) {
+      // متنی در کامپونر هست: ورقه بسته می‌شود تا پیام هشدار دیده شود؛ چیزی پاک نمی‌شود
+      setToolsOpen(false);
+      setHistoryOpen(false);
+      flash('اول متن فعلی را بفرست یا پاک کن تا پرامپت قالبی جایگزین شود.');
+      return;
+    }
+    setInput(tool.template);
+    setToolsOpen(false);
+    setHistoryOpen(false);
+  };
+
+  const toggleStar = (id: string) => {
+    setMessages((prev) => prev.map((x) => (x.id === id ? { ...x, starred: !x.starred } : x)));
+  };
+
+  /** پیوست فایل متنی (وب): محتوا تا ۶۰۰۰ نویسه با درخواست ارسال می‌شود */
+  const pickAttach = () => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') { flash('پیوست فایل فعلاً فقط در نسخهٔ وب ممکن است.'); return; }
+    const box = document.createElement('input');
+    box.type = 'file';
+    box.accept = '.txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json';
+    box.style.display = 'none';
+    document.body.appendChild(box);
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      try { box.remove(); } catch { /* noop */ }
+    };
+    box.onchange = () => {
+      const f = box.files && box.files[0];
+      if (!f) return finish();
+      if (f.size > 300_000) { finish(); flash('فایل بزرگ‌تر از ۳۰۰ کیلوبایت است؛ کوچک‌ترش کن.'); return; }
+      const reader = new FileReader();
+      reader.onerror = () => { finish(); flash('خواندن فایل ممکن نشد.'); };
+      reader.onload = () => {
+        finish();
+        const text = String(reader.result || '').slice(0, 6000);
+        if (!text.trim()) { flash('فایل متنی خالی است.'); return; }
+        setAttach({ name: f.name, text });
+        flash(`پیوست «${f.name}» آمادهٔ ارسال است.`);
+      };
+      reader.readAsText(f, 'utf-8');
+    };
+    box.click();
   };
 
   /* ---------------- موتور هوش مصنوعی (کلید Gemini) ---------------- */
@@ -663,6 +886,16 @@ export function AiAssistant() {
           <Pressable onPress={() => imageOutput ? transferVisualOutput(m, 'share') : shareResult(text)} hitSlop={6} accessibilityLabel={imageOutput ? 'اشتراک‌گذاری تصویر خروجی' : 'اشتراک‌گذاری متن خروجی'} disabled={imageOutput && transferBusy}>
             <Row gap={4}><Ionicons name="share-social-outline" size={15} color={theme.muted} /><T size={11.5} weight="700" color={theme.muted}>{imageOutput ? 'اشتراک تصویر' : 'اشتراک'}</T></Row>
           </Pressable>
+          {!imageOutput && (
+            <Pressable onPress={() => { setInput(prompt); flash('پرامپت در کامپونر است؛ ویرایشش کن و بفرست.'); }} hitSlop={6} accessibilityLabel="ویرایش و ارسال مجدد">
+              <Row gap={4}><Ionicons name="pencil-outline" size={15} color={theme.muted} /><T size={11.5} weight="700" color={theme.muted}>ویرایش و ارسال مجدد</T></Row>
+            </Pressable>
+          )}
+          {!imageOutput && (
+            <Pressable onPress={() => toggleStar(m.id)} hitSlop={6} accessibilityLabel={m.starred ? 'برداشتن نشان از پیام' : 'نشان‌دار کردن پیام'}>
+              <Row gap={4}><Ionicons name={m.starred ? 'star' : 'star-outline'} size={15} color={m.starred ? theme.warning : theme.muted} /><T size={11.5} weight="700" color={m.starred ? theme.warning : theme.muted}>{m.starred ? 'نشان‌دار شد' : 'نشان‌دار'}</T></Row>
+            </Pressable>
+          )}
           {!isApproved && (
             <>
               <Pressable onPress={() => approveOutput(m.id)} hitSlop={6} accessibilityLabel="تأیید این خروجی">
@@ -742,6 +975,14 @@ export function AiAssistant() {
           <Row gap={8}>
             <ActivityIndicator size="small" color={theme.primary} />
             <T size={12.5} color={theme.muted}>{m.kind === 'image' ? 'در حال ساخت تصویر…' : 'در حال نوشتن…'}</T>
+            {m.kind !== 'image' && streamSec > 0 && <T size={11} color={theme.muted}>{toFa(streamSec)} ثانیه</T>}
+            {m.kind !== 'image' && (
+              <Pressable onPress={stopGeneration} accessibilityLabel="توقف تولید" hitSlop={6}
+                style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.danger + '18', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
+                <Ionicons name="stop" size={12} color={theme.danger} />
+                <T size={10.5} weight="800" color={theme.danger}>توقف</T>
+              </Pressable>
+            )}
           </Row>
         ) : (
           <>
@@ -816,7 +1057,17 @@ export function AiAssistant() {
                     </Row>
                   </View>
                 )}
-            {m.status === 'pending' && <T size={11} color={theme.muted}>▍</T>}
+            {m.status === 'pending' && (
+              <Row gap={8}>
+                <T size={11} color={theme.muted}>▍</T>
+                {streamSec > 0 && <T size={11} color={theme.muted}>{toFa(streamSec)} ثانیه</T>}
+                <Pressable onPress={stopGeneration} accessibilityLabel="توقف تولید" hitSlop={6}
+                  style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.danger + '18', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
+                  <Ionicons name="stop" size={12} color={theme.danger} />
+                  <T size={10.5} weight="800" color={theme.danger}>توقف</T>
+                </Pressable>
+              </Row>
+            )}
             {m.status === 'done' && m.engine === 'gemini' && <Row gap={5}><Pill label="Google Gemini" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
             {m.status === 'done' && m.engine === 'groq' && <Row gap={5}><Pill label="Groq — موتور پشتیبان" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
             {m.status === 'done' && m.engine === 'pollinations' && <Pill label="موتور بدون کلید" color={theme.accent} bg={theme.accent + '1A'} />}
@@ -824,6 +1075,24 @@ export function AiAssistant() {
             {m.status === 'offline' && <Pill label="پاسخ آفلاین — بدون هوش مصنوعی" color={theme.warning} bg={theme.warning + '1A'} />}
             {m.status === 'done' && renderActions(m)}
             {(m.status === 'done' || m.status === 'offline') && renderFooter(m)}
+            {(() => {
+              const isLast = messages.length > 0 && messages[messages.length - 1].id === m.id;
+              const imageOut = m.kind === 'image' || !!m.image || !!m.infographic;
+              const chips = isLast && !busy && m.status === 'done' && !imageOut ? followUpsFor(m.text, m.prompt) : [];
+              if (!chips.length) return null;
+              return (
+                <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7, marginTop: 9 }}>
+                  <T size={10.5} weight="700" color={theme.muted} style={{ width: '100%', textAlign: 'right' }}>ادامهٔ پیشنهادی:</T>
+                  {chips.map((s) => (
+                    <Pressable key={s} onPress={() => setInput(s)} accessibilityLabel={`پیشنهاد ادامه: ${s}`}
+                      style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', borderWidth: 1, borderColor: theme.primary + '55', backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+                      <Ionicons name="arrow-redo-outline" size={13} color={theme.primary} />
+                      <T size={11} weight="700" color={theme.primary}>{s}</T>
+                    </Pressable>
+                  ))}
+                </View>
+              );
+            })()}
           </>
         )}
       </View>
@@ -835,6 +1104,27 @@ export function AiAssistant() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="دستیار هوشمند" subtitle={`گفت‌وگوی آنلاین با هوش مصنوعی واقعی${data.profile?.teacherName ? ` • ${data.profile.teacherName}` : ''}`} help="ai" hideSearch helpLabel="راهنمای کار با دستیار هوشمند" />
+
+      {/* نوار تاریخچه و نشان اتصال — زیر هدر، روی هر دو حالت خالی و گفتگو */}
+      <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: gutter, paddingTop: 10, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+        <Row gap={7}>
+          <Pressable onPress={() => setHistoryOpen(true)} accessibilityLabel="تاریخچه و جست‌وجوی گفتگوها"
+            style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+            <Ionicons name="time-outline" size={15} color={theme.subtext} />
+            <T size={11.5} weight="700" color={theme.subtext}>تاریخچه و جست‌وجو</T>
+          </Pressable>
+          <Pressable onPress={newChat} accessibilityLabel="گفتگوی جدید"
+            style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+            <Ionicons name="add" size={15} color={theme.subtext} />
+            <T size={11.5} weight="700" color={theme.subtext}>جدید</T>
+          </Pressable>
+        </Row>
+        <Pill
+          label={busy ? `در حال تولید… ${toFa(streamSec)} ثانیه` : online ? 'آنلاین' : 'آفلاین — پاسخ محدود'}
+          color={busy ? theme.primary : online ? theme.success : theme.warning}
+          bg={(busy ? theme.primary : online ? theme.success : theme.warning) + '1A'}
+        />
+      </View>
 
       {/* پنل بانک کلیدهای هوش مصنوعی — چرخش خودکار بین Gemini ← Groq؛ کلیدهای شخصی فقط روی همین دستگاه */}
       {showEngine && (
@@ -887,31 +1177,90 @@ export function AiAssistant() {
       )}
 
       {messages.length === 0 ? (
-        <View ref={tGreeting as any} collapsable={false} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 13, paddingBottom: insets.bottom + 130, paddingHorizontal: gutter }}>
-          <Ionicons name="sparkles" size={46} color={theme.primary} />
-          <T size={21} weight="800" color={theme.text}>چه کمکی می‌تونم بکنم؟</T>
-          <T size={12.5} color={theme.muted} style={{ textAlign: 'center', maxWidth: 310, lineHeight: 23 }}>
-            اینجا هوش مصنوعی واقعی و آنلاین معلم‌یار است؛ درخواستت را بنویس یا با میکروفون بگو تا خروجی واقعی بسازم.
-          </T>
+        <ScrollView
+          contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 210, alignSelf: 'center', width: '100%', maxWidth: contentWidth, gap: 14 }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View ref={tGreeting as any} collapsable={false} style={{ alignItems: 'center', gap: 8 }}>
+            <Ionicons name="sparkles" size={44} color={theme.primary} />
+            <T size={13.5} weight="700" color={theme.muted}>{data.profile?.teacherName ? `سلام ${data.profile.teacherName} 👋` : 'سلام 👋'}</T>
+            <T size={21} weight="800" color={theme.text}>چه کمکی می‌تونم بکنم؟</T>
+            <T size={12.5} color={theme.muted} style={{ textAlign: 'center', maxWidth: 330, lineHeight: 23 }}>
+              اینجا هوش مصنوعی واقعی و آنلاین معلم‌یار است؛ درخواستت را بنویس، با میکروفون بگو یا از یکی از ابزارها شروع کن.
+            </T>
+          </View>
+
+          {/* ۴ ابزار اصلی — ۲×۲ در موبایل، ۴ تا در دسکتاپ؛ ضربه = پرامپت قالبی قابل‌ویرایش */}
+          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+            {MAIN_TOOLS.map((tool) => (
+              <Pressable key={tool.id} onPress={() => applyTool(tool)} accessibilityLabel={`شروع ابزار ${tool.title}`}
+                style={({ pressed }) => ({
+                  width: contentWidth >= 560 ? '23.5%' : '47.5%', minHeight: 118, gap: 6, padding: 13,
+                  backgroundColor: theme.card, borderWidth: 1, borderColor: pressed ? theme.primary + '70' : theme.border,
+                  borderRadius: 17, alignItems: 'center', justifyContent: 'center', cursor: 'pointer' as any,
+                })}>
+                <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={tool.icon as any} size={21} color={theme.primary} />
+                </View>
+                <T size={12.5} weight="800" color={theme.text} center>{tool.title}</T>
+                <T size={10.5} color={theme.muted} center style={{ lineHeight: 17 }}>{tool.desc}</T>
+              </Pressable>
+            ))}
+          </View>
+
+          <Pressable onPress={() => setToolsOpen(true)} accessibilityLabel="همهٔ ابزارهای دستیار"
+            style={{ flexDirection: 'row-reverse', gap: 6, alignItems: 'center', alignSelf: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 }}>
+            <Ionicons name="grid-outline" size={15} color={theme.subtext} />
+            <T size={12} weight="800" color={theme.subtext}>همهٔ ابزارها ›</T>
+          </Pressable>
+
+          {/* آخرین گفتگوها (۳ مورد اخیر) */}
+          {(() => {
+            const recent = [...threads].sort((a, b) => b.updatedAt - a.updatedAt).filter((t) => t.messages.length > 0).slice(0, 3);
+            if (!recent.length) return null;
+            return (
+              <View style={{ gap: 8 }}>
+                <T size={12} weight="800" color={theme.subtext} style={{ textAlign: 'right' }}>▸ آخرین گفتگوها</T>
+                {recent.map((t) => (
+                  <Pressable key={t.id} onPress={() => switchThread(t.id)} accessibilityLabel={`ادامهٔ گفتگو: ${t.title}`}
+                    style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 9, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 12 }}>
+                    <Ionicons name="chatbubble-outline" size={16} color={theme.primary} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <T size={12} weight="800" color={theme.text} numberOfLines={1}>{t.title}</T>
+                      <T size={10.5} color={theme.muted} numberOfLines={1}>{threadPreview(t)}</T>
+                    </View>
+                    <Ionicons name="chevron-back" size={15} color={theme.muted} />
+                  </Pressable>
+                ))}
+              </View>
+            );
+          })()}
+
           <Pressable onPress={() => setShowEngine((v) => !v)} accessibilityLabel="موتور هوش مصنوعی"
-            style={{ flexDirection: 'row-reverse', gap: 6, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, marginTop: 6 }}>
+            style={{ flexDirection: 'row-reverse', gap: 6, alignItems: 'center', alignSelf: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
             <Ionicons name="hardware-chip-outline" size={15} color={hasKey ? theme.success : theme.subtext} />
             <T size={11} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? `موتورهای کلیددار فعال${groqPool.length ? ' — Gemini + Groq' : ' — Gemini'}` : 'موتور بدون کلید — افزودن کلید برای سهمیهٔ بالا'}</T>
           </Pressable>
-        </View>
+        </ScrollView>
       ) : (
         <ScrollView
           ref={scrollRef}
-          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+          onContentSizeChange={() => {
+            // اسکرول هوشمند: فقط وقتی کاربر در پایین است خودکار پایین می‌رود
+            if (atBottomRef.current) scrollRef.current?.scrollToEnd({ animated: true });
+          }}
+          onScroll={(e) => {
+            const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+            const near = contentSize.height - (contentOffset.y + layoutMeasurement.height) < 90;
+            atBottomRef.current = near;
+            setShowJump(!near);
+          }}
+          scrollEventThrottle={16}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: insets.bottom + 210, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}
         >
           <View ref={tGreeting as any} collapsable={false}>
           <Row gap={8} style={{ marginBottom: 14 }}>
-            <Pressable onPress={newChat} accessibilityLabel="گفت‌وگوی جدید"
-              style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
-              <Ionicons name="add" size={15} color={theme.subtext} />
-              <T size={11.5} weight="700" color={theme.subtext}>گفت‌وگوی جدید</T>
-            </Pressable>
             <Pressable onPress={toggleVoiceChat} accessibilityLabel="گفت‌وگوی صوتی"
               style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: voiceChat ? theme.primarySoft : theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
               <Ionicons name={voiceChat ? 'volume-high-outline' : 'volume-mute-outline'} size={15} color={voiceChat ? theme.primary : theme.subtext} />
@@ -926,12 +1275,32 @@ export function AiAssistant() {
           </View>
           {messages.map((m) => (
             m.role === 'user' ? (
-              <View key={m.id} style={{ alignSelf: 'flex-start', backgroundColor: primaryActionColor(theme), borderRadius: 17, borderBottomRightRadius: 5, padding: 11, maxWidth: '86%', marginBottom: 14 }}>
-                <T size={13} color="#fff" style={{ lineHeight: 23, textAlign: 'right' }}>{m.text}</T>
+              <View key={m.id} style={{ alignSelf: 'flex-start', maxWidth: '86%', marginBottom: 14, gap: 4 }}>
+                <View style={{ backgroundColor: primaryActionColor(theme), borderRadius: 17, borderBottomRightRadius: 5, padding: 11 }}>
+                  <T size={13} color="#fff" style={{ lineHeight: 23, textAlign: 'right' }}>{m.text}</T>
+                </View>
+                <Pressable onPress={() => { setInput(m.text); flash('درخواست در کامپونر است؛ ویرایشش کن و بفرست.'); }}
+                  hitSlop={6} accessibilityLabel="ویرایش درخواست و ارسال مجدد"
+                  style={{ alignSelf: 'flex-end', flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
+                  <Ionicons name="pencil-outline" size={12} color={theme.muted} />
+                  <T size={10.5} weight="700" color={theme.muted}>ویرایش درخواست</T>
+                </Pressable>
               </View>
             ) : renderAssistant(m)
           ))}
         </ScrollView>
+      )}
+
+      {/* دکمهٔ «رفتن به جدیدترین» وقتی کاربر بالای گفتگو مانده */}
+      {showJump && messages.length > 0 && (
+        <Pressable
+          onPress={() => { atBottomRef.current = true; setShowJump(false); scrollRef.current?.scrollToEnd({ animated: true }); }}
+          accessibilityLabel="رفتن به جدیدترین ↑"
+          style={{ position: 'absolute', bottom: insets.bottom + 172, alignSelf: 'center', flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, zIndex: 18, elevation: 8, shadowColor: theme.shadow, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}
+        >
+          <Ionicons name="arrow-up" size={14} color="#fff" />
+          <T size={11.5} weight="800" color="#fff">رفتن به جدیدترین ↑</T>
+        </Pressable>
       )}
 
       {/* باکس ورودی چت — پایین صفحه، بالای نوار آیکون‌ها، وسط‌چین */}
@@ -940,6 +1309,15 @@ export function AiAssistant() {
           style={{ width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: theme.card, borderRadius: 28, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 8, paddingVertical: 7,
             shadowColor: theme.shadow, shadowOpacity: theme.dark ? 0.5 : 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 14 }}>
           {!!flashMsg && <T size={11} weight="700" color={theme.primary} style={{ textAlign: 'center', marginBottom: 5 }}>{flashMsg}</T>}
+          {!!attach && (
+            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6, marginBottom: 5, marginHorizontal: 4, backgroundColor: theme.accent + '15', borderWidth: 1, borderColor: theme.accent + '44', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 }}>
+              <Ionicons name="attach-outline" size={14} color={theme.accent} />
+              <T size={11} weight="700" color={theme.accent} numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>{attach.name}</T>
+              <Pressable onPress={() => setAttach(null)} hitSlop={8} accessibilityLabel="حذف پیوست">
+                <Ionicons name="close-circle" size={16} color={theme.muted} />
+              </Pressable>
+            </View>
+          )}
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, paddingHorizontal: 4 }}>
             <Pressable onPress={() => setImageMode((v) => !v)} accessibilityRole="button" accessibilityState={{ selected: imageMode }}
               accessibilityLabel={imageMode ? 'خاموش‌کردن حالت تصویرسازی' : 'انتخاب حالت تصویرسازی'}
@@ -966,13 +1344,204 @@ export function AiAssistant() {
               style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: listening ? theme.danger : theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name={listening ? 'stop-circle-outline' : 'mic-outline'} size={20} color={listening ? '#fff' : theme.primary} />
             </Pressable>
-            <Pressable onPress={send} accessibilityLabel={imageMode ? 'ساخت تصویر از درخواست' : 'ارسال درخواست'} hitSlop={6}
-              style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: primaryActionColor(theme), alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name={imageMode ? 'image' : 'send'} size={18} color="#fff" />
-            </Pressable>
+            {Platform.OS === 'web' && (
+              <Pressable onPress={pickAttach} accessibilityLabel="پیوست فایل متنی" hitSlop={6}
+                style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="attach-outline" size={19} color={theme.subtext} />
+              </Pressable>
+            )}
+            {busy ? (
+              <Pressable onPress={stopGeneration} accessibilityLabel="توقف تولید" hitSlop={6}
+                style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.danger, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="stop" size={18} color="#fff" />
+              </Pressable>
+            ) : (
+              <Pressable onPress={send} accessibilityLabel={imageMode ? 'ساخت تصویر از درخواست' : 'ارسال درخواست'} hitSlop={6}
+                style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: primaryActionColor(theme), alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={imageMode ? 'image' : 'send'} size={18} color="#fff" />
+              </Pressable>
+            )}
           </View>
         </View>
       </View>
+
+      {/* ورقهٔ «همهٔ ابزارها» — شش دستهٔ A تا F؛ E و F تا فازهای ۵ و ۶ با نشان «به‌زودی» */}
+      {toolsOpen && (
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 60, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
+          <Pressable onPress={() => setToolsOpen(false)} accessibilityLabel="بستن همهٔ ابزارها" style={{ flex: 1 }} />
+          <View style={{ backgroundColor: theme.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, maxHeight: '86%', paddingBottom: insets.bottom + 14, paddingHorizontal: gutter, borderWidth: 1, borderColor: theme.border }}>
+            <View style={{ alignItems: 'center', paddingVertical: 9 }}>
+              <View style={{ width: 44, height: 4, borderRadius: 2, backgroundColor: theme.border }} />
+            </View>
+            <Row gap={7} style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+              <Row gap={7}>
+                <Ionicons name="grid-outline" size={17} color={theme.primary} />
+                <T size={14} weight="800" color={theme.text}>همهٔ ابزارها</T>
+              </Row>
+              <Pressable onPress={() => setToolsOpen(false)} hitSlop={8} accessibilityLabel="بستن">
+                <Ionicons name="close" size={19} color={theme.muted} />
+              </Pressable>
+            </Row>
+            <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 16, paddingBottom: 10 }} keyboardShouldPersistTaps="handled">
+              {TOOL_CATEGORIES.map((cat) => (
+                <View key={cat.id} style={{ gap: 8 }}>
+                  <Row gap={6}>
+                    <Ionicons name={cat.icon as any} size={15} color={theme.primary} />
+                    <T size={12.5} weight="800" color={theme.text}>{cat.title}</T>
+                    <T size={10.5} weight="700" color={theme.muted}>دستهٔ {cat.id}</T>
+                  </Row>
+                  <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
+                    {cat.items.map((item) => {
+                      const ready = isToolReady(item);
+                      if (!ready) {
+                        return (
+                          <View key={item.id} style={{ width: '100%', flexDirection: 'row-reverse', alignItems: 'center', gap: 9, backgroundColor: theme.cardAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 13, padding: 11, opacity: 0.75 }}>
+                            <Ionicons name={item.icon as any} size={17} color={theme.muted} />
+                            <View style={{ flex: 1, gap: 2 }}>
+                              <T size={12} weight="800" color={theme.subtext}>{item.title}</T>
+                              <T size={10.5} color={theme.muted} numberOfLines={1}>{item.desc}</T>
+                            </View>
+                            <Pill label="به‌زودی" color={theme.warning} bg={theme.warning + '1A'} />
+                          </View>
+                        );
+                      }
+                      return (
+                        <Pressable key={item.id} onPress={() => applyTool(item)} accessibilityLabel={`شروع ابزار ${item.title}`}
+                          style={{ width: '100%', flexDirection: 'row-reverse', alignItems: 'center', gap: 9, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 13, padding: 11 }}>
+                          <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                            <Ionicons name={item.icon as any} size={17} color={theme.primary} />
+                          </View>
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <T size={12} weight="800" color={theme.text}>{item.title}</T>
+                            <T size={10.5} color={theme.muted} numberOfLines={1}>{item.desc}</T>
+                          </View>
+                          <Ionicons name="chevron-back" size={15} color={theme.muted} />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      )}
+
+      {/* کشوی تاریخچه — جست‌وجوی فوری، چند گفتگو، تغییر نام/حذف و پیام‌های نشان‌دار */}
+      {historyOpen && (
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 60 }}>
+          <Pressable onPress={() => setHistoryOpen(false)} accessibilityLabel="بستن تاریخچه"
+            style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' }} />
+          <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '92%', maxWidth: 384, backgroundColor: theme.card, borderLeftWidth: 1, borderLeftColor: theme.border, paddingTop: insets.top + 12, paddingHorizontal: 13, paddingBottom: insets.bottom + 14, gap: 10 }}>
+            <Row gap={7} style={{ justifyContent: 'space-between' }}>
+              <Row gap={7}>
+                <Ionicons name="time-outline" size={17} color={theme.primary} />
+                <T size={14} weight="800" color={theme.text}>تاریخچه گفتگوها</T>
+              </Row>
+              <Pressable onPress={() => setHistoryOpen(false)} hitSlop={8} accessibilityLabel="بستن">
+                <Ionicons name="close" size={19} color={theme.muted} />
+              </Pressable>
+            </Row>
+            <TextInput
+              value={historyQuery}
+              onChangeText={setHistoryQuery}
+              placeholder="جست‌وجو در عنوان و متن گفتگوها…"
+              placeholderTextColor={theme.muted}
+              autoFocus
+              textAlign="right"
+              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 9, color: theme.text, backgroundColor: theme.cardAlt, fontSize: 12.5, textAlignVertical: 'center', writingDirection: 'rtl' }}
+            />
+            <Pressable onPress={newChat} accessibilityLabel="گفتگوی جدید"
+              style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', alignSelf: 'flex-start', backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}>
+              <Ionicons name="add" size={15} color="#fff" />
+              <T size={11.5} weight="800" color="#fff">گفتگوی جدید</T>
+            </Pressable>
+            <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
+              {!historyQuery.trim() && (() => {
+                const stars = starredMessages(threads).slice(0, 6);
+                if (!stars.length) return null;
+                return (
+                  <View style={{ gap: 6 }}>
+                    <Row gap={5}>
+                      <Ionicons name="star" size={13} color={theme.warning} />
+                      <T size={11.5} weight="800" color={theme.subtext}>نشان‌دارها</T>
+                    </Row>
+                    {stars.map((s) => (
+                      <Pressable key={`${s.threadId}:${s.messageId}`} onPress={() => switchThread(s.threadId)}
+                        accessibilityLabel={`رفتن به پیام نشان‌دار در ${s.threadTitle}`}
+                        style={{ flexDirection: 'row-reverse', gap: 8, backgroundColor: theme.warning + '0F', borderWidth: 1, borderColor: theme.warning + '33', borderRadius: 12, padding: 10 }}>
+                        <Ionicons name="star" size={14} color={theme.warning} />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <T size={11} color={theme.text} numberOfLines={2} style={{ textAlign: 'right', lineHeight: 19 }}>{s.text}</T>
+                          <T size={9.5} color={theme.muted} numberOfLines={1}>{s.threadTitle}</T>
+                        </View>
+                      </Pressable>
+                    ))}
+                  </View>
+                );
+              })()}
+              {(() => {
+                const found = searchThreads([...threads].sort((a, b) => b.updatedAt - a.updatedAt), historyQuery);
+                if (!found.length) {
+                  return <T size={12} color={theme.muted} center style={{ paddingTop: 26, lineHeight: 22 }}>{historyQuery.trim() ? 'چیزی با این عبارت پیدا نشد.' : 'هنوز گفتگویی ذخیره نشده است.'}</T>;
+                }
+                return found.map((t) => {
+                  const isActive = t.id === activeId;
+                  if (renameId === t.id) {
+                    return (
+                      <View key={t.id} style={{ gap: 7, backgroundColor: theme.cardAlt, borderWidth: 1, borderColor: theme.primary + '55', borderRadius: 13, padding: 10 }}>
+                        <TextInput value={renameDraft} onChangeText={setRenameDraft} placeholder="عنوان گفتگو" placeholderTextColor={theme.muted} autoFocus textAlign="right"
+                          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, color: theme.text, backgroundColor: theme.card, fontSize: 12.5 }} />
+                        <Row gap={7}>
+                          <Pressable onPress={() => renameThreadNow(t.id)} accessibilityLabel="ذخیرهٔ عنوان" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+                            <T size={11} weight="800" color="#fff">ذخیره</T>
+                          </Pressable>
+                          <Pressable onPress={() => { setRenameId(''); setRenameDraft(''); }} accessibilityLabel="انصراف از تغییر نام" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+                            <T size={11} weight="700" color={theme.subtext}>انصراف</T>
+                          </Pressable>
+                        </Row>
+                      </View>
+                    );
+                  }
+                  if (confirmDeleteId === t.id) {
+                    return (
+                      <View key={t.id} style={{ gap: 7, backgroundColor: theme.danger + '0F', borderWidth: 1, borderColor: theme.danger + '44', borderRadius: 13, padding: 10 }}>
+                        <T size={11.5} weight="700" color={theme.danger}>«{t.title}» حذف شود؟ این کار برگشت‌پذیر نیست.</T>
+                        <Row gap={7}>
+                          <Pressable onPress={() => removeThread(t.id)} accessibilityLabel="تأیید حذف گفتگو" style={{ backgroundColor: theme.danger, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+                            <T size={11} weight="800" color="#fff">حذف شود</T>
+                          </Pressable>
+                          <Pressable onPress={() => setConfirmDeleteId('')} accessibilityLabel="انصراف از حذف" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+                            <T size={11} weight="700" color={theme.subtext}>انصراف</T>
+                          </Pressable>
+                        </Row>
+                      </View>
+                    );
+                  }
+                  return (
+                    <View key={t.id} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 7, backgroundColor: isActive ? theme.primarySoft : theme.cardAlt, borderWidth: 1, borderColor: isActive ? theme.primary + '55' : theme.border, borderRadius: 13, paddingVertical: 9, paddingHorizontal: 10 }}>
+                      <Pressable onPress={() => switchThread(t.id)} accessibilityLabel={`باز کردن گفتگو: ${t.title}`} style={{ flex: 1, gap: 2 }}>
+                        <Row gap={5} style={{ justifyContent: 'space-between' }}>
+                          <T size={12} weight="800" color={theme.text} numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>{t.title}</T>
+                          {isActive && <Pill label="فعال" color={theme.primary} bg={theme.primary + '1A'} />}
+                        </Row>
+                        <T size={10.5} color={theme.muted} numberOfLines={1}>{threadPreview(t)}</T>
+                        <T size={9.5} color={theme.muted}>{new Date(t.updatedAt).toLocaleDateString('fa-IR')} • {toFa(t.messages.length)} پیام</T>
+                      </Pressable>
+                      <Pressable onPress={() => { setRenameId(t.id); setRenameDraft(t.title); setConfirmDeleteId(''); }} hitSlop={7} accessibilityLabel={`تغییر نام گفتگو ${t.title}`}>
+                        <Ionicons name="pencil-outline" size={16} color={theme.muted} />
+                      </Pressable>
+                      <Pressable onPress={() => setConfirmDeleteId(t.id)} hitSlop={7} accessibilityLabel={`حذف گفتگو ${t.title}`}>
+                        <Ionicons name="trash-outline" size={16} color={theme.danger} />
+                      </Pressable>
+                    </View>
+                  );
+                });
+              })()}
+            </ScrollView>
+          </View>
+        </View>
+      )}
 
       {/* نمای تمام‌صفحهٔ تصویر ساخته‌شده — با یک لمس باز و بسته می‌شود */}
       <ImageLightbox uri={lightboxUri} onClose={() => setLightboxUri(null)} />

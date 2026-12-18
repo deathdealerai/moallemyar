@@ -93,6 +93,14 @@ import { platformKeys, resetKeysFeedCache } from '../server/ai/keys';
 import { runChat } from '../server/ai/orchestrator';
 import chatHandler from '../api/ai/chat';
 
+/* ---- فاز ۲: بازطراحی UI — کاتالوگ ابزار، ادامهٔ پیشنهادی، چند گفتگو ---- */
+import { MAIN_TOOLS, TOOL_CATEGORIES, isToolReady, toolById } from '../lib/teacher/toolCatalog';
+import { followUpsFor } from '../lib/teacher/followUps';
+import {
+  loadAiThreads, searchThreads, starredMessages, threadTitle, threadPreview, sanitizeThreads, createThread,
+  AI_MAX_THREADS, type AiThread,
+} from '../lib/aiThreads';
+
 type Test = { name: string; fn: () => void | Promise<void> };
 const tests: Test[] = [];
 
@@ -3032,6 +3040,131 @@ test('فاز ۱: handler /api/ai/chat — 405/400/429 ساخت‌یافته و �
     (globalThis as any).fetch = origFetch;
     resetRateLimit();
   }
+});
+
+/* ------------------------------ فاز ۲ — بازطراحی UI دستیار ------------------------------ */
+
+test('فاز ۲: کاتالوگ ابزار — ۴ ابزار اصلی، شش دسته A–F و پرامپت قالبی برای هر آیتم', () => {
+  assert.equal(MAIN_TOOLS.length, 4, 'صفحهٔ شروع باید دقیقاً ۴ ابزار اصلی داشته باشد');
+  assert.deepEqual(MAIN_TOOLS.map((t) => t.id), ['a-lesson-plan', 'b-exam', 'c-worksheet', 'd-letter']);
+  assert.equal(TOOL_CATEGORIES.length, 6);
+  assert.deepEqual(TOOL_CATEGORIES.map((c) => c.id), ['A', 'B', 'C', 'D', 'E', 'F']);
+  const ids = new Set<string>();
+  for (const c of TOOL_CATEGORIES) {
+    for (const it of c.items) {
+      assert.ok(!ids.has(it.id), `شناسهٔ تکراری: ${it.id}`);
+      ids.add(it.id);
+      assert.ok(it.title.trim() && it.desc.trim() && it.template.trim().length > 30, `آیتم ناقص: ${it.id}`);
+      if (c.id === 'E') assert.equal(it.phase, 5, `${it.id} باید فاز ۵ باشد`);
+      else if (c.id === 'F') assert.equal(it.phase, 6, `${it.id} باید فاز ۶ باشد`);
+      else assert.ok(isToolReady(it), `${it.id} باید در فاز ۲ آماده باشد`);
+    }
+  }
+  for (const t of MAIN_TOOLS) assert.ok(ids.has(t.id), `${t.id} داخل دسته‌ها نیست`);
+  assert.ok((toolById('a-lesson-plan')?.title || '').includes('طرح درس'));
+  assert.equal(toolById('does-not-exist'), null);
+  // E و F آماده نیستند تا دکمهٔ بی‌کارکرد ساخته نشود
+  assert.ok(!isToolReady(TOOL_CATEGORIES[4].items[0]), 'ابزار فاز ۵ نباید فعال باشد');
+  assert.ok(!isToolReady(TOOL_CATEGORIES[5].items[0]), 'ابزار فاز ۶ نباید فعال باشد');
+});
+
+test('فاز ۲: ادامهٔ پیشنهادی از روی محتوا ساخته می‌شود و برای پاسخ کوتاه چیپی نمی‌سازد', () => {
+  assert.deepEqual(followUpsFor('کوتاه'), [], 'پاسخ خیلی کوتاه نباید چیپ بسازد');
+  const lesson = followUpsFor('این طرح درس شامل اهداف یادگیری، فعالیت گروهی و ارزشیابی پایان درس است.', 'یک طرح درس بنویس');
+  assert.equal(lesson.length, 3);
+  assert.ok(lesson[0].includes('کاربرگ'), `چیپ متناسب با درس انتخاب نشد: ${lesson[0]}`);
+  const quiz = followUpsFor('آزمون شامل ده سؤال چهارگزینه‌ای با پاسخ‌نامه و بارم هر سؤال است.', 'یک آزمون بساز');
+  assert.ok(quiz[0].includes('پاسخ‌نامه'), `چیپ متناسب با آزمون انتخاب نشد: ${quiz[0]}`);
+  const generic = followUpsFor('پاسخ کامل و ساده‌ای دربارهٔ این مفهوم نوشتم که برای دانش‌آموزان مفید باشد.');
+  assert.equal(generic.length, 3);
+  assert.ok(generic.every((g) => g.trim().length > 5));
+  assert.equal(new Set(lesson).size, 3, 'چیپ‌های درس نباید تکراری باشند');
+  assert.equal(new Set(quiz).size, 3, 'چیپ‌های آزمون نباید تکراری باشند');
+  assert.equal(new Set(generic).size, 3, 'چیپ‌های عمومی نباید تکراری باشند');
+});
+
+test('فاز ۲: چند گفتگو — عنوان، جست‌وجو، نشان‌دار و سقف‌های ذخیره', async () => {
+  const now = 1_700_000_000_000;
+  const mk = (id: string, texts: string[], updatedAt: number): AiThread => ({
+    id,
+    title: threadTitle(texts.map((t, i) => ({ role: i % 2 ? ('assistant' as const) : ('user' as const), text: t }))),
+    messages: texts.map((t, i) => ({ id: `${id}-m${i}`, role: i % 2 ? ('assistant' as const) : ('user' as const), text: t, status: 'done' as const })),
+    createdAt: now,
+    updatedAt,
+  });
+  const t1 = mk('t1', ['یک آزمون ریاضی برای فردا بساز', 'آزمون آماده شد با ده سؤال و پاسخ‌نامه.'], now);
+  const t2 = mk('t2', ['نامهٔ اداری به اولیا بنویس', 'نامه با سربرگ مدرسه نوشته شد.'], now + 1000);
+  assert.equal(t1.title, 'یک آزمون ریاضی برای فردا بساز');
+  assert.ok(t1.title.length <= 47, 'عنوان باید کوتاه نگه داشته شود');
+  assert.ok(threadPreview(t1).includes('آزمون آماده شد'), 'پیش‌نمایش از آخرین پیام نیست');
+  // جست‌وجو: عنوان + متن پیام‌ها + عبارت خالی (عبارت باید یکتا باشد تا «پاسخ‌نامه» هم اثر نگذارد)
+  assert.deepEqual(searchThreads([t1, t2], 'اداری').map((t) => t.id), ['t2']);
+  assert.deepEqual(searchThreads([t1, t2], 'ریاضی').map((t) => t.id), ['t1']);
+  assert.equal(searchThreads([t1, t2], '').length, 2, 'عبارت خالی باید همه را برگرداند');
+  assert.equal(searchThreads([t1, t2], 'چیزی_که_نیست').length, 0);
+  // نشان‌دارها از همهٔ گفتگوها جمع می‌شوند
+  const starred: AiThread = { ...t1, messages: t1.messages.map((m, i) => (i === 1 ? { ...m, starred: true } : m)) };
+  const stars = starredMessages([starred, t2]);
+  assert.equal(stars.length, 1);
+  assert.equal(stars[0].threadId, 't1');
+  assert.ok(stars[0].text.includes('آزمون آماده شد'));
+  // سقف تعداد: جدیدترین می‌ماند، قدیمی‌ترین حذف می‌شود
+  const many = Array.from({ length: AI_MAX_THREADS + 5 }, (_, i) => mk(`x${i}`, [`پیام شماره ${i}`], now + i * 1000));
+  const capped = sanitizeThreads(many, now);
+  assert.equal(capped.length, AI_MAX_THREADS, 'سقف تعداد گفتگو رعایت نشد');
+  assert.equal(capped[0].id, `x${AI_MAX_THREADS + 4}`, 'جدیدترین گفتگو باید اول بماند');
+  assert.ok(!capped.some((t) => t.id === 'x0'), 'قدیمی‌ترین گفتگو باید حذف شود');
+  // پیام نیمه‌کاره در هر گفتگو صادقانه «ناتمام» می‌شود
+  const withPending: AiThread = { ...t1, messages: [...t1.messages, { id: 'p', role: 'assistant' as const, text: '', status: 'pending' as const }] };
+  const [cleaned] = sanitizeThreads([withPending], now);
+  assert.equal(cleaned.messages[cleaned.messages.length - 1].status, 'error', 'پیام نیمه‌کاره باید صادقانه تمام شود');
+  // ساخت گفتگوی تازه با شناسهٔ یکتا
+  const a = createThread(now);
+  const b = createThread(now + 1);
+  assert.notEqual(a.id, b.id);
+  assert.equal(a.messages.length, 0);
+  // بارگذاری بدون localStorage (این محیط) نباید کرش کند — آفلاین‌پسند
+  const loaded = await loadAiThreads();
+  assert.ok(Array.isArray(loaded));
+});
+
+test('فاز ۲: صفحهٔ دستیار — کارت‌های ابزار، توقف، تاریخچهٔ چندگانه، اسکرول هوشمند و پیوست', () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  // صفحهٔ شروع با ۴ ابزار و ورقهٔ همه
+  assert.ok(src.includes('MAIN_TOOLS'), 'کارت‌های ۴ ابزار اصلی نیست');
+  assert.ok(src.includes('همهٔ ابزارها'), 'دسترسی به «همهٔ ابزارها» نیست');
+  assert.ok(src.includes('TOOL_CATEGORIES'), 'ورقهٔ شش‌دسته‌ای ابزارها نیست');
+  assert.ok(src.includes('به‌زودی'), 'ابزارهای فازهای بعد باید صادقانه «به‌زودی» نشان داده شوند');
+  assert.ok(src.includes('چه کمکی می‌تونم بکنم؟'), 'پیام خوش‌آمد قبلی حذف شده');
+  // توقف تولید با احترام به متن نیمه‌کاره
+  assert.ok(src.includes('stopGeneration'), 'دکمهٔ توقف تولید نیست');
+  assert.ok(src.includes('توقف تولید'), 'برچسب دسترس‌پذیر توقف نیست');
+  assert.ok(src.includes('signal: ctl.signal'), 'abort به درخواست وصل نیست');
+  assert.ok(src.includes('توسط شما متوقف شد'), 'پاسخ نیمه‌کارهٔ توقف‌شده صادقانه نگه داشته نمی‌شود');
+  // تاریخچهٔ چندگانه با جست‌وجو
+  assert.ok(src.includes('loadAiThreads') && src.includes('saveAiThreads'), 'چند گفتگو ذخیره نمی‌شود');
+  assert.ok(src.includes('searchThreads'), 'جست‌وجوی فوری در گفتگوها وصل نیست');
+  assert.ok(src.includes('switchThread'), 'تعویض گفتگو نیست');
+  assert.ok(src.includes('threadPreview'), 'پیش‌نمایش گفتگو در فهرست نیست');
+  assert.ok(src.includes('تاریخچه و جست‌وجو'), 'نوار تاریخچه زیر هدر نیست');
+  assert.ok(src.includes('starredMessages'), 'پیام‌های نشان‌دار در کشو نیست');
+  assert.ok(src.includes('renameThreadNow') && src.includes('removeThread'), 'تغییر نام/حذف گفتگو نیست');
+  // نوار عملیات پیام و پیشنهاد ادامه
+  assert.ok(src.includes('ویرایش و ارسال مجدد'), 'ویرایش و ارسال مجدد پاسخ نیست');
+  assert.ok(src.includes('toggleStar'), 'نشان‌دار کردن پیام نیست');
+  assert.ok(src.includes('ادامهٔ پیشنهادی'), 'چیپ‌های ادامهٔ پاسخ نیست');
+  assert.ok(src.includes('followUpsFor'), 'منطق پیشنهاد ادامه به صفحه وصل نیست');
+  // اسکرول هوشمند و نشان اتصال
+  assert.ok(src.includes('رفتن به جدیدترین ↑'), 'دکمهٔ رفتن به جدیدترین نیست');
+  assert.ok(src.includes('atBottomRef'), 'تشخیص پایین بودن اسکرول نیست');
+  assert.ok(src.includes('onScroll'), 'پیگیری موقعیت اسکرول نیست');
+  assert.ok(src.includes('آفلاین — پاسخ محدود'), 'نشان اتصال آنلاین/آفلاین نیست');
+  // پیوست فایل متنی (وب)
+  assert.ok(src.includes('pickAttach'), 'پیوست فایل نیست');
+  assert.ok(src.includes('پیوست «'), 'نمایش پیوست در کامپونر نیست');
+  // قراردادهای فاز ۱ دست نخورده
+  assert.ok(src.includes('askAI('), 'به موتور same-origin وصل نیست');
+  assert.ok(!src.includes('keyFeed'), 'کلاینت نباید فید کلیدها را بخواند');
 });
 
 void (async () => {
