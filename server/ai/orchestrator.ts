@@ -8,6 +8,7 @@
  */
 import { askTeacherAI } from '../../lib/teacher/aiRemote';
 import type { EngineName } from '../../lib/teacher/aiErrors';
+import { sanitizeAiText } from '../../lib/teacher/textSanitize';
 import { platformKeys } from './keys';
 import { envExtraKeys, EXTRA_PROVIDERS } from './providers';
 import { rateLimit } from './rateLimit';
@@ -91,7 +92,8 @@ export async function runChat(input: ChatRequest, emit: (ev: SseEvent) => void):
       groqKeys,
       ...(extraKeys.length ? { extraKeys } : {}),
       ...(input.system ? { systemPrompt: input.system } : {}),
-      onDelta: (full) => emit({ t: 'delta', text: full }),
+      // هر delta با متن خام می‌آید؛ قبل از معلم علامت‌های $ و LaTeX پاک می‌شود
+      onDelta: (full) => emit({ t: 'delta', text: sanitizeAiText(full) }),
     });
     const ms = Date.now() - started;
 

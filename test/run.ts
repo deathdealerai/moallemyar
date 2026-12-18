@@ -3654,6 +3654,60 @@ test('هوش‌های دیگر: کلید پلتفرم env سرور در runChat 
   }
 });
 
+test('کیفیت خروجی: پاکساز $ و LaTeX در متن خروجی + قواعد پرامپت سیستم + جریان پاک‌شده در runChat', async () => {
+  // ۱) پرامپت سیستم باید استفاده از $ و LaTeX را ممنوع کرده باشد
+  const remote = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
+  assert.ok(remote.includes('علامت دلار'), 'قاعدهٔ ممنوعیت دلار در پرامپت نیست');
+  assert.ok(remote.includes('LaTeX'), 'قاعدهٔ ممنوعیت LaTeX در پرامپت نیست');
+
+  // ۲) پاکساز: واحد و مرزی
+  const { sanitizeAiText } = await import('../lib/teacher/textSanitize');
+  assert.equal(sanitizeAiText('نمرهٔ $45$ ثبت شد'), 'نمرهٔ 45 ثبت شد', 'جداکنندهٔ $ باید برداشته شود');
+  assert.equal(sanitizeAiText('$x^2$ برابر است'), 'x² برابر است', 'توان باید ساده شود');
+  assert.equal(sanitizeAiText('5 \\times 3'), '5 × 3', '\\times باید × شود');
+  assert.equal(sanitizeAiText('\\frac{1}{2} ساعت'), '1/2 ساعت', '\\frac باید ساده شود');
+  assert.equal(sanitizeAiText('قیمت $5 دلار'), 'قیمت 5 دلار', 'دلار تنها هم باید برود');
+  assert.equal(sanitizeAiText('سلام دنیا، ۴۵ درس'), 'سلام دنیا، ۴۵ درس', 'متن سالم نباید دست بخورد');
+  assert.equal(sanitizeAiText('```bash\necho $HOME\n```'), '```bash\necho $HOME\n```', 'کد داخل بلوک نباید دست بخورد');
+  assert.equal(
+    sanitizeAiText('```moallemyar-action\n{"action":"x","args":{"body":"نمره $45$"}}\n```'),
+    '```moallemyar-action\n{"action":"x","args":{"body":"نمره 45"}}\n```',
+    'بدنهٔ فرمان باید پاک شود (JSON سالم می‌ماند)',
+  );
+
+  // ۳) جریان واقعی runChat: متن خام مدل با $ می‌آید، delta خروجی پاک است
+  const origFetch = (globalThis as any).fetch;
+  const events: Array<{ t: string; text?: string }> = [];
+  try {
+    delete (process as any).env.GEMINI_API_KEYS;
+    delete (process as any).env.GROQ_API_KEYS;
+    (process as any).env.OPENAI_API_KEYS = 'sk-platformAAAAAAAAAAAAAAAA';
+    resetKeysFeedCache();
+    (globalThis as any).fetch = async (u: any) => {
+      const url = String(u);
+      if (url.includes('keys.json')) return new Response('bad', { status: 500 });
+      const payload = JSON.stringify({ choices: [{ delta: { content: 'نمره $45$ و \\frac{1}{2} ساعت' } }] });
+      return new Response(`data: ${payload}\n\ndata: [DONE]\n\n`, {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+      });
+    };
+    const input = validateChatRequest({ turns: [{ role: 'user', content: 'جزوه بده' }] });
+    assert.ok(input.ok);
+    if (!input.ok) return;
+    await runChat(input.value, (ev) => events.push(ev as any));
+    const deltas = events.filter((e) => e.t === 'delta');
+    assert.ok(deltas.length > 0, 'رویداد delta نیست');
+    assert.ok(deltas.every((d) => !d.text?.includes('$')), 'دلار در جریان خروجی مانده است');
+    assert.equal(deltas[deltas.length - 1].text, 'نمره 45 و 1/2 ساعت', 'متن پاک‌شدهٔ نهایی نادرست است');
+    assert.equal(events[events.length - 1]?.t, 'done', 'جریان باید با done تمام شود');
+  } finally {
+    (globalThis as any).fetch = origFetch;
+    delete (process as any).env.OPENAI_API_KEYS;
+    resetKeysFeedCache();
+  }
+});
+
 /* ------------------------------ برنامه هفتگی معلم — نام/پیش‌فرض/متن اطلاع ------------------------------ */
 
 test('برنامه هفتگی: نام جدید در همهٔ منوها، زنگ پیشفرض ۴ و حذف متن اختصاصی‌سازی', () => {
