@@ -11,7 +11,7 @@
       "destination": "/assets/fonts-expo/$1"
     },
     {
-      "source": "/((?!_expo|assets|icons|manifest\\.webmanifest|sw\\.js|.*\\..*).*)",
+      "source": "/((?!_expo|api|assets|icons|manifest\\.webmanifest|sw\\.js|.*\\..*).*)",
       "destination": "/index.html"
     }
   ],

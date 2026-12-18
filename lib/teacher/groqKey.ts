@@ -4,10 +4,9 @@
  *
  * موتور پشتیبان هوش مصنوعی: اگر سهمیهٔ Gemini پر شود، کار معلم متوقف نمی‌شود
  * و گفت‌وگو با کلیدهای Groq ادامه می‌یابد. کلیدهای شخصی روی دستگاه معلم می‌مانند؛
- * کلیدهای مشترک (build یا فهرست زنده) برای همهٔ کاربران از lib/teacher/keyFeed می‌آیند.
+ * کلیدهای پلتفرم سمت سرور (Vercel Functions) تأمین می‌شوند و هرگز وارد کلاینت نمی‌شوند.
  */
 import { keyTail } from './aiKey';
-import { sharedKeys } from './keyFeed';
 
 const LS_KEYS = 'moallemyar.groq.keys';
 const LS_KEY_STATE = 'moallemyar.groq.keyState';
@@ -78,9 +77,9 @@ export function removeGroqKey(key: string) {
   saveKeys(loadKeys().filter((x) => x !== key));
 }
 
-/** استخر چرخش: کلیدهای شخصی + کلیدهای مشترک برنامه (بدون تکرار) */
+/** استخر چرخش کلاینت: فقط کلیدهای شخصی این دستگاه (کلیدهای برنامه از سرور می‌آیند) */
 export function groqKeyPool(): string[] {
-  const all = [...loadKeys(), ...sharedKeys('groq')].map((k) => (k || '').trim()).filter(Boolean);
+  const all = loadKeys().map((k) => (k || '').trim()).filter(Boolean);
   return [...new Set(all)];
 }
 

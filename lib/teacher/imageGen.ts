@@ -8,13 +8,14 @@
  *  ۲) Pollinations (بدون کلید) — پشتیبان همیشگی حتی بدون شبکهٔ پراکسی
  */
 
-import { askTeacherAI, type RemoteErr } from './aiRemote';
+import { askAI } from './aiClient';
+import type { RemoteErr } from './aiRemote';
 import { toEn } from '../persian';
 
 export type ImageEngineName = 'cloudflare' | 'siliconflow' | 'pollinations';
 
-/** نشانی پراکسی تصویر مشترک (فایل api/img.js در پروژهٔ moallemyar-keys) */
-export const IMAGE_PROXY_URL = 'https://moallemyar-keys.vercel.app/api/img';
+/** نشانی پراکسی تصویر هم‌مبدأ (فایل api/img.ts همین پروژه — سازگار با CSP) */
+export const IMAGE_PROXY_URL = '/api/img';
 
 export function imageEngineLabelFa(engine: ImageEngineName): string {
   switch (engine) {
@@ -262,10 +263,10 @@ export async function expandImagePromptDetailed(
     `Central subject to preserve: ${subject}`,
     `Required format: ${format || 'none specified; use an educational illustration'}`,
   ].filter(Boolean);
-  // کلیدهای در دسترس (شخصی/مشترک) همان مسیر گفت‌وگو را می‌روند تا ترجمهٔ تصویر به موتور بدون کلید وابسته نباشد.
-  const ask = (repair?: string) => askTeacherAI(
+  // کلیدهای در دسترس (شخصی) همان مسیر گفت‌وگو را می‌روند تا ترجمهٔ تصویر به موتور بدون کلید وابسته نباشد.
+  const ask = (repair?: string) => askAI(
     [{ role: 'user', content: [...baseLines, repair || ''].filter(Boolean).join('\n') }],
-    { signal: opts?.signal, timeoutMs: 35000, apiKeys: opts?.apiKeys, groqKeys: opts?.groqKeys },
+    { signal: opts?.signal, timeoutMs: 35000, userGeminiKey: opts?.apiKeys?.[0], userGroqKey: opts?.groqKeys?.[0] },
   );
   const repairNote = 'Previous answer was rejected by validation: subject_fa must echo the Persian subject exactly, subject_en must be its faithful translation, and prompt_en must contain subject_en verbatim while keeping the requested format. Return corrected JSON only.';
   let remoteCode: RemoteErr['code'] | undefined;

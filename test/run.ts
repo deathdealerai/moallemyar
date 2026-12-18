@@ -86,6 +86,13 @@ import {
   removePlannerTask,
 } from '../lib/domain/planner';
 
+/* ---- فاز ۱: زیرساخت AI سمت سرور (اورکستریتور، اعتبارسنجی، نرخ، کلیدها، endpoint) ---- */
+import { validateChatRequest, LIMITS as AI_LIMITS } from '../server/ai/validate';
+import { rateLimit, resetRateLimit } from '../server/ai/rateLimit';
+import { platformKeys, resetKeysFeedCache } from '../server/ai/keys';
+import { runChat } from '../server/ai/orchestrator';
+import chatHandler from '../api/ai/chat';
+
 type Test = { name: string; fn: () => void | Promise<void> };
 const tests: Test[] = [];
 
@@ -1728,7 +1735,8 @@ test('دستیار ۰٫۳: گام‌های بعدی و داده در همهٔ ح
 
 test('دستیار ۰٫۶: صفحه به هوش مصنوعی واقعی آنلاین وصل است — جریانی، صادق، بازیابی‌پذیر', () => {
   const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
-  assert.ok(src.includes('askTeacherAI'), 'به موتور آنلاین وصل نیست');
+  assert.ok(src.includes('askAI('), 'به موتور آنلاین (same-origin) وصل نیست');
+  assert.ok(!src.includes('keyFeed'), 'کلاینت نباید فید کلیدها را بخواند');
   assert.ok(src.includes('onDelta'), 'خروجی جریانی (streaming) نمایش داده نمی‌شود');
   assert.ok(src.includes('generateTeacherAI'), 'پاسخ آفلاین اضطراری نیست');
   assert.ok(src.includes('تلاش مجدد'), 'راه بازیابی خطا نیست');
@@ -2234,7 +2242,11 @@ test('پرامپت تصویر: موضوع صریحاً حفظ می‌شود و f
     subject_en: 'a red apple on a wooden table',
     prompt_en: 'A clear, close-up educational illustration of a red apple on a wooden table, with the apple as the unmistakable central subject.',
   };
-  (globalThis as any).fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(validSpec) } }] }), { status: 200 });
+  const sseResp = (text: string) => new Response(
+    `data: ${JSON.stringify({ t: 'delta', text })}\n\ndata: ${JSON.stringify({ t: 'done', engine: 'gemini', ms: 10 })}\n\n`,
+    { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+  );
+  (globalThis as any).fetch = async () => sseResp(JSON.stringify(validSpec));
   const expanded = await expandImagePromptDetailed('یک سیب قرمز روی میز');
   assert.equal(expanded.source, 'ai');
   assert.equal(expanded.prompt, validSpec.prompt_en, 'پرامپت دقیق و انگلیسی برنگشت');
@@ -2247,15 +2259,15 @@ test('پرامپت تصویر: موضوع صریحاً حفظ می‌شود و f
   assert.equal(canUseFallbackImagePrompt('گردش زمین'), false, 'بدون ترجمهٔ قابل اعتماد نباید از فارسی تصویر مبهم بسازیم');
   assert.equal(canUseFallbackImagePrompt('a red apple on a wooden table'), true);
 
-  (globalThis as any).fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ subject_fa: 'کلاس درس', subject_en: 'a classroom', prompt_en: 'A classroom full of books and a blackboard, educational flat vector illustration.' }) } }] }), { status: 200 });
+  (globalThis as any).fetch = async () => sseResp(JSON.stringify({ subject_fa: 'کلاس درس', subject_en: 'a classroom', prompt_en: 'A classroom full of books and a blackboard, educational flat vector illustration.' }));
   const rejected = await expandImagePromptDetailed('عکس احمدشاه قاجار در حال فوتبال بازی کردن بساز');
   assert.equal(rejected.source, 'fallback', 'پرامپتِ دارای سوژهٔ اشتباه باید رد شود');
   assert.ok(rejected.subject.includes('احمدشاه قاجار'));
 
-  (globalThis as any).fetch = async () => new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+  (globalThis as any).fetch = async () => sseResp(JSON.stringify({
     subject_fa: 'بازیافت', subject_en: 'recycling', format_en: 'illustration',
     prompt_en: 'An educational illustration showing recycling bins and clean streets.',
-  }) } }] }), { status: 200 });
+  }));
   const wrongFormat = await expandImagePromptDetailed('make a poster about recycling');
   assert.equal(wrongFormat.source, 'fallback', 'قالب خروجی متفاوت از درخواست باید رد شود');
   assert.ok(wrongFormat.prompt.includes('poster'), 'fallback انگلیسی باید قالب پوستر را نگه دارد');
@@ -2275,12 +2287,16 @@ test('پرامپت تصویر: مترجم با کلیدهای در دسترس ک
     prompt_en: 'A clear educational illustration of the Earth orbiting the Sun with a visible orbital path on a dark space background.',
   });
   (globalThis as any).fetch = async (url: any, init: any) => {
-    if (String(url).includes('generateContent')) {
-      postKey = String(init?.headers?.['x-goog-api-key'] || '');
+    if (String(url).includes('/api/ai/chat')) {
+      const sent = JSON.parse(String(init?.body || '{}'));
+      postKey = String(sent.userGeminiKey || '');
       answered = true;
-      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: spec }] } }] }), { status: 200 });
+      return new Response(
+        `data: ${JSON.stringify({ t: 'delta', text: spec })}\n\ndata: ${JSON.stringify({ t: 'done', engine: 'gemini', ms: 10 })}\n\n`,
+        { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+      );
     }
-    return new Response(JSON.stringify({ models: [{ name: 'models/gemini-flash-lite-latest' }] }), { status: 200 });
+    return new Response('{}', { status: 200 });
   };
   let expanded: any;
   try {
@@ -2289,8 +2305,8 @@ test('پرامپت تصویر: مترجم با کلیدهای در دسترس ک
     (globalThis as any).fetch = orig;
     clearGeminiModel();
   }
-  assert.ok(answered, 'با کلید در دسترس باید به موتور کلیددار برود نه فقط موتور بدون کلید');
-  assert.equal(postKey, 'AIzaTESTKEYFORUNIT1234', 'کلید کاربر به مترجم تصویر داده نشد');
+  assert.ok(answered, 'با کلید در دسترس باید به مسیر کلیددار (same-origin) برود نه فقط موتور بدون کلید');
+  assert.equal(postKey, 'AIzaTESTKEYFORUNIT1234', 'کلید کاربر در بدنهٔ درخواست سرور داده نشد');
   assert.equal(expanded.source, 'ai');
   assert.equal(expanded.remoteCode, undefined);
 });
@@ -2309,8 +2325,11 @@ test('پرامپت تصویر: پاسخ ناقص مدل یک بار با دست�
         format_en: 'illustration',
         prompt_en: 'A clear educational illustration of a red apple resting on a wooden table, bright colors and simple shapes.',
       });
-    if (calls === 2) assert.ok(String(body.messages.at(-1).content).includes('rejected by validation'), 'دلیل رد به تلاش اصلاحی نرسید');
-    return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+    if (calls === 2) assert.ok(String(body.turns.at(-1).content).includes('rejected by validation'), 'دلیل رد به تلاش اصلاحی نرسید');
+    return new Response(
+      `data: ${JSON.stringify({ t: 'delta', text: content })}\n\ndata: ${JSON.stringify({ t: 'done', engine: 'gemini', ms: 10 })}\n\n`,
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    );
   };
   let expanded: any;
   try {
@@ -2548,20 +2567,26 @@ test('اینفوگرافیک: پرامپت JSON تخصصی و یک تلاش اص
     posted.push(JSON.parse(init.body));
     calls += 1;
     const content = calls === 1 ? 'not-json' : valid;
-    return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+    return new Response(
+      `data: ${JSON.stringify({ t: 'delta', text: content })}\n\ndata: ${JSON.stringify({ t: 'done', engine: 'gemini', ms: 10 })}\n\n`,
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    );
   };
   try {
     const built = await buildInfographicContent('چرخه آب را اینفوگرافیک کن');
     assert.equal(built.source, 'ai');
     assert.equal(calls, 2, 'پس از پاسخ خراب باید دقیقاً یک بار تلاش اصلاحی شود');
-    assert.equal(posted[0].messages[0].content, INFOGRAPHIC_SYSTEM_PROMPT, 'دستور عمومیِ گام‌های بعدی با JSON تعارض نداشته باشد');
-    assert.ok(posted[1].messages[1].content.includes('ساختار JSON معتبر نبود'), 'علت اصلاح به مدل داده نشد');
+    assert.equal(posted[0].system, INFOGRAPHIC_SYSTEM_PROMPT, 'دستور عمومیِ گام‌های بعدی با JSON تعارض نداشته باشد');
+    assert.ok(String(posted[1].turns.at(-1).content).includes('ساختار JSON معتبر نبود'), 'علت اصلاح به مدل داده نشد');
   } finally { (globalThis as any).fetch = originalFetch; }
 
   calls = 0;
   (globalThis as any).fetch = async () => {
     calls += 1;
-    return new Response(JSON.stringify({ choices: [{ message: { content: 'هنوز JSON نیست' } }] }), { status: 200 });
+    return new Response(
+      `data: ${JSON.stringify({ t: 'delta', text: 'هنوز JSON نیست' })}\n\ndata: ${JSON.stringify({ t: 'done', engine: 'gemini', ms: 10 })}\n\n`,
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    );
   };
   try {
     await assert.rejects(
@@ -2571,7 +2596,7 @@ test('اینفوگرافیک: پرامپت JSON تخصصی و یک تلاش اص
     assert.equal(calls, 2);
   } finally { (globalThis as any).fetch = originalFetch; }
 
-  (globalThis as any).fetch = async () => new Response('quota', { status: 402 });
+  (globalThis as any).fetch = async () => new Response(JSON.stringify({ ok: false, code: 'limit', message: 'سهمیه پر شد.' }), { status: 429 });
   try {
     await assert.rejects(
       buildInfographicContent('چرخه آب را اینفوگرافیک کن'),
@@ -2717,7 +2742,7 @@ test('دستیار ۰٫۹: کارت‌های فرمان اجرایی، موتو�
   assert.ok(src.includes('toggleVoiceChat'), 'گفت‌وگوی صوتی وصل نیست');
   assert.ok(src.includes('speakFa'), 'پاسخ گفتاری خوانده نمی‌شود');
   assert.ok(src.includes('groqPool'), 'کلیدهای Groq به گفت‌وگو داده نمی‌شوند');
-  assert.ok(src.includes('کلید برنامه — همهٔ کاربران'), 'کلیدهای مشترک همهٔ کاربران نمایش داده نمی‌شوند');
+  assert.ok(src.includes('کلیدهای برنامه به‌صورت خودکار از سرور'), 'نحوهٔ تأمین کلیدهای برنامه (سرور) به معلم گفته نمی‌شود');
   const engine = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
   assert.ok(engine.includes('moallemyar-action'), 'پروتکل فرمان به مدل گفته نشده');
   assert.ok(engine.includes('askGroqWithKeys'), 'موتور پشتیبان Groq نیست');
@@ -2825,6 +2850,187 @@ test('گرادیان کنش اصلی در همهٔ تم‌های معلم متن
         assert.ok(contrast >= 4.5, `${avatar}: کنتراست ${color} به ${contrast.toFixed(2)} رسیده است`);
       }
     }
+  }
+});
+
+/* ------------------------------ فاز ۱ — زیرساخت AI سمت سرور ------------------------------ */
+
+test('فاز ۱: کلاینت فقط same-origin صدا می‌زند؛ کلید و ماژول موتور در مسیر کلاینت نیست', () => {
+  const client = readFileSync('lib/teacher/aiClient.ts', 'utf8');
+  assert.ok(client.includes("'/api/ai/chat'"), 'aiClient باید به /api/ai/chat وصل شود');
+  assert.ok(!/generativelanguage|api\.groq\.com|text\.pollinations/.test(client), 'aiClient نباید دامنهٔ خارجی داشته باشد');
+  const home = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(!home.includes('askTeacherAI'), 'فراخوانی مستقیم موتور باید حذف شده باشد');
+  assert.ok(!home.includes('keyFeed'), 'کلاینت نباید فید کلیدها را بخواند');
+  for (const f of ['lib/teacher/infographic.ts', 'lib/teacher/imageGen.ts']) {
+    const src = readFileSync(f, 'utf8');
+    assert.ok(!src.includes('askTeacherAI'), `${f} نباید مستقیم موتور صدا بزند`);
+    assert.ok(src.includes('askAI('), `${f} باید از کلاینت same-origin استفاده کند`);
+  }
+  const aiKey = readFileSync('lib/teacher/aiKey.ts', 'utf8');
+  assert.ok(!aiKey.includes('EXPO_PUBLIC_GEMINI_KEY'), 'کلید env نباید در کلاینت خوانده شود');
+  assert.ok(!aiKey.includes('sharedKeys'), 'استخر کلاینت نباید کلید مشترک داشته باشد');
+  const img = readFileSync('lib/teacher/imageGen.ts', 'utf8');
+  assert.ok(img.includes("IMAGE_PROXY_URL = '/api/img'"), 'پراکسی تصویر باید same-origin باشد');
+  const server = readFileSync('server/ai/keys.ts', 'utf8');
+  assert.ok(server.includes('GEMINI_API_KEYS') && server.includes('KEYS_FEED_URL'), 'منبع کلید سرور باید env اول، فید پشتیبان باشد');
+});
+
+test('فاز ۱: اعتبارسنجی ورودی چت سمت سرور — ورودی خام هرگز به موتور نمی‌رسد', () => {
+  assert.ok(!validateChatRequest(null).ok, 'بدنهٔ خالی باید رد شود');
+  assert.ok(!validateChatRequest({}).ok, 'بدون turn باید رد شود');
+  assert.ok(!validateChatRequest({ turns: [] }).ok, 'turn خالی باید رد شود');
+  assert.ok(!validateChatRequest({ turns: [{ role: 'hacker', content: 'x' }] }).ok, 'نقش نامعتبر باید رد شود');
+  assert.ok(!validateChatRequest({ turns: [{ role: 'user', content: '' }] }).ok, 'متن خالی باید رد شود');
+  assert.ok(!validateChatRequest({ turns: [{ role: 'user', content: 'x'.repeat(AI_LIMITS.maxTurnChars + 1) }] }).ok, 'سقف طول پیام باید اعمال شود');
+  assert.ok(!validateChatRequest({ turns: Array.from({ length: AI_LIMITS.maxTurns + 1 }, () => ({ role: 'user', content: 'x' })) }).ok, 'سقف تعداد پیام باید اعمال شود');
+  assert.ok(!validateChatRequest({ turns: [{ role: 'user', content: 'x' }], userGeminiKey: 'not-a-key!' }).ok, 'کلید نامعتبر باید رد شود');
+  const ok = validateChatRequest({ turns: [{ role: 'user', content: 'سلام' }], system: 'معلم', userGeminiKey: 'AIzaTESTKEYFORUNIT1234', keyless: true });
+  assert.ok(ok.ok, 'درخواست سالم باید پذیرفته شود');
+  if (ok.ok) {
+    assert.equal(ok.value.turns.length, 1);
+    assert.equal(ok.value.system, 'معلم');
+    assert.equal(ok.value.userGeminiKey, 'AIzaTESTKEYFORUNIT1234');
+    assert.equal(ok.value.keyless, true);
+  }
+});
+
+test('فاز ۱: محدودیت نرخ per-IP — ۱۲ در دقیقه، پاسخ 429 با Retry-After و جدایی IPها', () => {
+  resetRateLimit();
+  const ip = '203.0.113.7';
+  for (let i = 0; i < 12; i++) assert.ok(rateLimit(ip).ok, `درخواست ${i + 1} باید مجاز باشد`);
+  const blocked = rateLimit(ip);
+  assert.ok(!blocked.ok, 'سیزدهمین درخواست باید مسدود شود');
+  if (!blocked.ok) assert.ok(blocked.retryAfterSec > 0 && blocked.retryAfterSec <= 60, 'Retry-After نامعتبر است');
+  assert.ok(rateLimit('203.0.113.8').ok, 'IP دیگر نباید اثری از مسدودی داشته باشد');
+  const later = rateLimit(ip, Date.now() + 61_000);
+  assert.ok(later.ok, 'پس از پنجرهٔ یک دقیقه‌ای باید دوباره مجاز شود');
+  resetRateLimit();
+});
+
+test('فاز ۱: کلیدهای سرور — env اول، فید زنده پشتیبان، و بدون شبکه بی‌صدا خالی', async () => {
+  const origFetch = (globalThis as any).fetch;
+  try {
+    (process as any).env.GEMINI_API_KEYS = 'AIzaSERVERKEYAAAAAA, AIzaSERVERKEYBBBBBB';
+    resetKeysFeedCache();
+    const withEnv = await platformKeys('gemini');
+    assert.deepEqual(withEnv, ['AIzaSERVERKEYAAAAAA', 'AIzaSERVERKEYBBBBBB'], 'env باید مقدم باشد');
+
+    delete (process as any).env.GEMINI_API_KEYS;
+    resetKeysFeedCache();
+    let feedHit = '';
+    (globalThis as any).fetch = async (u: any) => {
+      feedHit = String(u);
+      return new Response(JSON.stringify({ gemini: ['AIzaFEEDKEYCCCCCCCC'], groq: ['gsk_feedkey_abcdefghijkl'] }), { status: 200 });
+    };
+    const viaFeed = await platformKeys('gemini');
+    assert.deepEqual(viaFeed, ['AIzaFEEDKEYCCCCCCCC'], 'فید پشتیبان خوانده نشد');
+    assert.ok(feedHit.includes('keys.json'), 'نشانی فید درست نیست');
+    assert.deepEqual(await platformKeys('groq'), ['gsk_feedkey_abcdefghijkl'], 'کلید Groq فید خوانده نشد');
+
+    (globalThis as any).fetch = async () => { throw new Error('net-down'); };
+    resetKeysFeedCache();
+    assert.deepEqual(await platformKeys('gemini'), [], 'در خرابی فید باید آرایهٔ خالی (بدون کرش) برگردد');
+  } finally {
+    (globalThis as any).fetch = origFetch;
+    delete (process as any).env.GEMINI_API_KEYS;
+    resetKeysFeedCache();
+  }
+});
+
+test('فاز ۱: runChat جریان SSE می‌سازد (delta → done) و کلید شخصی را جلوتر می‌فرستد', async () => {
+  const origFetch = (globalThis as any).fetch;
+  const events: Array<{ t: string; text?: string; engine?: string; ms?: number }> = [];
+  try {
+    (process as any).env.GEMINI_API_KEYS = 'AIzaPLATFORMKEYAAAA';
+    resetKeysFeedCache();
+    setGeminiModel('gemini-3.5-flash-lite');
+    const firstUrl: string[] = [];
+    (globalThis as any).fetch = async (u: any, init: any) => {
+      const label = `${String(u)} ${JSON.stringify(init?.headers || {})}`;
+      firstUrl.push(label);
+      // کلید شخصی عمداً 401 می‌گیرد تا چرخش به کلید پلتفرم اثبات شود
+      if (label.includes('AIzaUSERKEYZZZZZZZZ')) return new Response('bad key', { status: 401 });
+      const sse = 'data: {"candidates":[{"content":{"parts":[{"text":"پاسخ سرور"}]}}]}\n\n';
+      return new Response(sse, { status: 200 });
+    };
+    const input = validateChatRequest({ turns: [{ role: 'user', content: 'سلام' }], userGeminiKey: 'AIzaUSERKEYZZZZZZZZ' });
+    assert.ok(input.ok);
+    if (!input.ok) return;
+    await runChat(input.value, (ev) => events.push(ev as any));
+
+    assert.ok(events.some((e) => e.t === 'delta'), 'رویداد delta نیست');
+    const done = events[events.length - 1];
+    assert.equal(done.t, 'done', 'آخرین رویداد باید done باشد');
+    assert.equal(done.engine, 'gemini');
+    assert.ok(typeof done.ms === 'number', 'زمان پاسخ ثبت نمی‌شود');
+    // چرخش: اول کلید شخصی معلم (401 → کنار می‌رود)، بعد کلید پلتفرم سرور
+    const geminiCalls = firstUrl.filter((u) => u.includes('generativelanguage'));
+    assert.ok(geminiCalls.length >= 2, `چرخش کامل نشد: ${geminiCalls.length} درخواست`);
+    assert.ok(geminiCalls[0].includes('AIzaUSERKEYZZZZZZZZ'), `کلید شخصی باید مقدم باشد: ${geminiCalls[0]?.slice(0, 140)}`);
+    assert.ok(geminiCalls[1].includes('AIzaPLATFORMKEYAAAA'), `کلید پلتفرم باید پشتیبان باشد: ${geminiCalls[1]?.slice(0, 140)}`);
+    const deltas = events.filter((e) => e.t === 'delta');
+    assert.ok(deltas.length > 0, 'رویداد delta نیست');
+    assert.equal(deltas[deltas.length - 1].text, 'پاسخ سرور', 'متن delta از موتور نرسید');
+  } finally {
+    (globalThis as any).fetch = origFetch;
+    delete (process as any).env.GEMINI_API_KEYS;
+    resetKeysFeedCache();
+    clearGeminiModel();
+    resetGeminiKeyStates();
+  }
+});
+
+test('فاز ۱: handler /api/ai/chat — 405/400/429 ساخت‌یافته و مسیر سالم SSE', async () => {
+  const origFetch = (globalThis as any).fetch;
+  const mkRes = () => {
+    const chunks: string[] = [];
+    const r: any = {
+      statusCode: 200, headers: {} as Record<string, string>, body: undefined, ended: false, chunks,
+      status(c: number) { r.statusCode = c; return r; },
+      json(p: unknown) { r.body = p; },
+      setHeader(k: string, v: string) { r.headers[k] = v; },
+      flushHeaders() {},
+      write(c: string) { chunks.push(c); return true; },
+      end() { r.ended = true; },
+    };
+    return r;
+  };
+  try {
+    let res = mkRes();
+    await chatHandler({ method: 'GET', headers: {} }, res);
+    assert.equal(res.statusCode, 405, 'GET باید 405 بدهد');
+
+    res = mkRes();
+    await chatHandler({ method: 'POST', body: {}, headers: {} }, res);
+    assert.equal(res.statusCode, 400, 'بدنهٔ نامعتبر باید 400 بدهد');
+    assert.equal((res.body as any)?.code, 'unknown');
+
+    resetRateLimit();
+    const ip = '198.51.100.9';
+    for (let i = 0; i < 12; i++) rateLimit(ip);
+    res = mkRes();
+    await chatHandler({ method: 'POST', body: { turns: [{ role: 'user', content: 'سلام' }] }, headers: { 'x-forwarded-for': ip } }, res);
+    assert.equal(res.statusCode, 429, 'سقف نرخ باید 429 بدهد');
+    assert.ok((res.body as any)?.retryAfterSec > 0, '429 باید Retry-After داشته باشد');
+    resetRateLimit();
+
+    (globalThis as any).fetch = async () => new Response(
+      'data: {"choices":[{"delta":{"content":"پاسخ سرور"}}]}\n\ndata: [DONE]\n\n',
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    );
+    res = mkRes();
+    await chatHandler({ method: 'POST', body: { turns: [{ role: 'user', content: 'سلام' }], keyless: true }, headers: { 'x-forwarded-for': '198.51.100.10' } }, res);
+    assert.equal(res.statusCode, 200);
+    assert.ok(String(res.headers['Content-Type']).includes('text/event-stream'), 'هدر SSE نیست');
+    const text = res.chunks.join('');
+    assert.ok(text.includes('"t":"delta"'), 'رویداد delta نیست');
+    assert.ok(text.includes('"t":"done"'), 'رویداد done نیست');
+    assert.ok(text.includes('[DONE]'), 'پایان جریان نیست');
+    assert.ok(res.ended, 'جریان باید بسته شود');
+  } finally {
+    (globalThis as any).fetch = origFetch;
+    resetRateLimit();
   }
 });
 

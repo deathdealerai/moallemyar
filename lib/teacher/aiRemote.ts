@@ -12,8 +12,11 @@
 import { toFa } from '../persian';
 import { getGeminiModel, setGeminiModel, geminiKeyPool, keyTail, isGeminiKeyEligible, markGeminiKeyLimit, markGeminiKeyBad, geminiKeyState } from './aiKey';
 import { isGroqKeyEligible, markGroqKeyLimit, markGroqKeyBad, groqKeyState } from './groqKey';
-
-export type ChatTurn = { role: 'system' | 'user' | 'assistant'; content: string };
+import { remoteErrorFa } from './aiErrors';
+import type { ChatTurn, RemoteOk, RemoteErr, RemoteResult, EngineName } from './aiErrors';
+/** انواع/پیام‌های مشترک — از ماژول جداگانه بازصادر می‌شوند تا کلاینت هرگز این ماژول (با دامنه‌های خارجی) را نکشد */
+export { remoteErrorFa } from './aiErrors';
+export type { ChatTurn, RemoteOk, RemoteErr, RemoteResult, EngineName } from './aiErrors';
 
 export const AI_SYSTEM_PROMPT = [
   'تو «دستیار هوشمند معلم‌یار» هستی؛ دستیار آموزشی تخصصی معلمان ایران.',
@@ -31,27 +34,7 @@ export const AI_SYSTEM_PROMPT = [
   'نام تو «دستیار معلم‌یار» است و خود را مدل یا شرکت دیگری معرفی نکن.',
 ].join('\n');
 
-export type RemoteOk = { ok: true; text: string };
-export type RemoteErr = {
-  ok: false;
-  code: 'limit' | 'network' | 'unknown' | 'key';
-  retryAfterSec?: number;
-  message: string;
-};
-export type RemoteResult = RemoteOk | RemoteErr;
-export type EngineName = 'gemini' | 'groq' | 'pollinations';
-
 const ENDPOINT = 'https://text.pollinations.ai/openai';
-
-export function remoteErrorFa(code: RemoteErr['code'], retryAfterSec?: number): string {
-  if (code === 'limit') {
-    const s = retryAfterSec && retryAfterSec > 0 ? ` تا ${toFa(Math.ceil(retryAfterSec))} ثانیهٔ دیگر دوباره تلاش کن.` : ' چند لحظهٔ دیگر دوباره تلاش کن.';
-    return `سهمیهٔ رایگان هوش مصنوعی موقتاً پر شده است.${s}`;
-  }
-  if (code === 'network') return 'اتصال اینترنت برقرار نشد؛ اینترنت را بررسی کن و دوباره تلاش کن.';
-  if (code === 'key') return 'کلید Google Gemini معتبر نیست؛ کلید را اصلاح یا حذف کن.';
-  return 'پاسخ دریافت نشد؛ دوباره تلاش کن.';
-}
 
 /** یک خط SSE (یا JSON خام) را به متن دلتا تبدیل می‌کند؛ خطوط بدون محتوا null برمی‌گردانند */
 export function parseSseData(line: string): string | null {
@@ -539,7 +522,7 @@ export async function askGroqWithKeys(
 
 /* ---------------- هماهنگ‌کننده: زنجیرهٔ چندموتوره — کار معلم هرگز متوقف نمی‌شود ---------------- */
 
-export type TeacherAiResult = (RemoteOk & { engine: EngineName; note?: string; keyTail?: string }) | (RemoteErr & { engine?: EngineName });
+export type TeacherAiResult = (RemoteOk & { engine: EngineName; note?: string; keyTail?: string; modelUsed?: string }) | (RemoteErr & { engine?: EngineName });
 
 /**
  * زنجیرهٔ چندموتوره: Gemini (سهمیهٔ بالا) ← Groq (موتور پشتیبان) ← موتور بدون کلید.
@@ -561,7 +544,7 @@ export async function askTeacherAI(
 
   if (keys.length) {
     const g = await askGeminiWithKeys(turns, keys, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs, systemPrompt: opts?.systemPrompt });
-    if (g.ok) return { ok: true, text: g.text, engine: 'gemini', keyTail: g.keyTail };
+    if (g.ok) return { ok: true, text: g.text, engine: 'gemini', keyTail: g.keyTail, modelUsed: g.modelUsed };
     if (g.code === 'key') { keyErr = g; keyErrEngine = 'gemini'; }
     else limitErr = g;
     opts?.onDelta?.(''); // پاک‌کردن متن نیمه‌کارهٔ تلاش قبلی
@@ -575,6 +558,7 @@ export async function askTeacherAI(
         text: q.text,
         engine: 'groq',
         keyTail: q.keyTail,
+        modelUsed: q.modelUsed,
         note: keys.length ? 'پاسخ از موتور پشتیبان Groq ساخته شد (موتور قبلی در دسترس نبود).' : undefined,
       };
     }

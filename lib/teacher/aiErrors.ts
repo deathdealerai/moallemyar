@@ -1,0 +1,29 @@
+/**
+ * معلم‌یار — انواع و پیام‌های خطای لایهٔ هوش مصنوعی (مشترک کلاینت/سرور)
+ * طراحی و توسعه: مهدی همتی علمدارلو — © ۱۴۰۵
+ *
+ * عمداً در ماژولی جداگانه است: کلاینت (aiClient) فقط همین‌جا را import می‌کند
+ * تا ماژول موتورها (aiRemote با دامنه‌های خارجی) هرگز وارد باندل مرورگر نشود.
+ */
+import { toFa } from '../persian';
+
+export type RemoteOk = { ok: true; text: string };
+export type RemoteErr = {
+  ok: false;
+  code: 'limit' | 'network' | 'unknown' | 'key';
+  retryAfterSec?: number;
+  message: string;
+};
+export type RemoteResult = RemoteOk | RemoteErr;
+export type EngineName = 'gemini' | 'groq' | 'pollinations';
+export type ChatTurn = { role: 'system' | 'user' | 'assistant'; content: string };
+
+export function remoteErrorFa(code: RemoteErr['code'], retryAfterSec?: number): string {
+  if (code === 'limit') {
+    const s = retryAfterSec && retryAfterSec > 0 ? ` تا ${toFa(Math.ceil(retryAfterSec))} ثانیهٔ دیگر دوباره تلاش کن.` : ' چند لحظهٔ دیگر دوباره تلاش کن.';
+    return `سهمیهٔ رایگان هوش مصنوعی موقتاً پر شده است.${s}`;
+  }
+  if (code === 'network') return 'اتصال اینترنت برقرار نشد؛ اینترنت را بررسی کن و دوباره تلاش کن.';
+  if (code === 'key') return 'کلید Google Gemini معتبر نیست؛ کلید را اصلاح یا حذف کن.';
+  return 'پاسخ دریافت نشد؛ دوباره تلاش کن.';
+}

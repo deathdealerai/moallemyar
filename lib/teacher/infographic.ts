@@ -2,7 +2,8 @@
  * تولید اینفوگرافیک‌های فارسیِ خوانا به‌صورت برداری.
  * متنِ دقیق را از تصویرساز متن‌به‌تصویر نمی‌خواهیم؛ چون معمولاً نوشتهٔ فارسی را خراب می‌کند.
  */
-import { askTeacherAI, type RemoteErr } from './aiRemote';
+import { askAI } from './aiClient';
+import type { RemoteErr } from './aiRemote';
 import { extractImageSubject } from './imageGen';
 import { toEn, toFa } from '../persian';
 
@@ -202,9 +203,9 @@ export async function buildInfographicContent(
     `موضوعی که باید در عنوان بماند: ${extractImageSubject(req)}`,
   ].filter(Boolean).join('\n');
 
-  const ask = (repair?: string) => askTeacherAI(
+  const ask = (repair?: string) => askAI(
     [{ role: 'user', content: repair ? `${basePrompt}\n\nتلاش اصلاحی: پاسخ قبلی به این دلیل رد شد: ${repair}. از نو بساز و همهٔ معیارها را رعایت کن.` : basePrompt }],
-    { signal: opts?.signal, timeoutMs: 35000, systemPrompt: INFOGRAPHIC_SYSTEM_PROMPT, apiKeys: opts?.apiKeys, groqKeys: opts?.groqKeys },
+    { signal: opts?.signal, timeoutMs: 35000, systemPrompt: INFOGRAPHIC_SYSTEM_PROMPT, userGeminiKey: opts?.apiKeys?.[0], userGroqKey: opts?.groqKeys?.[0] },
   );
 
   const first = await ask();

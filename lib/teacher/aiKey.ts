@@ -5,7 +5,6 @@
  * هرگز در مخزن عمومی GitHub یا نسخهٔ پشتیبان داده‌ها ذخیره نمی‌شوند.
  */
 
-import { sharedKeys } from './keyFeed';
 
 const LS_KEYS = 'moallemyar.gemini.keys';
 const LS_KEY_STATE = 'moallemyar.gemini.keyState';
@@ -45,16 +44,6 @@ export function keyTail(key: string): string {
 /** شکل ظاهری کلید Google AI: قدیمی AIza… یا جدید AQ.… */
 export function looksLikeGeminiKey(key: string): boolean {
   return /^(AIza[\w-]{12,}|AQ\.[\w-]{16,})$/.test((key || '').trim());
-}
-
-/** کلید پیش‌فرض تعبیه‌شده هنگام build (فایل محلی .env — هرگز در GitHub) */
-export function envGeminiKey(): string {
-  try {
-    const v = process.env.EXPO_PUBLIC_GEMINI_KEY;
-    return typeof v === 'string' ? v.trim() : '';
-  } catch {
-    return '';
-  }
 }
 
 /* ---------------- فهرست کلیدها ---------------- */
@@ -99,9 +88,9 @@ export function removeGeminiKey(key: string) {
   saveKeys(loadKeys().filter((x) => x !== key));
 }
 
-/** استخر چرخش: کلیدهای شخصی + کلیدهای مشترک برنامه برای همهٔ کاربران (بدون تکرار) */
+/** استخر چرخش کلاینت: فقط کلیدهای شخصی این دستگاه (کلیدهای برنامه از سرور می‌آیند) */
 export function geminiKeyPool(): string[] {
-  const all = [...loadKeys(), ...sharedKeys('gemini')].map((k) => (k || '').trim()).filter(Boolean);
+  const all = loadKeys().map((k) => (k || '').trim()).filter(Boolean);
   return [...new Set(all)];
 }
 

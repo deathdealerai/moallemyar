@@ -22,7 +22,8 @@ import { ImageLightbox } from '../../components/ImageLightbox';
 import { useStore, uid } from '../../lib/store';
 import { parseNumberedQuestions } from '../../lib/domain/teacher';
 import { todayKeyJ, toFa } from '../../lib/persian';
-import { askTeacherAI, type ChatTurn, type EngineName } from '../../lib/teacher/aiRemote';
+import { askAI } from '../../lib/teacher/aiClient';
+import type { ChatTurn, EngineName } from '../../lib/teacher/aiRemote';
 import {
   geminiKeyPool, getGeminiKeys, addGeminiKey, removeGeminiKey, looksLikeGeminiKey,
   keyTail, resetGeminiKeyStates, geminiKeyState,
@@ -31,7 +32,6 @@ import {
   addGroqKey, getGroqKeys, removeGroqKey, looksLikeGroqKey, groqKeyPool,
   resetGroqKeyStates, groqKeyState,
 } from '../../lib/teacher/groqKey';
-import { sharedKeys, refreshSharedKeys } from '../../lib/teacher/keyFeed';
 import { parseActionsFromText, describeActionFa, applyAiAction, stripActionBlocks, type AiAction } from '../../lib/teacher/aiActions';
 import { speakFa, stopSpeak, isTtsSupported } from '../../lib/tts';
 import { generateTeacherAI, parseRequest, type AiMeta } from '../../lib/teacher/aiLocal';
@@ -95,8 +95,6 @@ export function AiAssistant() {
   const groqPool = useMemo(() => groqKeyPool(), [keyVer]);
   const personalKeys = useMemo(() => getGeminiKeys(), [keyVer]);
   const personalGroq = useMemo(() => getGroqKeys(), [keyVer]);
-  const sharedGemini = useMemo(() => sharedKeys('gemini'), [keyVer]);
-  const sharedGroq = useMemo(() => sharedKeys('groq'), [keyVer]);
   const hasKey = pool.length > 0 || groqPool.length > 0;
   const [listening, setListening] = useState(false);
   const [voiceChat, setVoiceChat] = useState(false);
@@ -148,10 +146,7 @@ export function AiAssistant() {
     return () => clearTimeout(t);
   }, [messages]);
 
-  // کلیدهای مشترک همهٔ کاربران (تعبیه‌شده در نسخه یا فهرست زنده) — بی‌صدا و بدون وقفه
-  useEffect(() => {
-    refreshSharedKeys().then(() => setKeyVer((v) => v + 1)).catch(() => {});
-  }, []);
+  /* کلیدهای پلتفرم سمت سروراند؛ کلاینت فقط کلیدهای شخصی این دستگاه را نگه می‌دارد */
 
   /* ---------------- گفت‌وگو با هوش مصنوعی واقعی ---------------- */
 
@@ -170,9 +165,10 @@ export function AiAssistant() {
     setBusy(true);
     setMessages((m) => [...m, { id: aid, role: 'assistant', text: '', prompt, status: 'pending' }]);
     try {
-      const res = await askTeacherAI(historyRef.current, {
-        apiKeys: keyless ? [] : pool,
-        groqKeys: keyless ? [] : groqPool,
+      const res = await askAI(historyRef.current, {
+        keyless,
+        userGeminiKey: pool[0],
+        userGroqKey: groqPool[0],
         onDelta: (full) => setMessages((m) => m.map((x) => (x.id === aid ? { ...x, text: full } : x))),
       });
       if (res.ok) {
@@ -373,8 +369,8 @@ export function AiAssistant() {
   const rechargeAll = () => {
     resetGeminiKeyStates();
     resetGroqKeyStates();
-    refreshSharedKeys({ force: true }).finally(() => setKeyVer((v) => v + 1));
-    flash('همهٔ کلیدها شارژ شدند و دوباره در چرخش قرار گرفتند ✓');
+    setKeyVer((v) => v + 1);
+    flash('کلیدهای شخصی دوباره در چرخش قرار گرفتند ✓');
   };
 
   const keyStatusFa = (st: { status: string; retryAt?: number }): { label: string; color: string } => {
@@ -568,26 +564,12 @@ export function AiAssistant() {
     );
   };
 
-  /** ردیف‌های کلیدهای یک بانک — کلیدهای مشترک برنامه (همهٔ کاربران) + کلیدهای شخصی این دستگاه */
+  /** ردیف‌های کلیدهای شخصی این دستگاه — کلیدهای برنامه از سرور تأمین می‌شود */
   const bankRows = (bank: 'gemini' | 'groq') => {
-    const shared = bank === 'gemini' ? sharedGemini : sharedGroq;
-    const personal = (bank === 'gemini' ? personalKeys : personalGroq).filter((k) => !shared.includes(k));
+    const personal = bank === 'gemini' ? personalKeys : personalGroq;
     const stateOf = (k: string) => (bank === 'groq' ? groqKeyState(k) : geminiKeyState(k));
     return (
       <>
-        {shared.map((k) => {
-          const st = keyStatusFa(stateOf(k));
-          return (
-            <Row key={`s-${bank}-${k}`} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.primarySoft, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
-              <Row gap={6}>
-                <Ionicons name="key-outline" size={14} color={theme.primary} />
-                <T size={11.5} weight="700" color={theme.primary} style={{ textAlign: 'left' }}>{keyTail(k)}</T>
-                <Pill label="کلید برنامه — همهٔ کاربران" color={theme.primary} bg={theme.primary + '18'} />
-                <Pill label={st.label} color={st.color} bg={st.color + '18'} />
-              </Row>
-            </Row>
-          );
-        })}
         {personal.map((k) => {
           const st = keyStatusFa(stateOf(k));
           return (
@@ -603,9 +585,9 @@ export function AiAssistant() {
             </Row>
           );
         })}
-        {!shared.length && !personal.length && (
+        {!personal.length && (
           <T size={11} color={theme.muted} style={{ textAlign: 'right' }}>
-            {bank === 'gemini' ? 'هنوز کلید Gemini در چرخش نیست.' : 'هنوز کلید Groq در چرخش نیست (اختیاری — موتور پشتیبان).'}
+            {bank === 'gemini' ? 'کلید شخصی Gemini ثبت نشده — کلیدهای برنامه به‌صورت خودکار از سرور استفاده می‌شوند.' : 'کلید شخصی Groq ثبت نشده (اختیاری — موتور پشتیبان از سرور).'}
           </T>
         )}
       </>
@@ -899,7 +881,7 @@ export function AiAssistant() {
             </Pressable>
           </Row>
           <T size={10.5} color={theme.muted} style={{ lineHeight: 19, textAlign: 'right' }}>
-            دریافت کلید رایگان: aistudio.google.com/apikey (Google) و console.groq.com (Groq) — با حساب کاربری، بدون کارت بانکی. کلیدهای شخصی فقط روی همین دستگاه می‌مانند؛ «کلیدهای برنامه» کلیدهایی هستند که برای همهٔ کاربرانِ نسخهٔ برنامه فعالند.
+            دریافت کلید رایگان: aistudio.google.com/apikey (Google) و console.groq.com (Groq) — با حساب کاربری، بدون کارت بانکی. کلیدهای شخصی فقط روی همین دستگاه می‌مانند؛ «کلیدهای برنامه» از سرور برنامه تأمین می‌شوند و روی دستگاه ذخیره نمی‌شوند.
           </T>
         </View>
       )}

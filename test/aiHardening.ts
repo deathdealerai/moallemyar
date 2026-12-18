@@ -176,13 +176,16 @@ check('بازخورد اصلاحی واقعاً به موتور اینفوگرا
       items: reference.items,
       footer: reference.footer,
     });
-    return new Response(JSON.stringify({ choices: [{ message: { content: answer } }] }), { status: 200 });
+    return new Response(
+      `data: ${JSON.stringify({ t: 'delta', text: answer })}\n\ndata: ${JSON.stringify({ t: 'done', engine: 'gemini', ms: 10 })}\n\n`,
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    );
   }) as typeof fetch;
   try {
     const result = await buildInfographicContent(request, { correction });
     assert.equal(result.items.length, 7);
     assert.equal(result.source, 'ai');
-    const userPrompt = String(posted.messages.at(-1).content);
+    const userPrompt = String(posted.turns.at(-1).content);
     assert.ok(userPrompt.includes(correction), 'بازخورد معلم از درخواست جا افتاد');
     assert.ok(userPrompt.includes('محتوای مرجع'), 'مرجع دانسته‌شده همراه اصلاحیه ارسال نشد');
     assert.ok(userPrompt.includes('خان هفتم؛ دیو سپید'), 'هفت خان مرجع ناقص ارسال شد');
@@ -204,14 +207,17 @@ check('تبدیل پرامپت تصویر: درخواست فارسیِ دقیق 
       format_en: 'infographic',
       prompt_en: 'Create a clear infographic about The Seven Labors of Rostam with seven distinct Persian story panels, accurate historic Persian motifs, and no unrelated school objects.',
     });
-    return new Response(JSON.stringify({ choices: [{ message: { content: answer } }] }), { status: 200 });
+    return new Response(
+      `data: ${JSON.stringify({ t: 'delta', text: answer })}\n\ndata: ${JSON.stringify({ t: 'done', engine: 'gemini', ms: 10 })}\n\n`,
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    );
   }) as typeof fetch;
   try {
     const result = await expandImagePromptDetailed(request, { correction });
     assert.equal(result.source, 'ai');
     assert.equal(result.subject, 'هفت خان رستم');
     assert.ok(result.prompt.includes('The Seven Labors of Rostam'));
-    assert.ok(String(posted.messages.at(-1).content).includes(correction));
+    assert.ok(String(posted.turns.at(-1).content).includes(correction));
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -221,7 +227,10 @@ check('تبدیل پرامپت تصویر: درخواست فارسیِ دقیق 
       subject_fa: 'کلاس درس', subject_en: 'a classroom', format_en: 'poster',
       prompt_en: 'Create a poster showing a classroom with pencils, books, and generic school decorations.',
     });
-    return new Response(JSON.stringify({ choices: [{ message: { content: wrong } }] }), { status: 200 });
+    return new Response(
+      `data: ${JSON.stringify({ t: 'delta', text: wrong })}\n\ndata: ${JSON.stringify({ t: 'done', engine: 'gemini', ms: 10 })}\n\n`,
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    );
   }) as typeof fetch;
   try {
     const result = await expandImagePromptDetailed(request);

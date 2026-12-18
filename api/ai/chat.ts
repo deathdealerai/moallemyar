@@ -1,0 +1,73 @@
+/**
+ * معلم‌یار — POST /api/ai/chat (جریان SSE سمت سرور)
+ * طراحی و توسعه: مهدی همتی علمدارلو — © ۱۴۰۵
+ *
+ * تنها درگاه متنی AI برای کلاینت: مرورگر فقط same-origin صدا می‌زند
+ * (سازگار با CSP فعلی connect-src 'self') و هیچ کلیدی در کلاینت نیست.
+ */
+import { HttpError, precheckChat, runChat, type SseEvent } from '../../server/ai/orchestrator';
+
+type Req = {
+  method?: string;
+  body?: unknown;
+  headers?: Record<string, string | string[] | undefined>;
+};
+type Res = {
+  status(code: number): Res;
+  json(payload: unknown): void;
+  setHeader(name: string, value: string): void;
+  flushHeaders?(): void;
+  write(chunk: string): boolean;
+  end(): void;
+};
+
+export const config = { supportsResponseStreaming: true };
+
+function clientIp(req: Req): string {
+  const fwd = req.headers?.['x-forwarded-for'];
+  const first = Array.isArray(fwd) ? fwd[0] : fwd;
+  const ip = (first || '').split(',')[0].trim() || (req.headers?.['x-real-ip'] as string) || '';
+  return ip || 'unknown';
+}
+
+export default async function handler(req: Req, res: Res): Promise<void> {
+  const method = req.method || 'GET';
+  if (method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  if (method !== 'POST') {
+    res.status(405).json({ ok: false, code: 'unknown', message: 'فقط درخواست POST پذیرفته می‌شود.' });
+    return;
+  }
+
+  const pre = precheckChat(req.body, clientIp(req));
+  if (!pre.ok) {
+    res.status(pre.status).json(pre.payload);
+    return;
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  const emit = (ev: SseEvent) => {
+    try {
+      res.write(`data: ${JSON.stringify(ev)}\n\n`);
+    } catch {
+      /* کلاینت اتصال را قطع کرده — بی‌صدا ادامه می‌دهیم */
+    }
+  };
+
+  await runChat(pre.input, emit);
+  try {
+    res.write('data: [DONE]\n\n');
+    res.end();
+  } catch {
+    /* بستن جریان شکست خورد — کلاینت رفته است */
+  }
+}
+
+export { HttpError };
