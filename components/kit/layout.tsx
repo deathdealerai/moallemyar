@@ -35,7 +35,7 @@ export function Card({ children, style, onPress, flat, accessibilityLabel }: { c
     </View>
   );
   if (onPress) return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.99 : 1 }] })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.94 : 1, transform: [{ scale: pressed ? 0.995 : 1 }] })}>
       {inner}
     </Pressable>
   );
@@ -58,7 +58,15 @@ export function SectionHeader({ title, subtitle, actionLabel, onAction, icon, st
           <T size={17} weight="800">{title}</T>
         </Row>
         {actionLabel ? (
-          <Pressable onPress={onAction} hitSlop={10}>
+          <Pressable
+            onPress={onAction}
+            disabled={!onAction}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={actionLabel}
+            accessibilityState={{ disabled: !onAction }}
+            style={({ pressed }) => ({ paddingHorizontal: 4, paddingVertical: 5, borderRadius: 10, opacity: pressed ? 0.72 : 1 })}
+          >
             <Row gap={2}>
               <T size={12} weight="700" color={theme.primary}>{actionLabel}</T>
               <Ionicons name="chevron-back" size={14} color={theme.primary} />
@@ -73,13 +81,30 @@ export function SectionHeader({ title, subtitle, actionLabel, onAction, icon, st
 
 /* ----- کارت آمار: یکسان برای داشبورد و بقیه ----- */
 
-export function StatTile({ label, value, valueNode, icon, color, foot, footColor, style }: { label: string; value?: string; valueNode?: React.ReactNode; icon: any; color: string; foot?: string; footColor?: string; style?: StyleProp<ViewStyle> }) {
+export function StatTile({ label, value, valueNode, icon, color, foot, footColor, style, compact = false }: { label: string; value?: string; valueNode?: React.ReactNode; icon: any; color: string; foot?: string; footColor?: string; style?: StyleProp<ViewStyle>; compact?: boolean }) {
   const theme = useTheme();
+  const iconView = (
+    <View style={{ width: compact ? 38 : 40, height: compact ? 38 : 40, borderRadius: 13, backgroundColor: color + '16', alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={icon} size={20} color={color} />
+    </View>
+  );
+  if (compact) {
+    return (
+      <View style={[{ backgroundColor: theme.card, borderRadius: R.lg, padding: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border }, cardShadow(theme), style]}>
+        {iconView}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Row style={{ justifyContent: 'space-between', gap: 8 }}>
+            <T size={12.5} color={theme.subtext} weight="600" numberOfLines={1} style={{ flex: 1 }}>{label}</T>
+            {valueNode ?? <T size={22} weight="800" numberOfLines={1}>{value}</T>}
+          </Row>
+          {foot ? <T size={10.5} color={theme.muted} numberOfLines={1} style={{ marginTop: 2 }}>{foot}</T> : null}
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={[{ backgroundColor: theme.card, borderRadius: R.lg, padding: SP.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border }, cardShadow(theme), style]}>
-      <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: color + '16', alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={icon} size={20} color={color} />
-      </View>
+      {iconView}
       <T size={13} color={theme.subtext} weight="600" style={{ marginTop: 12 }} numberOfLines={1}>{label}</T>
       <View style={{ marginTop: 2 }}>{valueNode ?? <T size={26} weight="800">{value}</T>}</View>
       {foot ? (

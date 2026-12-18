@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Ionicons } from '../lib/icons';
+import { primaryActionColor } from '../lib/theme';
 import { T, useTheme } from './ui';
 import { useHaptics } from './motion';
 import { useTourTarget } from './tour/registry';
@@ -14,8 +15,10 @@ function SegCell({ item, active, tourId, onPress }: { item: SegItem; active: boo
     <View style={{ flex: 1 }} collapsable={false} ref={tourId ? (ref as any) : undefined}>
       <Pressable
         onPress={onPress}
+        accessibilityRole="tab"
         accessibilityLabel={item.label}
-        style={{ paddingVertical: 10, borderRadius: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+        accessibilityState={{ selected: active }}
+        style={{ minHeight: 44, paddingVertical: 10, borderRadius: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 5 }}
       >
         {item.icon ? <Ionicons name={item.icon as any} size={(item.size || 12.5) + 2.5} color={active ? '#fff' : theme.muted} /> : null}
         <T weight="700" size={item.size || 12.5} color={active ? '#fff' : theme.subtext} numberOfLines={1}>{item.label}</T>
@@ -54,7 +57,7 @@ export function Segmented({ items, value, onChange, style, tourPrefix }: { items
             bottom: 5,
             width: cell - 4,
             borderRadius: 12,
-            backgroundColor: theme.primary,
+            backgroundColor: primaryActionColor(theme),
             // RTL: خانهٔ اول از سمت راست
             right: 3,
             transform: [{ translateX: anim.interpolate({ inputRange: [0, items.length - 1 || 1], outputRange: [0, -(cell) * (items.length - 1)] }) }],

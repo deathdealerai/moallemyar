@@ -5,6 +5,10 @@
  * دانش‌آموز/عنوان جلسه جست‌وجو می‌شد و خودِ «بخش‌ها» ایندکس نداشتند.
  * اکنون فقط بخش‌های معلم (PRD ۱٫۱) با مترادف‌هایشان ایندکس شده‌اند
  * (امتحان = آزمون = ارزشیابی) و نتیجه‌ها رتبه‌بندی می‌شوند.
+ *
+ * تقویت فارسی (۱۴۰۵): نیم‌فاصله/ی و ک عربی، شکل‌های محاوره‌ای و تولیدی
+ * آ/ؤ/ئ/ۀ، تتول، جست‌وجوی بدون فاصله (دفترنمرات)، جمع بدون نیم‌فاصله
+ * (کتابها) و غلط‌های تایپی رایج (امتحنات) همگی تحمل می‌شوند.
  */
 
 export type SearchTarget = { screen?: string; tab?: number; params?: any };
@@ -24,7 +28,11 @@ export function normalizeFa(input: string): string {
     .replace(/[يى]/g, 'ی')
     .replace(/ك/g, 'ک')
     .replace(/[أإآ]/g, 'ا')
+    .replace(/[ؤ]/g, 'و')
+    .replace(/[ئ]/g, 'ی')
     .replace(/ة/g, 'ه')
+    .replace(/ۀ/g, 'ه')
+    .replace(/ـ/g, '')
     .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
     .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
     .replace(/[‌\u200e\u200f\u064B-\u0652\u0670]/g, ' ')
@@ -32,6 +40,55 @@ export function normalizeFa(input: string): string {
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
+}
+
+/** متن بدون فاصله — برای تطبیق «دفترنمرات» ← «دفتر نمرات» */
+export function compactFa(text: string): string {
+  return normalizeFa(text).replace(/ /g, '');
+}
+
+/** فقط وقتی دو واژه حداکثر یک ویرایش (درج/حذف/جایگزینی) فاصله دارند true */
+function withinOneEdit(a: string, b: string): boolean {
+  if (a === b) return true;
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < la && j < lb) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    edits++;
+    if (edits > 1) return false;
+    if (la > lb) i++;
+    else if (lb > la) j++;
+    else { i++; j++; }
+  }
+  return edits + (la - i) + (lb - j) <= 1;
+}
+
+/** سبک‌ساز سادهٔ پسوندهای متداول فارسی: کتاب‌ها/کتابهای ← کتاب */
+function stemFa(word: string): string {
+  return word.replace(/(های|ها|ات|ترین|تر|شان|مان|تان)$/, '');
+}
+
+/**
+ * تطبیق یک توکن کاربر با متن بخش: زیررشته، بدون فاصله، ریشهٔ سبک‌سازی‌شده
+ * یا غلط تایپی تک‌ویرایشی (برای واژه‌های ≥۴ حرف).
+ */
+function tokenMatch(text: string, word: string): boolean {
+  if (text.includes(word)) return true;
+  const compact = text.replace(/ /g, '');
+  if (word.length >= 4 && compact.includes(word)) return true;
+  const stem = stemFa(word);
+  if (stem.length >= 3 && stem !== word) {
+    if (text.split(' ').some((t) => t === stem || stemFa(t) === stem)) return true;
+  }
+  if (word.length >= 4) {
+    const hay = text.split(' ').filter((t) => t.length >= 3);
+    if (hay.some((t) => withinOneEdit(t, word) || withinOneEdit(stemFa(t), stem))) return true;
+  }
+  return false;
 }
 
 export const PAGES: PageEntry[] = [
@@ -46,7 +103,7 @@ export const PAGES: PageEntry[] = [
     keywords: ['کلاس', 'کلاس‌ها', 'کلاس‌های من', 'دانش‌آموز', 'دانش آموز', 'پرونده دانش‌آموز', 'لیست کلاس'],
   },
   {
-    key: 'edtools', title: 'ابزارهای آموزشی', sub: 'طرح درس، آزمون‌ساز، دفتر نمرات، تکالیف و برنامهٔ کلاسی', icon: 'construct-outline',
+    key: 'edtools', title: 'ابزارهای آموزشی', sub: 'طرح درس، آزمون‌ساز، دفتر نمرات، تکالیف و برنامه‌ریزی کلاس', icon: 'construct-outline',
     target: { tab: 2 },
     keywords: ['ابزار آموزشی', 'ابزارهای آموزشی', 'تدریس', 'طرح درس', 'آزمون‌ساز', 'بانک سؤال', 'دفتر نمرات'],
   },
@@ -56,7 +113,7 @@ export const PAGES: PageEntry[] = [
     keywords: ['هوش مصنوعی', 'دستیار', 'ai', 'طرح درس', 'تولید محتوا', 'آزمون‌ساز', 'پیام به والدین', 'گزارش‌نویسی'],
   },
   {
-    key: 'more', title: 'بیشتر', sub: 'کتابخانه، ارتباط با والدین، برنامه‌ریز، پرونده حرفه‌ای، بایگانی، گزارش‌ها و تنظیمات', icon: 'apps-outline',
+    key: 'more', title: 'بیشتر', sub: 'کتابخانه، ارتباط با والدین، برنامه‌ریز، پرونده حرفه‌ای، گزارش‌ها و تنظیمات', icon: 'apps-outline',
     target: { tab: 4 },
     keywords: ['بیشتر', 'همه بخش‌ها', 'منوی کامل', 'کتابخانه', 'پرونده حرفه‌ای', 'گزارش‌ها'],
   },
@@ -91,12 +148,7 @@ export const PAGES: PageEntry[] = [
     keywords: ['امتحان', 'امتحانات', 'آزمون', 'ارزشیابی', 'میان‌ترم', 'پایان ترم', 'برنامه امتحانات', 'quiz', 'exam'],
   },
   {
-    key: 'schedule', title: 'برنامهٔ کلاسی', sub: 'جدول هفتگی کلاس‌ها، درس و زنگ', icon: 'calendar-number-outline',
-    target: { screen: 'Schedule' },
-    keywords: ['برنامه کلاسی', 'برنامه هفتگی', 'جدول هفتگی', 'زنگ', 'ساعت کلاس', 'تدریس'],
-  },
-  {
-    key: 'teacherschedule', title: 'برنامهٔ هفتگی من (معلم)', sub: 'برنامهٔ شخصی معلم برای مدرسه، کلاس، درس و دبیر؛ مستقل از جدول کلاس‌های نمای مدیر', icon: 'calendar-outline',
+    key: 'teacherschedule', title: 'برنامهٔ هفتگی من (معلم)', sub: 'برنامهٔ شخصی معلم برای مدرسه، کلاس، درس و دبیر', icon: 'calendar-outline',
     target: { screen: 'TeacherSchedule' },
     keywords: ['برنامهٔ هفتگی من', 'برنامه معلم', 'برنامهٔ شخصی معلم', 'زنگ‌های من', 'جدول روزهای هفته', 'مدرسه و کلاس'],
   },
@@ -136,11 +188,6 @@ export const PAGES: PageEntry[] = [
     keywords: ['دانش‌آموز', 'دانش آموز', 'پرونده دانش‌آموز', 'کلاس', 'شماره اولیا', 'ورود از فایل', 'نماینده کلاس'],
   },
   {
-    key: 'documents', title: 'بایگانی اسناد', sub: 'اسناد شخصی و آموزشی و فایل‌های معلم', icon: 'folder-open-outline',
-    target: { screen: 'Documents' },
-    keywords: ['بایگانی', 'اسناد', 'سند', 'فایل', 'پرونده', 'مدرک', 'پیوست', 'ذخیره'],
-  },
-  {
     key: 'reports', title: 'گزارش‌ها', sub: 'عملکرد کلاس و دانش‌آموز، حضور، تکالیف و مباحث نیازمند تقویت', icon: 'analytics-outline',
     target: { screen: 'Reports' },
     keywords: ['گزارش', 'گزارش‌ها', 'تحلیل عملکرد', 'روند پیشرفت', 'افت تحصیلی', 'مباحث ضعیف', 'آمار کلاس'],
@@ -169,10 +216,28 @@ export const PAGES: PageEntry[] = [
 
 export type PageScore = { page: PageEntry; score: number; why: string };
 
+/**
+ * تطبیق فارسی‌شدهٔ «داده‌ها» برای جست‌وجوی جهانی: زیررشتهٔ نرمال‌شده،
+ * بدون فاصله، چندکلمه‌ای (همهٔ کلمات) و تحمل غلط تایپی/جمع/ریشه.
+ */
+export function matchFields(fields: string[], query: string): boolean {
+  const q = normalizeFa(query);
+  if (!q) return false;
+  const qc = q.replace(/ /g, '');
+  const normed = fields.map(normalizeFa);
+  const joined = normed.join(' ');
+  if (joined.includes(q)) return true;
+  if (qc.length >= 2 && joined.replace(/ /g, '').includes(qc)) return true;
+  const words = q.split(' ').filter((w) => w.length >= 2);
+  if (!words.length) return false;
+  return words.every((w) => normed.some((f) => tokenMatch(f, w)));
+}
+
 /** رتبه‌بندی بخش‌ها برای یک عبارت */
 export function matchPages(query: string, limit = 6): PageScore[] {
   const q = normalizeFa(query);
   if (q.length < 2) return [];
+  const qC = q.replace(/ /g, '');
   const words = q.split(' ').filter((w) => w.length >= 2);
   const out: PageScore[] = [];
   PAGES.forEach((page) => {
@@ -194,6 +259,14 @@ export function matchPages(query: string, limit = 6): PageScore[] {
     if (words.length > 1) {
       const hay = [title, sub, ...page.keywords.map(normalizeFa)].join(' ');
       if (words.every((w) => hay.includes(w))) { score += 50; why = why || 'چند کلمه'; }
+    }
+    // بدون فاصله: «دفترنمرات» ← «دفتر نمرات»
+    const hayC = [title, sub, ...page.keywords.map(normalizeFa)].join(' ').replace(/ /g, '');
+    if (qC.length >= 3 && hayC.includes(qC)) { score += 55; why = why || 'بدون فاصله'; }
+    // تطبیق هوشمند: ریشه/جمع/غلط تایپی برای همهٔ کلمات عبارت
+    if (words.length >= 1) {
+      const hay = [title, sub, ...page.keywords.map(normalizeFa)].join(' ');
+      if (words.every((w) => tokenMatch(hay, w))) { score += 35; why = why || 'تطبیق هوشمند'; }
     }
     if (score > 0) out.push({ page, score, why });
   });

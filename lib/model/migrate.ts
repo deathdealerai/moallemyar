@@ -50,6 +50,8 @@ export function migrate(loaded: Partial<DataShape> & Record<string, any>): DataS
     }
     (base as any)[k] = Array.isArray(v) ? v : [];
   });
+  // ⚠ حذف کامل قابلیت «اسناد» (۱۴۰۵): دادهٔ اسناد همیشه پاک می‌شود — پاک‌سازی غیرقابل‌بازگشت.
+  base.documents = [];
   // پیکربندی‌ها: اگر نبود، پیش‌فرض
   CONFIG_KEYS.forEach((k) => {
     const v = (loaded as any)[k];

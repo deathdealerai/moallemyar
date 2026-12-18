@@ -3,8 +3,8 @@
  * طراحی و توسعه: مهدی همتی علمدارلو (Mahdi Hemmati Alamdarloo)
  * © ۱۴۰۵ — کلیه حقوق محفوظ است.
  */
-import React, { useMemo, useState } from 'react';
-import { View, ScrollView, Pressable } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, ScrollView, Pressable, Modal, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
@@ -21,6 +21,27 @@ import { exportEducationalDocx, exportEducationalPdf } from '../../lib/teacher/e
 
 const KINDS: LessonPlanKind[] = ['روزانه', 'هفتگی', 'سالانه', 'سناریوی تدریس'];
 
+/** سرفصل‌های رایج طرح درس — برای جدا کردن تیتر از بدنه در نمای کامل */
+const HEADING_RE = /^(اهداف(?: کلی| جزئی)?|پیش‌نیاز|موضوع|روش تدریس|روش ارزشیابی|ارزشیابی(?: آغازین| پایانی)?|فعالیت معلم|فعالیت دانش‌آموز|تکلیف(?: خانگی)?|وسایل(?: و مواد)?|منابع|زمان(?:‌بندی)?|مرحله(?:ها)?|گام(?:ها)?|سرفصل|هدف کلی|هدف جزئی|ارزش‌های تربیتی|بهره‌گیری از فناوری|خلاقیت)/;
+
+/** بدنهٔ طرح درس را خط‌به‌خط می‌خواند؛ تیترها را برجسته و بقیه را خوانا می‌کند */
+function PlanBody({ body, headingColor }: { body: string; headingColor: string }) {
+  return (
+    <>
+      {body.split('\n').map((raw, i) => {
+        const line = raw.trim();
+        if (!line) return <View key={`sp-${i}`} style={{ height: 8 }} />;
+        const isHeading = line.length <= 72 && (/[:：]\s*$/.test(line) || HEADING_RE.test(line));
+        return isHeading ? (
+          <T key={i} weight="800" size={14.5} color={headingColor} style={{ marginTop: 13, marginBottom: 2 }}>{line}</T>
+        ) : (
+          <T key={i} selectable size={14} style={{ lineHeight: 26, marginBottom: 5, textAlign: 'right' }}>{line}</T>
+        );
+      })}
+    </>
+  );
+}
+
 /** ماژول ۴ PRD — تدریس و طرح درس */
 export function LessonPlans({ onBack }: { onBack: () => void }) {
   const theme = useTheme();
@@ -29,12 +50,22 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
   const { data, update } = useStore();
   const plans = data.lessonPlans || [];
   const [open, setOpen] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [exportBusy, setExportBusy] = useState('');
   const [msg, setMsg] = useState('');
   const [form, setForm] = useState<TeacherLessonPlan>({ id: '', grade: 'پنجم', subject: 'علوم تجربی', topic: '', kind: 'روزانه', body: '', dateKey: todayKeyJ() });
   const subjects = useMemo(() => subjectsForGrade(form.grade), [form.grade]);
+  const detail = useMemo(() => plans.find((p) => p.id === detailId) || null, [plans, detailId]);
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(''), 3500); };
+
+  /* بستن نمای کامل با کلید Escape در وب */
+  useEffect(() => {
+    if (!detailId || Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDetailId(null); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [detailId]);
 
   const generate = () => {
     const prompt = `طرح درس ${form.kind} ${form.subject} پایهٔ ${form.grade}${form.topic ? ` — موضوع: ${form.topic}` : ''}`;
@@ -72,6 +103,7 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
           : format === 'pdf' ? 'ساخت PDF کامل نشد؛ پنجرهٔ چاپ را در مرورگر مجاز کن.' : 'ساخت فایل Word کامل نشد.');
   };
   const openNew = () => { setForm({ id: '', grade: 'پنجم', subject: 'علوم تجربی', topic: '', kind: 'روزانه', body: '', dateKey: todayKeyJ() }); setOpen(true); };
+  const openEdit = (p: TeacherLessonPlan) => { setForm({ ...p }); setOpen(true); };
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -81,7 +113,7 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
         subtitle="روزانه • هفتگی • سالانه • سناریوی تدریس"
         right={(
           <Pressable onPress={() => setImportOpen(true)} accessibilityRole="button" accessibilityLabel="ورود طرح درس از فایل"
-            style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
+            style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
             <Ionicons name="cloud-download-outline" size={22} color="#fff" />
           </Pressable>
         )}
@@ -94,7 +126,7 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
           <>
             <SectionHeader icon="school-outline" title="طرح درس‌های من" subtitle={`${toFa(plans.length)} طرح`} />
             {plans.map((p) => (
-              <Card key={p.id} style={{ marginBottom: 11, paddingVertical: 13 }} onPress={() => { setForm({ ...p }); setOpen(true); }}>
+              <Card key={p.id} style={{ marginBottom: 11, paddingVertical: 13 }} onPress={() => setDetailId(p.id)}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Row gap={12} style={{ flex: 1 }}>
                     <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -102,13 +134,17 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
                     </View>
                     <View style={{ flex: 1 }}>
                       <T weight="700" numberOfLines={1}>{p.subject} — پایهٔ {p.grade}{p.topic ? ` • ${p.topic}` : ''}</T>
-                      <T size={12} color={theme.muted} numberOfLines={2} style={{ marginTop: 3 }}>
-                        {p.kind} • {shortDateLabel(p.dateKey)} — {p.body.replace(/\s+/g, ' ').slice(0, 90)}…
-                      </T>
+                      <T size={12} color={theme.muted} numberOfLines={1} style={{ marginTop: 3 }}>{p.kind} • {shortDateLabel(p.dateKey)}</T>
                     </View>
                   </Row>
                   <Row gap={8}>
                     <Pill label={p.kind} color={theme.accent} bg={theme.accent + '18'} />
+                    <Ionicons name="chevron-back" size={18} color={theme.muted} />
+                  </Row>
+                </Row>
+                <Row style={{ justifyContent: 'space-between', marginTop: 11 }}>
+                  <T size={11.5} color={theme.subtext} numberOfLines={1} style={{ flex: 1, marginLeft: 10 }}>{p.body.replace(/\s+/g, ' ').slice(0, 90)}…</T>
+                  <Row gap={14}>
                     <Pressable onPress={() => copyPlan(p)} hitSlop={8} accessibilityLabel="کپی طرح درس"><Ionicons name="copy-outline" size={18} color={theme.primary} /></Pressable>
                     <Pressable onPress={() => sharePlan(p)} hitSlop={8} accessibilityLabel="اشتراک طرح درس"><Ionicons name="share-social-outline" size={18} color={theme.primary} /></Pressable>
                     <Pressable onPress={() => remove(p.id)} hitSlop={8} accessibilityLabel="حذف طرح درس"><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
@@ -120,6 +156,56 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
         )}
       </ScrollView>
       <FAB onPress={openNew} label="طرح درس جدید" />
+
+      {/* نمای کامل طرح درس — با انتخاب یک طرح، همهٔ متن و اکشن‌هایش در دسترس است */}
+      <Modal visible={!!detail} animationType="slide" statusBarTranslucent onRequestClose={() => setDetailId(null)}>
+        {detail && (
+          <View style={{ flex: 1, backgroundColor: theme.bg }}>
+            <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 10, flexDirection: 'row-reverse', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: theme.border, backgroundColor: theme.card }}>
+              <Pressable onPress={() => setDetailId(null)} accessibilityRole="button" accessibilityLabel="بستن نمای طرح درس"
+                style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="chevron-forward" size={22} color={theme.text} />
+              </Pressable>
+              <View style={{ flex: 1 }}>
+                <T weight="800" size={16} numberOfLines={1}>{detail.subject} — پایهٔ {detail.grade}</T>
+                <T size={11.5} color={theme.muted} numberOfLines={1}>{detail.topic || detail.kind}</T>
+              </View>
+              <Pressable onPress={() => { const p = detail; setDetailId(null); openEdit(p); }} accessibilityRole="button" accessibilityLabel="ویرایش طرح درس"
+                style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="pencil-outline" size={19} color={theme.primary} />
+              </Pressable>
+              <Pressable onPress={() => { remove(detail.id); setDetailId(null); flash('طرح درس حذف شد.'); }} accessibilityRole="button" accessibilityLabel="حذف طرح درس"
+                style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="trash-outline" size={19} color={theme.danger} />
+              </Pressable>
+            </View>
+            <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: insets.bottom + 44 }}>
+              {!!msg && <T size={12.5} weight="700" color={theme.primary} style={{ marginBottom: 8 }}>{msg}</T>}
+              <Row gap={7} style={{ flexWrap: 'wrap', marginBottom: 4 }}>
+                <Pill label={detail.kind} color={theme.accent} bg={theme.accent + '18'} />
+                <Pill label={`پایهٔ ${detail.grade}`} color={theme.primary} bg={theme.primarySoft} />
+                <Pill label={detail.subject} color={theme.primary} bg={theme.primarySoft} />
+                {!!detail.topic && <Pill label={detail.topic} color={theme.success} bg={theme.success + '18'} />}
+                <Pill label={shortDateLabel(detail.dateKey)} color={theme.muted} bg={theme.cardAlt} />
+              </Row>
+              <View style={{ height: 6 }} />
+              <PlanBody body={detail.body} headingColor={theme.primary} />
+              <Row gap={8} style={{ marginTop: 22 }}>
+                <Button label="کپی متن" icon="copy-outline" variant="soft" onPress={() => void copyPlan(detail)} style={{ flex: 1 }} />
+                <Button label="اشتراک" icon="share-social-outline" variant="soft" onPress={() => void sharePlan(detail)} style={{ flex: 1 }} />
+              </Row>
+              <Row gap={8} style={{ marginTop: 8 }}>
+                <Button label="ذخیره Word" icon="document-text-outline" variant="soft" disabled={!!exportBusy} onPress={() => void exportPlan(detail, 'docx')} style={{ flex: 1 }} />
+                <Button label="ذخیره PDF" icon="document-outline" variant="soft" disabled={!!exportBusy} onPress={() => void exportPlan(detail, 'pdf')} style={{ flex: 1 }} />
+              </Row>
+              <View style={{ marginTop: 8 }}>
+                <Button label="ویرایش طرح درس" icon="pencil-outline" onPress={() => { const p = detail; setDetailId(null); openEdit(p); }} />
+              </View>
+            </ScrollView>
+          </View>
+        )}
+      </Modal>
+
       <Sheet visible={open} onClose={() => setOpen(false)} title={form.id ? 'ویرایش طرح درس' : 'طرح درس جدید'}>
         <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>نوع طرح</T>
         <SelectRow options={KINDS.map((k) => ({ label: k, value: k }))} value={form.kind} onChange={(v) => setForm({ ...form, kind: v as LessonPlanKind })} />

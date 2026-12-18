@@ -11,6 +11,7 @@ import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
 import { T, Card, Row, useTheme, useLayout, SectionHeader, StatTile, Pill, EmptyState } from '../../components/ui';
 import { useStore } from '../../lib/store';
+import { primaryGradient } from '../../lib/theme';
 import { toFa, todayKeyJ, todayJalali, jalaliWeekDay, shortDateLabel, weekDayNameOfKey } from '../../lib/persian';
 import { pendingTasks, classSummaries } from '../../lib/domain/teacher';
 import { teacherScheduleForDay } from '../../lib/domain/teacherSchedule';
@@ -101,10 +102,10 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         {/* خوشامد شخصی و میان‌بُر اصلی */}
         <LinearGradient
-          colors={[theme.primaryDeep, theme.primary]}
+          colors={primaryGradient(theme)}
           start={{ x: 0.02, y: 0 }}
           end={{ x: 0.98, y: 1 }}
-          style={{ borderRadius: 26, padding: 19, overflow: 'hidden', minHeight: 196 }}
+          style={{ borderRadius: 26, padding: 19, overflow: 'hidden', minHeight: 172 }}
         >
           <View pointerEvents="none" style={{ position: 'absolute', left: -45, top: -58, width: 170, height: 170, borderRadius: 90, backgroundColor: '#FFFFFF12' }} />
           <View pointerEvents="none" style={{ position: 'absolute', right: -44, bottom: -88, width: 200, height: 200, borderRadius: 100, backgroundColor: '#FFFFFF10' }} />
@@ -112,25 +113,14 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
             <View style={{ flex: 1, paddingLeft: 8 }}>
               <Pill label="میزکار امروز" color="#FFFFFF" bg="#FFFFFF24" />
               <T size={23} weight="800" color="#FFFFFF" style={{ marginTop: 12, lineHeight: 34 }}>
-                {greeting}، {firstName} 🌷
+                {greeting}، {firstName}
               </T>
               <T size={12.5} color="#F4F0FF" style={{ marginTop: 2, lineHeight: 21 }}>
-                روزت را با یک نگاه به برنامه و اولویت‌ها شروع کن.
+                برنامهٔ امروز، اولویت‌ها و کلاس‌ها را یک‌جا ببین.
               </T>
             </View>
             <View style={{ width: 52, height: 52, borderRadius: 19, backgroundColor: '#FFFFFF22', borderWidth: 1, borderColor: '#FFFFFF38', alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="sunny-outline" size={27} color="#FFF2C6" />
-            </View>
-          </Row>
-          <Row gap={7} style={{ marginTop: 14, flexWrap: 'wrap' }}>
-            <View style={{ backgroundColor: '#FFFFFF20', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
-              <T size={11.5} weight="700" color="#FFFFFF">{toFa(summaries.length)} کلاس</T>
-            </View>
-            <View style={{ backgroundColor: '#FFFFFF20', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
-              <T size={11.5} weight="700" color="#FFFFFF">{toFa(todaySchedule.length)} زنگ امروز</T>
-            </View>
-            <View style={{ backgroundColor: '#FFFFFF20', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}>
-              <T size={11.5} weight="700" color="#FFFFFF">{toFa(tasks.length)} کار در انتظار</T>
             </View>
           </Row>
           <Pressable onPress={() => goTab(3)} accessibilityRole="button" accessibilityLabel="رفتن به دستیار هوشمند"
@@ -143,11 +133,21 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
 
         {/* شاخص‌های روز: داده‌های واقعی از کلاس‌ها و برنامه */}
         <View ref={tStats as any} collapsable={false} style={{ marginTop: 13 }}>
-          <Row gap={9} style={{ alignItems: 'stretch' }}>
-            <StatTile label="کارهای امروز" value={toFa(tasks.length)} icon="flag-outline" color={theme.warning} foot={tasks.length ? 'در انتظار انجام' : 'روز خلوت و آماده'} style={{ flex: 1, padding: 12 }} />
-            <StatTile label="دانش‌آموزان" value={toFa(studentCount)} icon="people-outline" color={theme.primary} foot={`${toFa(summaries.length)} کلاس ثبت‌شده`} style={{ flex: 1, padding: 12 }} />
-            <StatTile label="زنگ‌های امروز" value={toFa(todaySchedule.length)} icon="time-outline" color={theme.accent} foot={weekDayNameOfKey(today)} style={{ flex: 1, padding: 12 }} />
-          </Row>
+          {width < 440 ? (
+            <View style={{ gap: 9 }}>
+              <Row gap={9} style={{ alignItems: 'stretch' }}>
+                <StatTile label="کارهای امروز" value={toFa(tasks.length)} icon="flag-outline" color={theme.warning} foot={tasks.length ? 'در انتظار انجام' : 'روز خلوت و آماده'} style={{ flex: 1, padding: 12 }} />
+                <StatTile label="دانش‌آموزان" value={toFa(studentCount)} icon="people-outline" color={theme.primary} foot={`${toFa(summaries.length)} کلاس ثبت‌شده`} style={{ flex: 1, padding: 12 }} />
+              </Row>
+              <StatTile compact label="زنگ‌های امروز" value={toFa(todaySchedule.length)} icon="time-outline" color={theme.accent} foot={weekDayNameOfKey(today)} style={{ width: '100%' }} />
+            </View>
+          ) : (
+            <Row gap={9} style={{ alignItems: 'stretch' }}>
+              <StatTile label="کارهای امروز" value={toFa(tasks.length)} icon="flag-outline" color={theme.warning} foot={tasks.length ? 'در انتظار انجام' : 'روز خلوت و آماده'} style={{ flex: 1, padding: 12 }} />
+              <StatTile label="دانش‌آموزان" value={toFa(studentCount)} icon="people-outline" color={theme.primary} foot={`${toFa(summaries.length)} کلاس ثبت‌شده`} style={{ flex: 1, padding: 12 }} />
+              <StatTile label="زنگ‌های امروز" value={toFa(todaySchedule.length)} icon="time-outline" color={theme.accent} foot={weekDayNameOfKey(today)} style={{ flex: 1, padding: 12 }} />
+            </Row>
+          )}
         </View>
 
         {/* شروع سریع؛ ابزارهای پرتکرار در بالای صفحه */}

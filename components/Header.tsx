@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Pressable, StatusBar } from 'react-native';
+import { View, Pressable, StatusBar, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '../lib/icons';
@@ -11,6 +11,9 @@ import { R, primaryGradient } from '../lib/theme';
 export function Header({ title, subtitle, onBack, right, help, hideSearch, helpLabel }: { title: string; subtitle?: string; onBack?: () => void; right?: React.ReactNode; help?: string; hideSearch?: boolean; helpLabel?: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const compact = width < 390;
+  const actionSize = compact ? 40 : 46;
   const nav = useNav();
   const tSearch = useTourTarget('search');
   const tMenu = useTourTarget('menu');
@@ -34,6 +37,7 @@ export function Header({ title, subtitle, onBack, right, help, hideSearch, helpL
             <Pressable
               onPress={onBack}
               hitSlop={12}
+              accessibilityRole="button"
               accessibilityLabel="بازگشت"
               style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.20)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' }}
             >
@@ -41,32 +45,34 @@ export function Header({ title, subtitle, onBack, right, help, hideSearch, helpL
             </Pressable>
           )}
           <View style={{ flex: 1 }}>
-            <T size={22} weight="800" color="#fff" numberOfLines={1} style={{ lineHeight: 34 }}>{title}</T>
+            <T size={compact ? 18 : 22} weight="800" color="#fff" numberOfLines={1} style={{ lineHeight: compact ? 28 : 34 }}>{title}</T>
             {subtitle ? <T size={12.5} color="rgba(255,255,255,0.86)" numberOfLines={1} style={{ marginTop: 1 }}>{subtitle}</T> : null}
           </View>
         </Row>
 
-        <Row gap={10}>
+        <Row gap={compact ? 6 : 10}>
           {right}
           {nav?.openSearch && !hideSearch && (
             <Pressable
               ref={tSearch as any}
               onPress={nav.openSearch}
               hitSlop={16}
+              accessibilityRole="button"
               accessibilityLabel="جست‌وجوی سراسری"
-              style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
+              style={{ width: actionSize, height: actionSize, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
             >
-              <Ionicons name="search" size={24} color="#fff" />
+              <Ionicons name="search" size={compact ? 21 : 24} color="#fff" />
             </Pressable>
           )}
           {help !== undefined && nav?.openHelp && (
             <Pressable
               onPress={() => nav.openHelp!(help || undefined)}
               hitSlop={16}
+              accessibilityRole="button"
               accessibilityLabel={helpLabel || 'راهنمای برنامه'}
-              style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
+              style={{ width: actionSize, height: actionSize, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
             >
-              <Ionicons name="help-circle-outline" size={24} color="#fff" />
+              <Ionicons name="help-circle-outline" size={compact ? 21 : 24} color="#fff" />
             </Pressable>
           )}
           {nav?.openMenu && (
@@ -74,10 +80,11 @@ export function Header({ title, subtitle, onBack, right, help, hideSearch, helpL
               ref={tMenu as any}
               onPress={nav.openMenu}
               hitSlop={16}
+              accessibilityRole="button"
               accessibilityLabel="باز کردن منو"
-              style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
+              style={{ width: actionSize, height: actionSize, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
             >
-              <Ionicons name="menu" size={25} color="#fff" />
+              <Ionicons name="menu" size={compact ? 22 : 25} color="#fff" />
             </Pressable>
           )}
         </Row>

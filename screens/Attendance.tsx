@@ -2,6 +2,7 @@ import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { View, ScrollView, Pressable, Platform, Linking, FlatList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../lib/icons';
+import { primaryActionColor } from '../lib/theme';
 import { useTourTarget } from '../components/tour/registry';
 import { Header } from '../components/Header';
 import { T, Card, Row, Button, Sheet, useTheme, useLayout, SelectRow } from '../components/ui';
@@ -193,7 +194,7 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
 
             <Pressable ref={tVoice} collapsable={false} accessibilityRole="button" accessibilityLabel="ثبت غیبت با صدا" onPress={openVoice} style={{ marginBottom: 12 }}>
               <Row gap={10} style={{ backgroundColor: theme.primarySoft, borderRadius: 14, padding: 12 }}>
-                <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="mic" size={22} color="#fff" /></View>
+                <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: primaryActionColor(theme), alignItems: 'center', justifyContent: 'center' }}><Ionicons name="mic" size={22} color="#fff" /></View>
                 <View style={{ flex: 1 }}><T weight="700" color={theme.primary}>ثبت غیبت با صدا</T><T size={12} color={theme.subtext}>نام دانش‌آموز را بگویید تا بدون جستجو ثبت شود</T></View>
                 <Ionicons name="chevron-back" size={20} color={theme.primary} />
               </Row>
@@ -465,7 +466,7 @@ function ManualSearch({ students, onPick, theme }: { students: { id: string; nam
       </View>
       {q.length > 0 && res.map((s) => (
         <Pressable key={s.id} onPress={() => { onPick(s); setQ(''); }}>
-          <Card style={{ marginTop: 8 }}><Row style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T weight="600">{s.name}</T><T size={11.5} color={theme.muted}>{s.className}</T></View><View style={{ backgroundColor: theme.primary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 }}><T size={12} weight="700" color="#fff">ثبت</T></View></Row></Card>
+          <Card style={{ marginTop: 8 }}><Row style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T weight="600">{s.name}</T><T size={11.5} color={theme.muted}>{s.className}</T></View><View style={{ backgroundColor: primaryActionColor(theme), paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10 }}><T size={12} weight="700" color="#fff">ثبت</T></View></Row></Card>
         </Pressable>
       ))}
     </View>

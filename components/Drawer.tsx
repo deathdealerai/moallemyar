@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Pressable, Modal, ScrollView, StyleSheet, Animated, Platform } from 'react-native';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Stagger } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../lib/icons';
 import { T, useTheme, Button, Card, Row } from './ui';
+import { primaryGradient } from '../lib/theme';
 import { SortableList } from './SortableList';
 import { useStore } from '../lib/store';
 import { avatarSource } from '../lib/avatars';
@@ -31,14 +33,12 @@ const MORE_ITEMS: DrawerItem[] = [
   { label: 'طرح درس', icon: 'school-outline', action: { kind: 'screen', name: 'LessonPlans' } },
   { label: 'آزمون‌ساز و بانک سؤال', icon: 'help-circle-outline', action: { kind: 'screen', name: 'ExamBuilder' } },
   { label: 'برنامهٔ هفتگی من (معلم)', icon: 'calendar-outline', action: { kind: 'screen', name: 'TeacherSchedule' } },
-  { label: 'برنامهٔ کلاسی مدرسه (نمای مدیر)', icon: 'grid-outline', action: { kind: 'screen', name: 'Schedule' } },
   { label: 'آزمون‌های برنامه‌ریزی‌شده', icon: 'calendar-number-outline', action: { kind: 'screen', name: 'Exams' } },
   { label: 'کتابخانه منابع', icon: 'library-outline', action: { kind: 'screen', name: 'Library' } },
   { label: 'ارتباط با والدین', icon: 'chatbubbles-outline', action: { kind: 'screen', name: 'ParentComm' } },
   { label: 'برنامه‌ریز شخصی', icon: 'flag-outline', action: { kind: 'screen', name: 'Planner' } },
   { label: 'تقویم آموزشی', icon: 'calendar-outline', action: { kind: 'screen', name: 'Calendar' } },
   { label: 'پرونده حرفه‌ای', icon: 'trending-up-outline', action: { kind: 'screen', name: 'Growth' } },
-  { label: 'بایگانی اسناد', icon: 'folder-outline', action: { kind: 'screen', name: 'Documents' } },
   { label: 'گزارش‌ها', icon: 'analytics-outline', action: { kind: 'screen', name: 'Reports' } },
   { label: 'پیام به والدین', icon: 'mail-outline', action: { kind: 'screen', name: 'Sms' } },
   { label: 'ملاقات با والدین', icon: 'people-outline', action: { kind: 'screen', name: 'Meetings' } },
@@ -48,7 +48,7 @@ const MORE_ITEMS: DrawerItem[] = [
 
 const ROW_HEIGHT = 62;
 
-export function Drawer({ visible, onClose, onTab, onScreen }: { visible: boolean; onClose: () => void; onTab: (i: number) => void; onScreen: (name: string) => void }) {
+export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScreen }: { visible: boolean; onClose: () => void; onTab: (i: number) => void; onScreen: (name: string) => void; activeTab?: number; activeScreen?: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { data, update } = useStore();
@@ -87,22 +87,25 @@ export function Drawer({ visible, onClose, onTab, onScreen }: { visible: boolean
 
   const reorder = (labels: string[]) => update((d) => ({ ...d, moduleOrder: labels }));
   const resetOrder = () => { update((d) => ({ ...d, moduleOrder: undefined })); setOrderOpen(false); };
+  const isActive = (action: DrawerAction) => action.kind === 'tab'
+    ? !activeScreen && activeTab === action.index
+    : activeScreen === action.name;
 
   const renderRow = (it: DrawerItem, _i: number, st: { dragging: boolean }) => (
     <View
       style={{
         flexDirection: 'row-reverse', alignItems: 'center', gap: 12,
         height: ROW_HEIGHT - 6, paddingHorizontal: 12, borderRadius: 14,
-        backgroundColor: st.dragging ? theme.primarySoft : theme.card,
-        borderWidth: st.dragging ? 1.5 : 1,
-        borderColor: st.dragging ? theme.primary : 'transparent',
+        backgroundColor: st.dragging || isActive(it.action) ? theme.primarySoft : theme.card,
+        borderWidth: st.dragging || isActive(it.action) ? 1.5 : 1,
+        borderColor: st.dragging || isActive(it.action) ? theme.primary : 'transparent',
         shadowColor: '#000', shadowOpacity: st.dragging ? 0.16 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
       }}
     >
       <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={it.icon as any} size={20} color={theme.primary} />
       </View>
-      <T weight="600" size={15} style={{ flex: 1 }} numberOfLines={1}>{it.label}</T>
+      <T weight={isActive(it.action) ? '800' : '600'} size={15} color={isActive(it.action) ? theme.primary : theme.text} style={{ flex: 1 }} numberOfLines={1}>{it.label}</T>
       <Ionicons name="reorder-three-outline" size={20} color={theme.muted} />
     </View>
   );
@@ -120,7 +123,12 @@ export function Drawer({ visible, onClose, onTab, onScreen }: { visible: boolean
             opacity: slide,
           }}
         >
-          <View style={{ backgroundColor: theme.primary, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 22, borderBottomLeftRadius: 24 }}>
+          <LinearGradient
+            colors={primaryGradient(theme)}
+            start={{ x: 1, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 22, borderBottomLeftRadius: 24, overflow: 'hidden' }}
+          >
             <View style={{ alignItems: 'center', justifyContent: 'center', width: '100%' }}>
               <Image
                 source={require('../assets/logo-transparent.png')}
@@ -137,18 +145,29 @@ export function Drawer({ visible, onClose, onTab, onScreen }: { visible: boolean
                 <T size={13} color="rgba(255,255,255,0.85)" style={{ marginTop: 2 }}>{(data.profile.schools && data.profile.schools[0]) || data.profile.school || data.profile.teachingGrades || 'معلم'}</T>
               </View>
             </View>
-          </View>
+          </LinearGradient>
           <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 20 }} scrollEnabled={!orderOpen}>
             <View ref={tMain} collapsable={false} style={{ marginBottom: 10 }}>
               <T size={12} weight="800" color={theme.muted} style={{ marginBottom: 6, marginTop: 6, paddingHorizontal: 6 }}>منوی اصلی</T>
               {MAIN_ITEMS.map((it, ii) => (
                 <Stagger key={it.label} index={ii} step={22} offset={10}>
-                  <Pressable onPress={() => run(it.action)} style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 12, borderRadius: 14, marginBottom: 4, backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: 'transparent' })}>
+                  <Pressable
+                    onPress={() => run(it.action)}
+                    accessibilityRole="button"
+                    accessibilityLabel={it.label}
+                    accessibilityState={{ selected: isActive(it.action) }}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 12,
+                      borderRadius: 14, marginBottom: 4,
+                      backgroundColor: isActive(it.action) ? theme.primarySoft : pressed ? theme.cardAlt : theme.card,
+                      borderWidth: 1, borderColor: isActive(it.action) ? theme.primary + '55' : 'transparent',
+                    })}
+                  >
                     <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                       <Ionicons name={it.icon as any} size={20} color={theme.primary} />
                     </View>
-                    <T weight="600" size={15} style={{ flex: 1 }}>{it.label}</T>
-                    <Ionicons name="chevron-back" size={18} color={theme.muted} />
+                    <T weight={isActive(it.action) ? '800' : '600'} size={15} color={isActive(it.action) ? theme.primary : theme.text} style={{ flex: 1 }}>{it.label}</T>
+                    <Ionicons name="chevron-back" size={18} color={isActive(it.action) ? theme.primary : theme.muted} />
                   </Pressable>
                 </Stagger>
               ))}
@@ -185,7 +204,12 @@ export function Drawer({ visible, onClose, onTab, onScreen }: { visible: boolean
             </View>
           </ScrollView>
         </Animated.View>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }} onPress={onClose} />
+        <Pressable
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' }}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="بستن منو"
+        />
       </View>
 
       {orderOpen && (

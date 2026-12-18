@@ -8,15 +8,17 @@
  * • خروجی با هوش مصنوعی واقعی و آنلاین (بدون کلید — سرویس Pollinations) و به‌شکل جریانی (streaming)
  * • حالت خالی تمیز وسط‌چین؛ باکس ورودی پایین صفحه، بالای نوار آیکون‌ها
  * • خطاها صادقانه اعلام می‌شوند (+ «تلاش مجدد» و «پاسخ آفلاین محدود»)
- * • پس از «تأیید این خروجی»، دکمه‌های «افزودن به طرح درس / بانک سؤال / امتحانات / بایگانی» ظاهر می‌شود
+ * • پس از «تأیید این خروجی»، دکمه‌های «افزودن به طرح درس / بانک سؤال / امتحانات» ظاهر می‌شود
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, TextInput, ActivityIndicator, Image, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
+import { primaryActionColor } from '../../lib/theme';
 import { SvgXml } from 'react-native-svg';
 import { Header } from '../../components/Header';
 import { T, Row, useTheme, useLayout, Pill } from '../../components/ui';
+import { ImageLightbox } from '../../components/ImageLightbox';
 import { useStore, uid } from '../../lib/store';
 import { parseNumberedQuestions } from '../../lib/domain/teacher';
 import { todayKeyJ, toFa } from '../../lib/persian';
@@ -44,6 +46,7 @@ import { inferRequestMode } from '../../lib/teacher/requestIntent';
 import { copyText } from '../../lib/clipboard';
 import { shareText } from '../../lib/share';
 import { useTourTarget } from '../../components/tour/registry';
+import { loadAiChat, saveAiChat, aiChatHistory } from '../../lib/aiChat';
 
 type ChatMsg = {
   id: string;
@@ -79,6 +82,7 @@ export function AiAssistant() {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState('');
   const [imageMode, setImageMode] = useState(false);
+  const [lightboxUri, setLightboxUri] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [transferBusy, setTransferBusy] = useState(false);
   const [imgBusy, setImgBusy] = useState(false);
@@ -120,6 +124,29 @@ export function AiAssistant() {
     const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 90);
     return () => clearTimeout(t);
   }, [messages.length]);
+
+  /* ماندگاری گفت‌وگو: عوض‌شدن تب یا بستن برنامه دیگر چت‌های قبلی را پاک نمی‌کند */
+  const chatHydratedRef = useRef(false);
+  const messagesRef = useRef<ChatMsg[]>([]);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
+  useEffect(() => {
+    let alive = true;
+    void loadAiChat<ChatMsg>().then((loaded) => {
+      if (!alive) return;
+      // اگر کاربر در همین لحظه پیامی فرستاده باشد، چیزی را بازنویسی نمی‌کنیم
+      if (loaded.length && messagesRef.current.length === 0) {
+        setMessages(loaded);
+        historyRef.current = aiChatHistory(loaded);
+      }
+      chatHydratedRef.current = true;
+    });
+    return () => { alive = false; };
+  }, []);
+  useEffect(() => {
+    if (!chatHydratedRef.current) return;
+    const t = setTimeout(() => { void saveAiChat(messages); }, 500);
+    return () => clearTimeout(t);
+  }, [messages]);
 
   // کلیدهای مشترک همهٔ کاربران (تعبیه‌شده در نسخه یا فهرست زنده) — بی‌صدا و بدون وقفه
   useEffect(() => {
@@ -228,7 +255,7 @@ export function AiAssistant() {
     ]);
     try {
       if (isInfographicRequest(req)) {
-        const infographic = await buildInfographicContent(req, { correction: feedback || undefined });
+        const infographic = await buildInfographicContent(req, { correction: feedback || undefined, apiKeys: pool, groqKeys: groqPool });
         setMessages((m) => m.map((x) => (x.id === mid ? {
           ...x,
           status: 'done' as const,
@@ -239,8 +266,8 @@ export function AiAssistant() {
         return;
       }
 
-      const expanded = await expandImagePromptDetailed(req, { correction: feedback || undefined });
-      if (expanded.source === 'fallback' && !canUseFallbackImagePrompt(req)) throw new ImagePromptUnavailableError();
+      const expanded = await expandImagePromptDetailed(req, { correction: feedback || undefined, apiKeys: pool, groqKeys: groqPool });
+      if (expanded.source === 'fallback' && !canUseFallbackImagePrompt(req)) throw new ImagePromptUnavailableError(expanded.remoteCode);
       const img = await generateTeachingImage(expanded.prompt);
       setMessages((m) => m.map((x) => (x.id === mid ? {
         ...x,
@@ -476,19 +503,6 @@ export function AiAssistant() {
     flash('به «آزمون‌ساز (امتحانات)» اضافه شد ✓');
   };
 
-  const addToDocs = (text: string, prompt: string) => {
-    const meta = metaFromPrompt(prompt);
-    update((d) => ({
-      ...d,
-      documents: [{
-        id: uid(), title: (meta?.topic || prompt.slice(0, 50) || 'خروجی دستیار هوشمند'), category: 'دستیار هوشمند', updated: todayKeyJ(),
-        summary: prompt.slice(0, 90), url: '',
-        sections: [{ id: uid(), title: 'متن کامل', body: text }],
-      }, ...(d.documents || [])],
-    }));
-    flash('در «بایگانی اسناد» ذخیره شد ✓');
-  };
-
   const addToPlanner = (text: string, prompt: string) => {
     update((d) => ({
       ...d,
@@ -538,7 +552,7 @@ export function AiAssistant() {
               ) : (
                 <Row gap={8}>
                   <Pressable onPress={() => runAction(m, a, i)} accessibilityLabel="اجرای فرمان"
-                    style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                    style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
                     <Ionicons name="play" size={13} color="#fff" /><T size={11.5} weight="800" color="#fff">اجرا ✓</T>
                   </Pressable>
                   <Pressable onPress={() => setActionState((s) => ({ ...s, [key]: { status: 'canceled' } }))} accessibilityLabel="انصراف از فرمان"
@@ -632,7 +646,6 @@ export function AiAssistant() {
     const imageOutput = m.kind === 'image' || !!m.image || !!m.infographic;
     const quizLike = /آزمون|امتحان|سؤال|سوال|تستی|چهارگزینه/.test(prompt);
     const lessonLike = /طرح درس|برنامهٔ تدریس|سناریو|درس‌نامه|تدریس|کاربرگ|محتوا/.test(prompt);
-    const docLike = /نامه|پیام|اطلاعیه|والدین|ولی|گزارش|بایگانی/.test(prompt);
     const planLike = /برنامه|کارهای|اقدام|تحلیل|برنامه‌ریزی/.test(prompt);
     if (m.rejected) return (
       <View ref={tActions as any} collapsable={false} style={{ gap: 9, marginTop: 6, backgroundColor: theme.danger + '0D', borderColor: theme.danger + '45', borderWidth: 1, borderRadius: 15, padding: 12 }}>
@@ -701,19 +714,11 @@ export function AiAssistant() {
                 </Pressable>
               </>
             )}
-            {docLike && (
-              <Pressable onPress={() => addToDocs(text, prompt)} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
-                <Ionicons name="archive-outline" size={14} color={theme.primary} /><T size={11.5} weight="700" color={theme.primary}>ذخیره در بایگانی اسناد</T>
-              </Pressable>
-            )}
             {planLike && (
               <Pressable onPress={() => addToPlanner(text, prompt)} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
                 <Ionicons name="list-outline" size={14} color={theme.primary} /><T size={11.5} weight="700" color={theme.primary}>افزودن به کارهای من</T>
               </Pressable>
             )}
-            <Pressable onPress={() => addToDocs(text, prompt)} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
-              <Ionicons name="archive-outline" size={14} color={theme.accent} /><T size={11.5} weight="700" color={theme.accent}>ذخیره در بایگانی</T>
-            </Pressable>
           </View>
         )}
       </View>
@@ -730,7 +735,7 @@ export function AiAssistant() {
             <Row gap={9}>
               {m.errorCode === 'key' ? (
                 <>
-                  <Pressable onPress={() => setShowEngine(true)} accessibilityLabel="ویرایش کلید" style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                  <Pressable onPress={() => setShowEngine(true)} accessibilityLabel="ویرایش کلید" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
                     <Ionicons name="key-outline" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">ویرایش یا حذف کلید</T>
                   </Pressable>
                   <Pressable onPress={() => { setMessages((prev) => prev.filter((x) => x.id !== m.id)); runAssistant(m.prompt || '', true, inferRequestMode(m.prompt || '') === 'voice'); }} accessibilityLabel="ادامه بدون کلید" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
@@ -739,7 +744,7 @@ export function AiAssistant() {
                 </>
               ) : (
                 <>
-                  <Pressable onPress={() => retry(m)} accessibilityLabel="تلاش مجدد" style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                  <Pressable onPress={() => retry(m)} accessibilityLabel="تلاش مجدد" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
                     <Ionicons name="refresh" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">تلاش مجدد</T>
                   </Pressable>
                   {m.kind !== 'image' && (
@@ -790,23 +795,45 @@ export function AiAssistant() {
                 </Row>
               </View>
             )}
-            {!!m.image && (
-              <View style={{ gap: 7, marginTop: 3 }}>
-                <View ref={(node) => { visualRefs.current[m.id] = node; }} collapsable={false}
-                  style={{ width: '100%', height: 230, borderRadius: 13, overflow: 'hidden', backgroundColor: theme.cardAlt }}>
-                  <Image source={{ uri: m.image.uri }} resizeMode="cover" accessibilityLabel="تصویر ساخته‌شده"
-                    style={{ width: '100%', height: '100%' }} />
-                </View>
-                <Row gap={6}>
-                  <Pill label={imageEngineLabelFa(m.image.engine)} color={theme.accent} bg={theme.accent + '1A'} />
-                  <Pressable onPress={() => transferVisualOutput(m, 'save')} accessibilityLabel="ذخیره یا دانلود تصویر PNG" disabled={transferBusy}
-                    style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, flexDirection: 'row-reverse', gap: 5, alignItems: 'center', opacity: transferBusy ? 0.6 : 1 }}>
-                    {transferBusy ? <ActivityIndicator size="small" color={theme.subtext} /> : <Ionicons name="download-outline" size={13} color={theme.subtext} />}
-                    <T size={11} weight="700" color={theme.subtext}>ذخیره / دانلود PNG</T>
-                  </Pressable>
-                </Row>
-              </View>
-            )}
+                {!!m.image && (
+                  <View style={{ gap: 7, marginTop: 3 }}>
+                    {m.image.uri ? (
+                      <Pressable
+                        onPress={() => m.image?.uri && setLightboxUri(m.image.uri)}
+                        accessibilityRole="button"
+                        accessibilityLabel="نمایش تمام‌صفحهٔ تصویر ساخته‌شده"
+                        style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1, borderRadius: 13, cursor: 'pointer' as any })}
+                      >
+                        <View ref={(node) => { visualRefs.current[m.id] = node; }} collapsable={false}
+                          style={{ width: '100%', height: 230, borderRadius: 13, overflow: 'hidden', backgroundColor: theme.cardAlt }}>
+                          <Image source={{ uri: m.image.uri }} resizeMode="cover" accessibilityLabel="تصویر ساخته‌شده"
+                            style={{ width: '100%', height: '100%' }} />
+                        </View>
+                        <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 8, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 5, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                          <Ionicons name="expand-outline" size={13} color="#FFFFFF" />
+                          <T size={10.5} weight="700" color="#FFFFFF">تمام‌صفحه</T>
+                        </View>
+                      </Pressable>
+                    ) : (
+                      /* تصویر base64 برای ایمنی حجم ذخیره نشد؛ متن و پیوست‌های دیگر پابرجا می‌مانند */
+                      <View accessibilityLabel="تصویر قبلی ذخیره نشده است"
+                        style={{ width: '100%', height: 96, borderRadius: 13, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 16 }}>
+                        <Ionicons name="image-outline" size={26} color={theme.muted} />
+                        <T size={11.5} color={theme.muted} center style={{ lineHeight: 19 }}>تصویر این پیام برای کاهش حجم ذخیره نشد؛ اگر لازمش داری دوباره بساز.</T>
+                      </View>
+                    )}
+                    <Row gap={6}>
+                      <Pill label={imageEngineLabelFa(m.image.engine)} color={theme.accent} bg={theme.accent + '1A'} />
+                      {!!m.image.uri && (
+                        <Pressable onPress={() => transferVisualOutput(m, 'save')} accessibilityLabel="ذخیره یا دانلود تصویر PNG" disabled={transferBusy}
+                          style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, flexDirection: 'row-reverse', gap: 5, alignItems: 'center', opacity: transferBusy ? 0.6 : 1 }}>
+                          {transferBusy ? <ActivityIndicator size="small" color={theme.subtext} /> : <Ionicons name="download-outline" size={13} color={theme.subtext} />}
+                          <T size={11} weight="700" color={theme.subtext}>ذخیره / دانلود PNG</T>
+                        </Pressable>
+                      )}
+                    </Row>
+                  </View>
+                )}
             {m.status === 'pending' && <T size={11} color={theme.muted}>▍</T>}
             {m.status === 'done' && m.engine === 'gemini' && <Row gap={5}><Pill label="Google Gemini" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
             {m.status === 'done' && m.engine === 'groq' && <Row gap={5}><Pill label="Groq — موتور پشتیبان" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
@@ -864,7 +891,7 @@ export function AiAssistant() {
             style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 11, paddingVertical: 9, color: theme.text, fontSize: 12.5, textAlign: 'left' }}
           />
           <Row gap={8}>
-            <Pressable onPress={saveKey} accessibilityLabel="افزودن کلید" style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+            <Pressable onPress={saveKey} accessibilityLabel="افزودن کلید" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
               <Ionicons name="add-circle-outline" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">افزودن کلید</T>
             </Pressable>
             <Pressable onPress={rechargeAll} accessibilityLabel="شارژ مجدد همه" style={{ backgroundColor: theme.success + '18', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
@@ -917,7 +944,7 @@ export function AiAssistant() {
           </View>
           {messages.map((m) => (
             m.role === 'user' ? (
-              <View key={m.id} style={{ alignSelf: 'flex-start', backgroundColor: theme.primary, borderRadius: 17, borderBottomRightRadius: 5, padding: 11, maxWidth: '86%', marginBottom: 14 }}>
+              <View key={m.id} style={{ alignSelf: 'flex-start', backgroundColor: primaryActionColor(theme), borderRadius: 17, borderBottomRightRadius: 5, padding: 11, maxWidth: '86%', marginBottom: 14 }}>
                 <T size={13} color="#fff" style={{ lineHeight: 23, textAlign: 'right' }}>{m.text}</T>
               </View>
             ) : renderAssistant(m)
@@ -958,12 +985,15 @@ export function AiAssistant() {
               <Ionicons name={listening ? 'stop-circle-outline' : 'mic-outline'} size={20} color={listening ? '#fff' : theme.primary} />
             </Pressable>
             <Pressable onPress={send} accessibilityLabel={imageMode ? 'ساخت تصویر از درخواست' : 'ارسال درخواست'} hitSlop={6}
-              style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' }}>
+              style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: primaryActionColor(theme), alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name={imageMode ? 'image' : 'send'} size={18} color="#fff" />
             </Pressable>
           </View>
         </View>
       </View>
+
+      {/* نمای تمام‌صفحهٔ تصویر ساخته‌شده — با یک لمس باز و بسته می‌شود */}
+      <ImageLightbox uri={lightboxUri} onClose={() => setLightboxUri(null)} />
     </View>
   );
 }

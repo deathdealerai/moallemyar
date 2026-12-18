@@ -25,14 +25,12 @@ export function MoreTeacher({ navigate }: { navigate: (n: string, p?: any) => vo
 
   const items = [
     { icon: 'person-outline', title: 'پروفایل معلم', subtitle: 'اطلاعات شخصی، مدارس، پایه‌ها و دروس تدریسی', screen: 'Profile' },
-    { icon: 'calendar-outline', title: 'برنامهٔ هفتگی من (معلم)', subtitle: 'برنامهٔ شخصی روزها و زنگ‌ها؛ مستقل از برنامهٔ کلاس‌های مدرسه', screen: 'TeacherSchedule' },
-    { icon: 'grid-outline', title: 'برنامهٔ کلاسی مدرسه (نمای مدیر)', subtitle: 'جدول هر کلاس و زنگ‌های آن؛ جدا از برنامهٔ شخصی معلم', screen: 'Schedule' },
+    { icon: 'calendar-outline', title: 'برنامهٔ هفتگی من (معلم)', subtitle: 'برنامهٔ شخصی روزها و زنگ‌های تدریس', screen: 'TeacherSchedule' },
     { icon: 'library-outline', title: 'کتابخانه منابع', subtitle: 'کتاب درسی، راهنمای معلم، کاربرگ، نمونه سؤال و محتوای آموزشی', screen: 'Library' },
     { icon: 'chatbubbles-outline', title: 'ارتباط با والدین', subtitle: 'پیام هوشمند، اطلاعیه، دعوت جلسه و سوابق ارتباطات (فقط برای معلم)', screen: 'ParentComm' },
     { icon: 'calendar-outline', title: 'برنامه‌ریز شخصی', subtitle: 'تقویم شمسی، رویدادها، یادآورها، جلسات و اهداف شخصی', screen: 'Planner' },
     { icon: 'calendar-outline', title: 'تقویم آموزشی', subtitle: 'امتحانات، مناسبت‌ها، تعطیلات و گزارش روز', screen: 'Calendar' },
     { icon: 'trending-up-outline', title: 'پرونده حرفه‌ای', subtitle: 'رزومه، سوابق، گواهی‌ها، پژوهش و آمادگی رتبه‌بندی', screen: 'Growth' },
-    { icon: 'folder-outline', title: 'بایگانی اسناد', subtitle: 'اسناد شخصی و آموزشی، گزارش‌ها و فایل‌های تولیدشده', screen: 'Documents' },
     { icon: 'analytics-outline', title: 'گزارش‌ها', subtitle: 'عملکرد کلاس و دانش‌آموز، حضور، تکالیف، آزمون و مباحث نیازمند تقویت', screen: 'Reports' },
     { icon: 'settings-outline', title: 'تنظیمات و پشتیبانی', subtitle: 'اعلان‌ها، پشتیبان‌گیری، حریم خصوصی، راهنما و بازیابی اطلاعات', screen: 'Settings' },
     { icon: 'information-circle-outline', title: 'درباره ما', subtitle: 'پدیدآورندهٔ معلم‌یار، مدارک تحصیلی و راه‌های ارتباطی', screen: 'About' },
@@ -42,7 +40,7 @@ export function MoreTeacher({ navigate }: { navigate: (n: string, p?: any) => vo
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="بیشتر" subtitle={data.profile?.teacherName || 'معلم‌یار'} />
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
-        <SectionHeader icon="apps-outline" title="همهٔ بخش‌های معلم‌یار" subtitle="کتابخانه، ارتباط با والدین، برنامه‌ریز، پرونده، بایگانی، گزارش‌ها و تنظیمات" />
+        <SectionHeader icon="apps-outline" title="همهٔ بخش‌های معلم‌یار" subtitle="کتابخانه، ارتباط با والدین، برنامه‌ریز، پرونده، گزارش‌ها و تنظیمات" />
         <View ref={tList as any} collapsable={false}>
         {items.map((it) => (
           <Card key={it.title} style={{ marginBottom: 10, paddingVertical: 12 }} onPress={() => navigate(it.screen)} accessibilityLabel={it.title}>

@@ -2,11 +2,12 @@
  * جست‌وجوی سراسری — نسخهٔ دقیق (پاسخ به ایراد «امتحان را می‌زنم چیزی پیدا نمی‌کند»).
  *
  * دو لایه نتیجه دارد:
- *   ۱) «بخش‌ها»: هر ۲۱ صفحه با مترادف‌ها ایندکس شده است (امتحان = آزمون =
+ *   ۱) «بخش‌ها»: همهٔ صفحه‌های معلم با مترادف‌ها ایندکس شده است (امتحان = آزمون =
  *      ارزشیابی، مالی = حسابداری = درآمد/هزینه …). یک ضربه، همان صفحه را باز می‌کند.
- *   ۲) «داده‌ها»: دانش‌آموز و کلاس، امتحان، برنامهٔ درسی، جلسه با اولیا، کارها،
- *      تکالیف، طرح درس، سؤال، رویداد، سند، قالب پیام و مستند پروندهٔ حرفه‌ای.
- * اعداد فارسی/عربی و شکل‌های ی/ک یکسان می‌شوند تا «۱۲۳» و «123» یکی باشند.
+ *   ۲) «داده‌ها»: دانش‌آموز و کلاس، امتحان، جلسه با اولیا، کارها،
+ *      تکالیف، طرح درس، سؤال، رویداد، قالب پیام و مستند پروندهٔ حرفه‌ای.
+ * اعداد فارسی/عربی و شکل‌های ی/ک یکسان می‌شوند تا «۱۲۳» و «123» یکی باشند؛
+ * نیم‌فاصله، بدون فاصله و غلط‌های تایپی رایج هم تحمل می‌شوند.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -15,7 +16,7 @@ import { useStore } from '../lib/store';
 import { useTheme } from './kit/hooks';
 import { T } from './kit/typography';
 import { toFa } from '../lib/persian';
-import { matchPages, normalizeFa, PageEntry, SearchTarget } from '../lib/searchIndex';
+import { matchPages, matchFields, normalizeFa, PageEntry, SearchTarget } from '../lib/searchIndex';
 
 export type { SearchTarget };
 
@@ -51,7 +52,7 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
     if (needle.length < 2) return [];
     const out: Hit[] = [];
     const has = (...parts: (string | number | undefined | null)[]) =>
-      parts.some((p) => p != null && String(p).length > 0 && normalizeFa(String(p)).includes(needle));
+      matchFields(parts.filter((p) => p != null).map(String), q);
     const push = (h: Hit) => {
       if (out.length < 60) out.push(h);
     };
@@ -72,13 +73,6 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
     (data.exams || []).forEach((e) => {
       if (has(e.subject, e.className, e.type, e.date, e.year, 'امتحان', 'آزمون') && (has(e.subject, e.className, e.type, e.date) || normalizeFa('امتحان').startsWith(needle) || normalizeFa('آزمون').includes(needle))) {
         push({ id: `ex-${e.id}`, kind: 'امتحان', title: `${e.subject} — ${e.className}`, sub: [e.date, e.time, e.type].filter(Boolean).join(' · '), icon: 'document-text-outline', color: theme.success, target: { screen: 'Exams' } });
-      }
-    });
-
-    // — برنامهٔ کلاسی (در‌وس و دبیر) —
-    (data.schedule || []).forEach((it: any) => {
-      if (has(it.subject, it.className, it.teacher, it.room)) {
-        push({ id: `sc-${it.id}`, kind: 'برنامهٔ کلاسی', title: it.subject || 'درس', sub: [it.className, it.teacher].filter(Boolean).join(' · '), icon: 'calendar-number-outline', color: theme.primary, target: { screen: 'Schedule' } });
       }
     });
 
@@ -103,17 +97,6 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
       }
     });
 
-    // — اسناد و لینک‌ها و پیام‌ها —
-    (data.documents || []).forEach((d: any) => {
-      if (has(d.title, d.category, d.summary)) {
-        push({ id: `dc-${d.id}`, kind: 'سند', title: d.title, sub: [d.category, d.updated].filter(Boolean).join(' · '), icon: 'folder-open-outline', color: theme.primary, target: { screen: 'Documents' } });
-        (d.sections || []).forEach((sec: any) => {
-          if (has(sec.title, sec.body)) {
-            push({ id: `ds-${sec.id}`, kind: 'بخش سند', title: sec.title, sub: d.title, icon: 'document-outline', color: theme.muted, target: { screen: 'Documents' } });
-          }
-        });
-      }
-    });
     (data.sms || []).forEach((s) => {
       if (has(s.title, s.body)) {
         push({ id: `sm-${s.id}`, kind: 'قالب پیام', title: s.title, sub: (s.body || '').slice(0, 60), icon: 'chatbox-ellipses-outline', color: theme.success, target: { screen: 'Sms' } });

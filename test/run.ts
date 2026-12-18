@@ -9,7 +9,7 @@ import { toJalali, toGregorian, toEn, jalaliKey, todayKeyJ } from '../lib/persia
 import { alarmDate, upcomingAlarms } from '../lib/alarmMath';
 import { filterYear, inYear } from '../lib/yearFilter';
 import { parseHash, toHash, TAB_COUNT } from '../lib/router';
-import { matchPages, normalizeFa, PAGES } from '../lib/searchIndex';
+import { matchPages, matchFields, normalizeFa, PAGES } from '../lib/searchIndex';
 import { TOUR_STEPS, GUIDES, TOUR_SECTIONS } from '../lib/tour';
 import { studentAttendanceHistory } from '../lib/domain/attendance';
 import { migrate } from '../lib/model/migrate';
@@ -32,6 +32,8 @@ import {
   clampTeacherPeriodCount, teacherScheduleSessionCount,
 } from '../lib/domain/teacherSchedule';
 import { quickActionRows } from '../lib/domain/homeLayout';
+import { THEME_BY_AVATAR, primaryGradient } from '../lib/theme';
+import { sanitizeAiChatForSave, aiChatHistory, AI_CHAT_KEY, AI_CHAT_MAX_MESSAGES, AI_CHAT_MAX_CHARS } from '../lib/aiChat';
 import { parseTime, formatTime, resolveTime } from '../lib/domain/time';
 import { compareVersions, isNewerVersion, parseUpdateInfo, shouldAnnounce } from '../lib/domain/versions';
 import { readFileSync } from 'node:fs';
@@ -61,7 +63,7 @@ import {
   markGroqKeyLimit, markGroqKeyBad, resetGroqKeyStates, isGroqKeyEligible, groqKeyState,
 } from '../lib/teacher/groqKey';
 import { envKeyList, sharedKeys, refreshSharedKeys, resetSharedKeyFeed, parseManifestText } from '../lib/teacher/keyFeed';
-import { generateTeachingImage, expandImagePrompt, expandImagePromptDetailed, buildPollinationsUrl, imageEngineLabelFa, IMAGE_PROXY_URL, isImageRequest, isInfographicRequest, extractImageSubject, canUseFallbackImagePrompt, requestedImageFormat } from '../lib/teacher/imageGen';
+import { generateTeachingImage, expandImagePrompt, expandImagePromptDetailed, buildPollinationsUrl, imageEngineLabelFa, IMAGE_PROXY_URL, isImageRequest, isInfographicRequest, extractImageSubject, canUseFallbackImagePrompt, requestedImageFormat, ImagePromptUnavailableError } from '../lib/teacher/imageGen';
 import { lessonPlanDocument, teacherExamDocument, educationalDocumentHtml, escapeEducationalHtml } from '../lib/teacher/educationalDocuments';
 import { makeEducationalDocx } from '../lib/teacher/educationalDocx';
 import { Packer } from 'docx';
@@ -918,13 +920,68 @@ test('جست‌وجو: مترادف‌های بخش‌های اصلی درست �
     ['گزارش', 'reports'], ['تحلیل عملکرد', 'reports'],
     ['پشتیبان', 'settings'], ['بکاپ', 'settings'],
     ['دانش آموز', 'people'],
-    ['زنگ', 'schedule'], ['برنامه هفتگی من', 'teacherschedule'], ['برنامه معلم', 'teacherschedule'], ['تقویم', 'calendar'],
-    ['برنامه‌ریز', 'planner'], ['بایگانی', 'documents'], ['پروفایل', 'profile'],
+    ['زنگ', 'teacherschedule'], ['برنامه هفتگی من', 'teacherschedule'], ['برنامه معلم', 'teacherschedule'], ['تقویم', 'calendar'],
+    ['برنامه‌ریز', 'planner'], ['پروفایل', 'profile'],
   ];
   cases.forEach(([q, key]) => {
     const keys = matchPages(q).map((r) => r.page.key);
     assert.ok(keys.includes(key), `${q} → ${keys.join(',')}`);
   });
+});
+
+test('جست‌وجوی فارسی: بدون فاصله، جمع بدون نیم‌فاصله، شکل عربی و غلط تایپی تحمل می‌شود', () => {
+  assert.ok(matchPages('دفترنمرات').map((r) => r.page.key).includes('gradebook'), 'جست‌وجوی بدون فاصله');
+  assert.ok(matchPages('كتابخانه').map((r) => r.page.key).includes('library'), 'شکل عربی ک');
+  assert.ok(matchPages('کتابها').map((r) => r.page.key).includes('library'), 'جمع بدون نیم‌فاصله');
+  assert.ok(matchPages('امتحنات').map((r) => r.page.key).includes('exams'), 'غلط تایپی امتحانات');
+  assert.ok(matchPages('اطلاعیه والدین').length > 0, 'عبارت چندکلمه‌ای');
+  assert.equal(normalizeFa('آزمون'), normalizeFa('ازمون'), 'شکل محاوره‌ای آ/ا');
+  assert.equal(normalizeFa('كتاب'), normalizeFa('کتاب'), 'ی/ك عربی');
+  assert.equal(normalizeFa('اطلاعات\u200cها'), normalizeFa('اطلاعات ها'), 'نیم‌فاصله و تتول');
+  // matchFields برای «داده‌ها» در جست‌وجوی سراسری
+  assert.ok(matchFields(['مریم رضایی'], 'رضايي'), 'ی عربی در داده‌ها');
+  assert.ok(matchFields(['دفتر نمرات کلاس ۷'], 'دفترنمرات'), 'بدون فاصله در داده‌ها');
+  assert.ok(matchFields(['ریاضی هشتم'], 'هشتم ریاضی'), 'چندکلمه‌ای پراکنده در فیلدها');
+  assert.ok(!matchFields(['ریاضی'], 'علوم'), 'مطابقت نادرست نباید رد شود');
+});
+
+test('اسناد و برنامهٔ کلاسی مدرسه از رابط حذف شده و دادهٔ اسناد پاک می‌شود', () => {
+  const files = [
+    'App.tsx', 'components/Drawer.tsx', 'screens/teacher/EdTools.tsx', 'screens/teacher/MoreTeacher.tsx',
+    'components/GlobalSearch.tsx', 'lib/router.ts', 'lib/searchIndex.ts', 'lib/tour.ts',
+    'screens/teacher/MyClass.tsx', 'screens/teacher/AiAssistant.tsx',
+  ];
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8');
+    assert.ok(!src.includes("'Documents'"), `${f} هنوز Documents دارد`);
+    assert.ok(!src.includes("'Schedule'"), `${f} هنوز Schedule دارد`);
+    assert.ok(!src.includes('بایگانی'), `${f} هنوز بایگانی دارد`);
+  }
+  assert.ok(!existsSync('screens/Documents.tsx'), 'فایل صفحهٔ اسناد حذف نشده');
+  assert.ok(!existsSync('screens/Schedule.tsx'), 'فایل برنامهٔ کلاسی حذف نشده');
+  // پاک‌سازی غیرقابل‌بازگشت: مهاجرت همیشه اسناد را خالی می‌کند و کلید ذخیره‌شده در بارگذاری پاک می‌شود
+  const migrated = migrate({ classes: [], documents: [{ id: 'x', title: 'سند قدیمی' }] } as any);
+  assert.deepEqual(migrated.documents, [], 'مهاجرت باید اسناد را پاک کند');
+  const provider = readFileSync('lib/store/provider.tsx', 'utf8');
+  assert.ok(provider.includes("removeKey(sectionKey('documents'))"), 'پاک‌سازی کلید اسناد در بارگذاری نیست');
+});
+
+test('دستیار محلی: خروجی‌های فارسی بخش‌های تخصصی تازه دارند و به بایگانی حذف‌شده اشاره نمی‌کنند', () => {
+  const lesson = generateTeacherAI('برای پایهٔ پنجم علوم دربارهٔ آب ۳۰ دقیقه طرح درس بده', 'lesson', {});
+  assert.ok(lesson.body.includes('متناسب‌سازی و پشتیبانی دانش‌آموزان'), 'متناسب‌سازی ندارد');
+  assert.ok(lesson.body.includes('پرسش‌های کلیدی برای هدایت یادگیری'), 'پرسش کلیدی ندارد');
+  assert.ok(lesson.body.includes('وسایل و منابع لازم'), 'وسایل ندارد');
+  const quiz = generateTeacherAI('آزمون ۵ سؤالی ریاضی', 'quiz', {});
+  assert.ok(quiz.body.includes('شیوهٔ تصحیح و بازخورد'), 'تصحیح و بازخورد ندارد');
+  const poster = generateTeacherAI('پوستر صرفه‌جویی در آب بساز', 'content', {});
+  assert.ok(poster.body.includes('فضای سفید کافی'), 'ساختار پوستر کامل نیست');
+  const writing = generateTeacherAI('گزارش عملکرد کلاس بنویس', 'writing', {});
+  assert.ok(writing.body.includes('داده‌های تکمیلی سند'), 'داده‌های تکمیلی سند ندارد');
+  assert.ok(!writing.nextSteps.join(' ').includes('بایگانی'), 'به بایگانی حذف‌شده اشاره می‌کند');
+  const parent = generateTeacherAI('به ولی مریم بگو تکالیف را انجام نداده', 'parent', {});
+  assert.ok(parent.body.includes('گام ساده برای خانه'), 'گام خانه ندارد');
+  const analysis = generateTeacherAI('افت تحصیلی کلاس را تحلیل کن', 'analysis', {});
+  assert.ok(analysis.body.includes('شاخص سنجش پیشرفت'), 'شاخص پیشرفت ندارد');
 });
 
 test('جست‌وجو: یکسان‌سازی ی/ک، نیم‌فاصله و اعداد فارسی', () => {
@@ -949,7 +1006,7 @@ const KNOWN_TOUR_TARGETS = [
   'home-stats', 'home-tasks', 'home-classes', 'home-quick',
   'classes-list', 'people-toolbar', 'people-list',
   'edtools-grid', 'ai-modes', 'ai-form', 'ai-actions',
-  'gradebook-main', 'exambuilder-main', 'schedule-grid',
+  'gradebook-main', 'exambuilder-main',
   'settings-backup', 'more-list',
   'att-class', 'att-voice', 'att-counts', 'att-quick', 'att-report',
   'plan-stats', 'plan-filter', 'plan-fab', 'plan-share',
@@ -1904,7 +1961,6 @@ test('دستیار ۰٫۵: صفحهٔ دستیار چت‌باکس است — خ
   assert.ok(src.includes('افزودن به طرح درس'));
   assert.ok(src.includes('افزودن به بانک سؤال'));
   assert.ok(src.includes('افزودن به امتحانات'));
-  assert.ok(src.includes('ذخیره در بایگانی'));
   assert.ok(src.includes('تأیید این خروجی'));
   assert.ok(!src.includes('AI_MODES'), 'فرم/چیپ‌های قدیمی حذف نشده');
   assert.ok(!src.includes('EXAMPLES'), 'نمونه‌های قدیمی حذف نشده');
@@ -2188,6 +2244,182 @@ test('پرامپت تصویر: موضوع صریحاً حفظ می‌شود و f
   assert.equal(canUseFallbackImagePrompt('make a poster about recycling'), true);
   assert.equal(await expandImagePrompt('  '), '');
   (globalThis as any).fetch = orig;
+});
+
+test('پرامپت تصویر: مترجم با کلیدهای در دسترس کار می‌کند و کلید را واقعاً می‌فرستد', async () => {
+  const orig = (globalThis as any).fetch;
+  let postKey = '';
+  let answered = false;
+  const spec = JSON.stringify({
+    subject_fa: 'گردش زمین به دور خورشید',
+    subject_en: 'the Earth orbiting the Sun',
+    format_en: 'illustration',
+    prompt_en: 'A clear educational illustration of the Earth orbiting the Sun with a visible orbital path on a dark space background.',
+  });
+  (globalThis as any).fetch = async (url: any, init: any) => {
+    if (String(url).includes('generateContent')) {
+      postKey = String(init?.headers?.['x-goog-api-key'] || '');
+      answered = true;
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: spec }] } }] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ models: [{ name: 'models/gemini-flash-lite-latest' }] }), { status: 200 });
+  };
+  let expanded: any;
+  try {
+    expanded = await expandImagePromptDetailed('تصویر گردش زمین به دور خورشید', { apiKeys: ['AIzaTESTKEYFORUNIT1234'], groqKeys: [] });
+  } finally {
+    (globalThis as any).fetch = orig;
+    clearGeminiModel();
+  }
+  assert.ok(answered, 'با کلید در دسترس باید به موتور کلیددار برود نه فقط موتور بدون کلید');
+  assert.equal(postKey, 'AIzaTESTKEYFORUNIT1234', 'کلید کاربر به مترجم تصویر داده نشد');
+  assert.equal(expanded.source, 'ai');
+  assert.equal(expanded.remoteCode, undefined);
+});
+
+test('پرامپت تصویر: پاسخ ناقص مدل یک بار با دستور اصلاحی تازه می‌شود', async () => {
+  const orig = (globalThis as any).fetch;
+  let calls = 0;
+  (globalThis as any).fetch = async (_url: any, init: any) => {
+    calls++;
+    const body = JSON.parse(init.body);
+    const content = calls === 1
+      ? JSON.stringify({ subject_fa: 'یک سیب قرمز', subject_en: 'a red apple', prompt_en: 'too short' })
+      : JSON.stringify({
+        subject_fa: 'یک سیب قرمز',
+        subject_en: 'a red apple',
+        format_en: 'illustration',
+        prompt_en: 'A clear educational illustration of a red apple resting on a wooden table, bright colors and simple shapes.',
+      });
+    if (calls === 2) assert.ok(String(body.messages.at(-1).content).includes('rejected by validation'), 'دلیل رد به تلاش اصلاحی نرسید');
+    return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+  };
+  let expanded: any;
+  try {
+    expanded = await expandImagePromptDetailed('یک سیب قرمز بکش');
+  } finally {
+    (globalThis as any).fetch = orig;
+  }
+  assert.equal(calls, 2, 'باید دقیقاً یک تلاش اصلاحی انجام شود');
+  assert.equal(expanded.source, 'ai');
+  assert.ok(expanded.prompt.includes('a red apple'));
+});
+
+test('دستیار ۰٫۶: خطای گذرا با یک تلاش دیگر جبران می‌شود و سهمیه بی‌صدا تکرار نمی‌شود', async () => {
+  const orig = (globalThis as any).fetch;
+  let calls = 0;
+  (globalThis as any).fetch = async () => {
+    calls++;
+    if (calls === 1) return new Response('bad gateway', { status: 500 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'سلام' } }] }), { status: 200 });
+  };
+  const r = await askRemoteAI([{ role: 'user', content: 'سلام' }]);
+  assert.ok(r.ok && r.text === 'سلام', `تلاش دوم نیامد: ${JSON.stringify(r)}`);
+  assert.equal(calls, 2, 'باید دقیقاً یک تلاش تکراری برود');
+
+  let limitCalls = 0;
+  (globalThis as any).fetch = async () => {
+    limitCalls++;
+    return new Response('pay', { status: 402, headers: { 'Retry-After': '30' } });
+  };
+  const r2 = await askRemoteAI([{ role: 'user', content: 'سلام' }]);
+  (globalThis as any).fetch = orig;
+  assert.ok(!r2.ok && r2.code === 'limit', 'سهمیه باید صادقانه اعلام شود');
+  assert.equal(limitCalls, 1, 'سهمیه نباید بی‌صدا تکرار شود');
+});
+
+test('دستیار ۰٫۶: موتور بدون کلید با نام رسمی مدل فعلی می‌رود نه alias شکسته', async () => {
+  const orig = (globalThis as any).fetch;
+  let posted: any = null;
+  (globalThis as any).fetch = async (_url: any, init: any) => {
+    posted = JSON.parse(init.body);
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200 });
+  };
+  await askRemoteAI([{ role: 'user', content: 'x' }]);
+  (globalThis as any).fetch = orig;
+  assert.equal(posted?.model, 'openai-fast', 'نام مدل باید از /models باشد تا به مسیر کلاسیکِ شکسته نرود');
+});
+
+test('خطای تصویر: پیام صادقانه بر اساس علت (سهمیه/کلید/شبکه/سرویس/ابهام) انتخاب می‌شود', () => {
+  assert.ok(new ImagePromptUnavailableError('limit').message.includes('سهمیه'), 'پیام سهمیه ندارد');
+  assert.ok(new ImagePromptUnavailableError('key').message.includes('کلید'), 'پیام کلید ندارد');
+  assert.ok(new ImagePromptUnavailableError('network').message.includes('اینترنت'), 'پیام قطع شبکه ندارد');
+  assert.ok(new ImagePromptUnavailableError('unknown').message.includes('پاسخ معتبر نداد'), 'پیام خرابی سرویس ندارد');
+  assert.ok(!new ImagePromptUnavailableError('unknown').message.includes('اینترنت را بررسی'), 'خرابی سرویس را نباید به اینترنت نسبت داد');
+  assert.equal(
+    new ImagePromptUnavailableError().message,
+    'نتوانستم درخواست فارسی را با اطمینان به دستور تصویر تبدیل کنم. برای جلوگیری از تصویر نامرتبط، چیزی نساختم؛ اینترنت را بررسی کن و دوباره تلاش کن.',
+  );
+});
+
+test('تصویر و اینفوگرافیک: کلیدهای در دسترس از صفحهٔ دستیار به مترجم پرامپت داده می‌شود', () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  const forwards = (src.match(/apiKeys: pool, groqKeys: groqPool/g) || []).length;
+  assert.ok(forwards >= 2, `کلیدها فقط به ${forwards} مسیر داده شده است`);
+});
+
+test('تصویر ساخته‌شده: با لمس باز می‌شود و نمای تمام‌صفحه دارد', () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('<ImageLightbox'), 'نمای تمام‌صفحهٔ تصویر به صفحه وصل نیست');
+  assert.ok(src.includes('setLightboxUri(m.image.uri)'), 'خودِ تصویر فشرده‌نشدنی است');
+  assert.ok(src.includes('نمایش تمام‌صفحهٔ تصویر ساخته‌شده'), 'هدف لمس برای دسترس‌پذیری برچسب ندارد');
+  const lb = readFileSync('components/ImageLightbox.tsx', 'utf8');
+  assert.ok(lb.includes('resizeMode="contain"'), 'تصویر باید کامل و بدون برش نمایش یابد');
+  assert.ok(lb.includes('بستن نمای تمام‌صفحهٔ تصویر'), 'راهکار بستن دسترس‌پذیر نیست');
+  assert.ok(lb.includes("'Escape'"), 'بستن با کلید Escape در وب پشتیبانی نمی‌شود');
+});
+
+test('دستیار: گفت‌وگوی قبلی با عوض‌شدن تب یا بستن برنامه پاک نمی‌شود', () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('loadAiChat'), 'گفت‌وگوی ذخیره‌شده بارگذاری نمی‌شود');
+  assert.ok(src.includes('saveAiChat'), 'گفت‌وگو روی دستگاه ذخیره نمی‌شود');
+  assert.ok(src.includes('aiChatHistory'), 'تاریخچهٔ مدل از روی چت قبلی بازسازی نمی‌شود');
+  const lib = readFileSync('lib/aiChat.ts', 'utf8');
+  assert.ok(lib.includes(`'${AI_CHAT_KEY}'`), 'کلید ذخیرهٔ گفت‌وگو ندارد');
+});
+
+test('دستیار: ذخیرهٔ گفت‌وگو سقف تعداد و حجم دارد و پیام نیمه‌کاره صادقانه تمام می‌شود', () => {
+  const many = Array.from({ length: 200 }, (_, i) => ({ id: `m${i}`, role: (i % 2 ? 'assistant' : 'user') as 'user' | 'assistant', text: `پیام شماره ${i}` }));
+  const cut = sanitizeAiChatForSave(many);
+  assert.equal(cut.length, AI_CHAT_MAX_MESSAGES, 'سقف تعداد پیام رعایت نشد');
+  assert.equal(cut[cut.length - 1].id, 'm199', 'جدیدترین پیام نباید حذف شود');
+
+  const huge = 'A'.repeat(AI_CHAT_MAX_CHARS + 50_000);
+  const stripped = sanitizeAiChatForSave([
+    { id: 'old', role: 'assistant', text: 'تصویر قدیمی', image: { uri: `data:image/jpeg;base64,${huge}`, engine: 'cloudflare' } },
+    { id: 'new', role: 'assistant', text: 'تصویر تازه', image: { uri: 'https://image.pollinations.ai/prompt/x', engine: 'pollinations' } },
+  ]);
+  assert.equal(stripped[0].image?.uri, '', 'تصویر base64 قدیمی برای سقف حجم باید حذف شود');
+  assert.equal(stripped[1].image?.uri, 'https://image.pollinations.ai/prompt/x', 'پیوند وب نباید حذف شود');
+  assert.ok(JSON.stringify(stripped).length <= AI_CHAT_MAX_CHARS, 'سقف حجم ذخیره رعایت نشد');
+
+  const pending = sanitizeAiChatForSave([{ id: 'p', role: 'assistant', text: '', status: 'pending' }]);
+  assert.equal(pending[0].status, 'error', 'پیام نیمه‌کاره باید پس از بارگذاری صادقانه «ناتمام» شود');
+  assert.ok(pending[0].text.length > 0, 'متن جایگزین پیام نیمه‌کاره خالی است');
+
+  const history = aiChatHistory([
+    { role: 'user', text: 'سؤال', status: 'done' },
+    { role: 'assistant', text: 'پاسخ', status: 'done' },
+    { role: 'assistant', text: 'خطا', status: 'error' },
+    { role: 'assistant', text: 'در حال ساخت', status: 'pending' },
+  ]);
+  assert.deepEqual(history.map((h) => h.content), ['سؤال', 'پاسخ'], 'پاسخ خطا/نیمه‌کاره نباید به مدل داده شود');
+});
+
+test('طرح درس: انتخاب یک طرح، نمای کاملِ تمام متن را باز می‌کند نه فقط فرم پیش‌نویس', () => {
+  const src = readFileSync('screens/teacher/LessonPlans.tsx', 'utf8');
+  assert.ok(src.includes('setDetailId(p.id)'), 'کارت طرح به نمای کامل وصل نیست');
+  assert.ok(src.includes('visible={!!detail}'), 'نمای کامل طرح درس پیاده نشده');
+  assert.ok(src.includes('<PlanBody'), 'متن کامل طرح درس نمایش داده نمی‌شود');
+  assert.ok(src.includes('selectable'), 'متن طرح درس برای کپی بخشی انتخاب‌پذیر نیست');
+  assert.ok(src.includes('بستن نمای طرح درس'), 'راهکار بستن نمای کامل دسترس‌پذیر نیست');
+  // قسمت‌های لازم باید حفظ شده باشند
+  assert.ok(src.includes('تولید هوشمند'), 'دکمهٔ تولید پیش‌نویس حذف شده');
+  assert.ok(src.includes('EducationalImportSheet'), 'ورود طرح درس از فایل حذف شده');
+  assert.ok(src.includes('exportPlan'), 'خروجی Word/PDF حذف شده');
+  assert.ok(src.includes('<FAB'), 'دکمهٔ طرح درس جدید حذف شده');
+  assert.ok(src.includes('copyPlan') && src.includes('sharePlan'), 'کپی/اشتراک حذف شده');
+  assert.ok(src.includes('openEdit'), 'ویرایش طرح درس حذف شده');
 });
 
 test('اینفوگرافیک هفت خان رستم: هفت خان واقعی با عنوان‌های فارسیِ خوانا ساخته می‌شود', async () => {
@@ -2560,6 +2792,22 @@ test('کارت‌های شروع سریع: در موبایل عنوان/شرح �
   assert.ok(src.includes('numberOfLines={2}'), 'عنوان‌های بلند امکان رفتن به سطر دوم ندارند');
   assert.ok(src.includes('minWidth: 0') && src.includes('flexShrink: 0'), 'متن/آیکون قواعد فشردگی صریح ندارند');
   assert.ok(src.includes('quickActionRows(quick, width)'), 'چیدمان واکنش‌گرا از عرض واقعی صفحه استفاده نمی‌کند');
+});
+
+test('گرادیان کنش اصلی در همهٔ تم‌های معلم متن سفید خوانا نگه می‌دارد', () => {
+  const luminance = (hex: string) => {
+    const channels = hex.slice(1).match(/.{2}/g)!.map((part) => parseInt(part, 16) / 255);
+    const linear = channels.map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+  };
+  for (const [avatar, pair] of Object.entries(THEME_BY_AVATAR)) {
+    for (const theme of [pair.light, pair.dark]) {
+      for (const color of primaryGradient(theme)) {
+        const contrast = 1.05 / (luminance(color) + 0.05);
+        assert.ok(contrast >= 4.5, `${avatar}: کنتراست ${color} به ${contrast.toFixed(2)} رسیده است`);
+      }
+    }
+  }
 });
 
 void (async () => {

@@ -7,7 +7,7 @@ import React from 'react';
 import { View, Pressable, TextInput, ScrollView, Modal, StyleSheet, Animated, Platform, ViewStyle, StyleProp } from 'react-native';
 import { Ionicons } from '../../lib/icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { R, cardShadow, primaryGradient } from '../../lib/theme';
+import { R, primaryGradient, contrastSafeColor } from '../../lib/theme';
 import { useTheme, useLayout } from './hooks';
 import { T } from './typography';
 import { Row } from './layout';
@@ -21,11 +21,12 @@ export function SearchField({ value, onChangeText, placeholder = 'جستجو…'
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
+        accessibilityLabel={placeholder}
         placeholderTextColor={theme.muted}
         style={{ flex: 1, fontFamily: 'VazirmatnMedium', fontSize: 14, color: theme.text, textAlign: 'right', writingDirection: 'rtl', paddingVertical: 0 }}
       />
       {value ? (
-        <Pressable onPress={() => onChangeText('')} hitSlop={8}>
+        <Pressable onPress={() => onChangeText('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="پاک کردن جست‌وجو">
           <Ionicons name="close-circle" size={17} color={theme.muted} />
         </Pressable>
       ) : null}
@@ -39,7 +40,7 @@ export function Button({ label, onPress, icon, variant = 'primary', style, disab
   const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: Platform.OS !== 'web', speed: 40, bounciness: 5 }).start();
   const map: Record<string, { fg: string; bg?: string; border?: string }> = {
     primary: { fg: '#fff' },
-    danger: { fg: '#fff', bg: theme.danger },
+    danger: { fg: '#fff', bg: contrastSafeColor(theme.danger) },
     soft: { fg: theme.primary, bg: theme.primarySoft },
     ghost: { fg: theme.primary, bg: 'transparent', border: theme.border },
   };
@@ -94,6 +95,8 @@ export function Field({ label, value, onChangeText, placeholder, multiline, keyb
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
+        accessibilityLabel={label}
+        accessibilityHint={hint}
         placeholderTextColor={theme.muted}
         multiline={multiline}
         keyboardType={keyboardType}
@@ -151,6 +154,7 @@ export function FAB({ onPress, icon = 'add', bottom = 24, label = 'افزودن'
         onPressIn={() => to(0.92)}
         onPressOut={() => to(1)}
         onPress={onPress}
+        accessibilityRole="button"
         accessibilityLabel={label}
         style={{ width: SIZE, height: SIZE, borderRadius: RADIUS, overflow: 'hidden' }}
       >
@@ -174,7 +178,14 @@ export function SelectRow({ options, value, onChange }: { options: { label: stri
       {options.map((o) => {
         const active = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} style={{ paddingHorizontal: 16, paddingVertical: 9, borderRadius: 12, backgroundColor: active ? theme.primary : theme.card, borderWidth: 1, borderColor: active ? theme.primary : theme.border }}>
+          <Pressable
+            key={o.value}
+            onPress={() => onChange(o.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={o.label}
+            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 12, backgroundColor: active ? contrastSafeColor(theme.primary) : theme.card, borderWidth: 1, borderColor: active ? contrastSafeColor(theme.primary) : theme.border }}
+          >
             <T weight="600" size={14} color={active ? '#fff' : theme.subtext}>{o.label}</T>
           </Pressable>
         );
@@ -189,7 +200,13 @@ export function Dropdown({ options, value, onChange, placeholder, title }: { opt
   const current = options.find((o) => o.value === value);
   return (
     <View style={{ marginBottom: 12 }}>
-      <Pressable onPress={() => setOpen(true)} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14 }}>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={current?.label || placeholder || 'انتخاب کنید'}
+        accessibilityState={{ expanded: open }}
+        style={{ minHeight: 48, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12 }}
+      >
         <T weight="700" size={15} color={current ? theme.text : theme.muted}>{current ? current.label : (placeholder || 'انتخاب کنید')}</T>
         <Ionicons name="chevron-down" size={20} color={theme.muted} />
       </Pressable>
@@ -201,7 +218,14 @@ export function Dropdown({ options, value, onChange, placeholder, title }: { opt
               {options.map((o) => {
                 const active = o.value === value;
                 return (
-                  <Pressable key={o.value} onPress={() => { onChange(o.value); setOpen(false); }} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 14, backgroundColor: active ? theme.primarySoft : 'transparent', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }}>
+                  <Pressable
+                    key={o.value}
+                    onPress={() => { onChange(o.value); setOpen(false); }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={o.label}
+                    style={{ minHeight: 48, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 12, backgroundColor: active ? theme.primarySoft : 'transparent', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }}
+                  >
                     <T weight={active ? '800' : '500'} size={15} color={active ? theme.primary : theme.text}>{o.label}</T>
                     {active && <Ionicons name="checkmark-circle" size={20} color={theme.primary} />}
                   </Pressable>

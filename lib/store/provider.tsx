@@ -11,7 +11,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { AppState, Platform, useColorScheme } from 'react-native';
 import { runAutoBackup } from '../autoBackup';
-import { loadJSON, onStorageError, saveJSON, storageUsage, flushWrites, StorageError } from '../storage';
+import { loadJSON, onStorageError, saveJSON, storageUsage, flushWrites, StorageError, removeKey } from '../storage';
 import { Theme, themeForAvatar } from '../theme';
 import type { DataShape } from '../model/types';
 import { seed } from '../model/seed';
@@ -25,6 +25,7 @@ import {
   writeAllSections,
   writeAllSectionsNow,
   writeChangedSections,
+  sectionKey,
 } from './persistence';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -107,6 +108,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             await writeAllSections(fresh);
           }
         }
+        // ⚠ حذف قابلیت «اسناد»: کلید ذخیره‌شدهٔ documents برای همیشه پاک می‌شود
+        await removeKey(sectionKey('documents'));
         const tm = await loadJSON<ThemeMode>(THEME_KEY, 'system');
         setThemeModeState(tm);
         const fs = await loadJSON<FontScale>(FONT_KEY, 'normal');

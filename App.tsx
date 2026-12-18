@@ -4,7 +4,7 @@
  * © ۱۴۰۵ — کلیه حقوق محفوظ است.
  */
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { View, Pressable, Platform, Animated, BackHandler } from 'react-native';
+import { View, Pressable, Platform, Animated, BackHandler, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,7 +27,6 @@ import { toFa } from './lib/persian';
 import { Drawer } from './components/Drawer';
 import { T, useLayout, Sheet, Button } from './components/ui';
 import { Attendance } from './screens/Attendance';
-import { Schedule } from './screens/Schedule';
 import { TeacherSchedule } from './screens/teacher/TeacherSchedule';
 import { Planner } from './screens/Planner';
 import { Calendar } from './screens/Calendar';
@@ -51,7 +50,7 @@ import { ExamBuilder } from './screens/teacher/ExamBuilder';
 import { Profile } from './screens/teacher/Profile';
 import { About } from './screens/teacher/About';
 import { People } from './screens/People';
-import { Documents } from './screens/Documents';
+
 import { FadeSlide, PressableScale, useHaptics } from './components/motion';
 import { InstallBanner } from './components/InstallBanner';
 import { Splash } from './components/Splash';
@@ -73,19 +72,27 @@ type StackEntry = { name: string; params?: any };
 /** دکمهٔ تب پایین — هر تب هدف نورافکن آموزش بخشی خودش را دارد (tab-0 … tab-4) */
 function TabItem({ index, item, active, theme, onPress, haptics }: { index: number; item: (typeof TABS)[number]; active: boolean; theme: any; onPress: () => void; haptics: (k: any) => void }) {
   const targetRef = useTourTarget(`tab-${index}`);
+  const { width } = useWindowDimensions();
+  const compact = width < 390;
+  const displayLabel = compact
+    ? (index === 1 ? 'کلاس‌ها' : index === 2 ? 'ابزارها' : index === 3 ? 'دستیار' : item.label)
+    : item.label;
   return (
     <Pressable
       ref={targetRef as any}
       onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
       accessibilityLabel={item.label}
-      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 5 }}
+      style={{ flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, minHeight: 48 }}
     >
       <Animated.View
         style={{
+          width: '100%',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 3,
-          paddingHorizontal: 10,
+          gap: compact ? 2 : 3,
+          paddingHorizontal: compact ? 2 : 10,
           paddingVertical: 5,
           borderRadius: 16,
           backgroundColor: active ? theme.primarySoft : 'transparent',
@@ -93,7 +100,7 @@ function TabItem({ index, item, active, theme, onPress, haptics }: { index: numb
         }}
       >
         <Ionicons name={(active ? item.icon : item.iconOff) as any} size={21} color={active ? theme.primary : theme.muted} />
-        <T size={item.label.length > 10 ? 10 : 11.5} weight={active ? '800' : '500'} color={active ? theme.primary : theme.muted} numberOfLines={1}>{item.label}</T>
+        <T size={displayLabel.length > 10 ? 10 : compact ? 10.5 : 11.5} weight={active ? '800' : '500'} color={active ? theme.primary : theme.muted} numberOfLines={1} style={{ maxWidth: '100%' }}>{displayLabel}</T>
       </Animated.View>
     </Pressable>
   );
@@ -242,12 +249,10 @@ function Shell() {
   const renderDetail = () => {
     switch (top.name) {
       case 'Exams': return <Exams onBack={goBack} />;
-      case 'Schedule': return <Schedule onBack={goBack} />;
       case 'TeacherSchedule': return <TeacherSchedule onBack={goBack} />;
       case 'Meetings': return <Meetings onBack={goBack} />;
       case 'Sms': return <Sms onBack={goBack} />;
       case 'People': return <People onBack={goBack} navigate={navigate} initialClassId={top.params?.classId} focusStudentId={top.params?.studentId} />;
-      case 'Documents': return <Documents onBack={goBack} />;
       case 'Settings': return <Settings onBack={goBack} onStartTour={() => startGuide('intro')} />;
       case 'Attendance': return <Attendance onBack={goBack} />;
       case 'Planner': return <Planner onBack={goBack} />;
@@ -296,8 +301,8 @@ function Shell() {
               </View>
             </View>
             {TABS.map((t, i) => (
-              <Pressable key={t.label} onPress={() => { haptics('light'); goTab(i); }} accessibilityRole="button" accessibilityLabel={t.label}
-                style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, marginBottom: 6, backgroundColor: tab === i ? theme.primarySoft : pressed ? theme.cardAlt : 'transparent' })}>
+              <Pressable key={t.label} onPress={() => { haptics('light'); goTab(i); }} accessibilityRole="button" accessibilityLabel={t.label} accessibilityState={{ selected: tab === i }}
+                style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, marginBottom: 6, backgroundColor: tab === i ? theme.primarySoft : pressed ? theme.cardAlt : 'transparent', borderWidth: 1, borderColor: tab === i ? theme.primary + '35' : 'transparent' })}>
                 <Ionicons name={(tab === i ? t.icon : t.iconOff) as any} size={21} color={tab === i ? theme.primary : theme.muted} />
                 <T size={14} weight={tab === i ? '800' : '600'} color={tab === i ? theme.primary : theme.subtext}>{t.label}</T>
               </Pressable>
@@ -316,7 +321,7 @@ function Shell() {
             style={{
               width: barWidth,
               flexDirection: 'row-reverse',
-              backgroundColor: theme.dark ? theme.card : '#FFFFFF',
+              backgroundColor: theme.tabBar,
               borderRadius: 24,
               borderWidth: 1,
               borderColor: theme.border,
@@ -362,7 +367,14 @@ function Shell() {
         <AlarmWatcher />
         <UpdateNotice />
         <InstallBanner bottomOffset={stack.length === 0 ? 62 : 12} />
-        <Drawer visible={menuOpen} onClose={() => setMenuOpen(false)} onTab={goTab} onScreen={navFromMenu} />
+        <Drawer
+          visible={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          onTab={goTab}
+          onScreen={navFromMenu}
+          activeTab={tab}
+          activeScreen={stack.length ? stack[stack.length - 1].name : undefined}
+        />
         <GlobalSearch visible={searchOpen} onClose={() => setSearchOpen(false)} onOpen={onSearchPick} />
         <Onboarding
           visible={tourOpen}

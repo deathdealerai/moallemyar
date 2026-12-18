@@ -7,6 +7,7 @@ import React, { useMemo, useState } from 'react';
 import { View, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
+import { primaryActionColor } from '../../lib/theme';
 import { Header } from '../../components/Header';
 import { T, Card, Row, useTheme, useLayout, SectionHeader, SearchField, Pill, EmptyState } from '../../components/ui';
 import { useStore } from '../../lib/store';
@@ -40,7 +41,7 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
     { icon: 'document-text-outline', label: 'دفتر نمرات', screen: 'GradeBook' },
     { icon: 'book-outline', label: 'تکالیف و تحویل', screen: 'Homework' },
     { icon: 'calendar-outline', label: 'برنامه هفتگی من', screen: 'TeacherSchedule' },
-    { icon: 'document-outline', label: 'اسناد و طرح درس‌ها', screen: 'Documents' },
+    { icon: 'document-text-outline', label: 'طرح درس‌ها', screen: 'LessonPlans' },
     { icon: 'people-outline', label: 'پرونده دانش‌آموز', screen: 'People' },
   ];
 
@@ -119,7 +120,7 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
                     );
                   })}
                   <Row gap={8} style={{ marginTop: 12, flexWrap: 'wrap' }}>
-                    <Pressable onPress={() => navigate('GradeBook')} style={{ backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}><T size={12} weight="800" color="#fff">دفتر نمرات</T></Pressable>
+                    <Pressable onPress={() => navigate('GradeBook')} style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}><T size={12} weight="800" color="#fff">دفتر نمرات</T></Pressable>
                     <Pressable onPress={() => navigate('Homework')} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}><T size={12} weight="800" color={theme.primary}>تکالیف</T></Pressable>
                     <Pressable onPress={() => navigate('Attendance')} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}><T size={12} weight="800" color={theme.primary}>حضور و غیاب</T></Pressable>
                   </Row>

@@ -12,6 +12,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Pressable, Modal, TextInput } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { Ionicons } from '../lib/icons';
+import { primaryActionColor } from '../lib/theme';
 import { T, useTheme } from './ui';
 import { toFa } from '../lib/persian';
 import { parseTime, formatTime, resolveTime } from '../lib/domain/time';
@@ -77,7 +78,7 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
     setHour(h); setMinute(m); setMode('hour'); setManual(false); setManualText('');
   }, [visible, value]);
 
-  const accent = theme.primary;
+  const accent = primaryActionColor(theme);
 
   /** اعداد ساعت: نیم‌دایرهٔ بیرونی ۰..۱۱ و درونی ۱۲..۲۳ */
   const hourNumbers = useMemo(() => {
@@ -190,7 +191,7 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
               <Pressable onPress={onClose} hitSlop={8} style={{ paddingHorizontal: 14, paddingVertical: 9 }}>
                 <T size={13} weight="700" color={theme.subtext}>انصراف</T>
               </Pressable>
-              <Pressable onPress={submit} style={{ backgroundColor: theme.primary, borderRadius: 12, paddingHorizontal: 20, paddingVertical: 10 }}>
+              <Pressable onPress={submit} style={{ backgroundColor: primaryActionColor(theme), borderRadius: 12, paddingHorizontal: 20, paddingVertical: 10 }}>
                 <T size={13} weight="800" color="#fff">تأیید</T>
               </Pressable>
             </View>

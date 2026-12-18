@@ -70,7 +70,8 @@ export function parseSseData(line: string): string | null {
  * پرس‌وجوی گفت‌وگومحور به هوش مصنوعی واقعی.
  * با onDelta: پاسخ جریانی (SSE) می‌آید و onDelta با متن تا این لحظه صدا زده می‌شود.
  */
-export async function askRemoteAI(
+/** یک تلاش واحد به موتور بدون کلید — خطاها صادقانه برمی‌گردند تا لایهٔ بالاتر تصمیم بگیرد */
+async function askRemoteOnce(
   turns: ChatTurn[],
   opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; systemPrompt?: string },
 ): Promise<RemoteResult> {
@@ -84,7 +85,8 @@ export async function askRemoteAI(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai',
+        // نام رسمی مدل از /models؛ alias «openai» گاهی به مسیر کلاسیکِ شکسته می‌رود و 400 می‌دهد
+        model: 'openai-fast',
         messages: [{ role: 'system', content: opts?.systemPrompt ?? AI_SYSTEM_PROMPT }, ...turns.filter((t) => t.role !== 'system')],
         referrer: 'moallemyar',
         stream,
@@ -148,6 +150,31 @@ export async function askRemoteAI(
     clearTimeout(timer);
     opts?.signal?.removeEventListener('abort', onAbort);
   }
+}
+
+const TRANSIENT_RETRY_DELAY_MS = 1200;
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * پرس‌وجوی گفت‌وگومحور با یک تلاش تکراری برای خطاهای گذرا (قطع شبکه، 503 و پاسخ نامعتبر سرویس).
+ * «سهمیه پر» هرگز بی‌صدا تکرار نمی‌شود تا معلم پاسخ صادقانه و به‌موقع بگیرد.
+ */
+export async function askRemoteAI(
+  turns: ChatTurn[],
+  opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; systemPrompt?: string },
+): Promise<RemoteResult> {
+  let last: RemoteErr = { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) {
+      if (opts?.signal?.aborted) return last;
+      opts?.onDelta?.(''); // پاک‌کردن متن نیمه‌کارهٔ تلاش قبلی
+      await sleep(TRANSIENT_RETRY_DELAY_MS);
+    }
+    const r = await askRemoteOnce(turns, opts);
+    if (r.ok || r.code === 'limit') return r;
+    last = r;
+  }
+  return last;
 }
 
 /* ---------------- Google Gemini (پلن رایگان — با کلید کاربر) ---------------- */

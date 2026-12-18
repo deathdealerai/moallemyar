@@ -184,7 +184,7 @@ function validationReasonFa(reason: InfographicRejectReason): string {
 
 export async function buildInfographicContent(
   request: string,
-  opts?: { correction?: string; signal?: AbortSignal },
+  opts?: { correction?: string; signal?: AbortSignal; apiKeys?: string[]; groqKeys?: string[] },
 ): Promise<InfographicContent> {
   const req = (request || '').trim();
   if (!req) throw new Error('empty-infographic-request');
@@ -204,7 +204,7 @@ export async function buildInfographicContent(
 
   const ask = (repair?: string) => askTeacherAI(
     [{ role: 'user', content: repair ? `${basePrompt}\n\nتلاش اصلاحی: پاسخ قبلی به این دلیل رد شد: ${repair}. از نو بساز و همهٔ معیارها را رعایت کن.` : basePrompt }],
-    { signal: opts?.signal, timeoutMs: 35000, systemPrompt: INFOGRAPHIC_SYSTEM_PROMPT },
+    { signal: opts?.signal, timeoutMs: 35000, systemPrompt: INFOGRAPHIC_SYSTEM_PROMPT, apiKeys: opts?.apiKeys, groqKeys: opts?.groqKeys },
   );
 
   const first = await ask();

@@ -2,17 +2,45 @@
 export const R = { xs: 10, sm: 14, md: 18, lg: 22, xl: 28, pill: 999 };
 export const SP = { xs: 4, sm: 8, md: 12, lg: 16, xl: 22, xxl: 30 };
 
-/** گرادیان اصلی برند — در تم تاریک عمیق‌تر تا متن سفید خوانا بماند */
+/** رنگی امن برای متن سفید: حفظ ته‌رنگ برند همراه با کنتراست حداقل WCAG AA */
+export function contrastSafeColor(color: string, minimum = 4.7): string {
+  const parse = (value: string) => {
+    const raw = value.replace('#', '').trim();
+    const hex = raw.length === 3 ? raw.split('').map((part) => part + part).join('') : raw;
+    if (!/^[0-9a-f]{6}$/i.test(hex)) return [79, 63, 173] as [number, number, number];
+    return [0, 2, 4].map((index) => parseInt(hex.slice(index, index + 2), 16)) as [number, number, number];
+  };
+  const luminance = (rgb: [number, number, number]) => {
+    const linear = rgb.map((channel) => {
+      const value = channel / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+  };
+  const toHex = (rgb: [number, number, number]) => `#${rgb.map((channel) => Math.round(channel).toString(16).padStart(2, '0')).join('')}`;
+  let rgb = parse(color);
+  // روی سفید، هرچه روشنایی کمتر باشد کنتراست بیشتر است؛ تیره‌سازی تدریجی رنگ را قابل‌پیش‌بینی نگه می‌دارد.
+  for (let attempt = 0; attempt < 32 && 1.05 / (luminance(rgb) + 0.05) < minimum; attempt += 1) {
+    rgb = rgb.map((channel) => channel * 0.94) as [number, number, number];
+  }
+  return toHex(rgb);
+}
+
+/** رنگ سطح کنش اصلی وقتی روی آن متن یا آیکون سفید قرار می‌گیرد */
+export function primaryActionColor(theme: Theme): string {
+  return contrastSafeColor(theme.primary);
+}
+
+/** گرادیان برند با کنتراست خوانا روی هر تم، از جمله تم‌های روشن و تیره */
 export function primaryGradient(theme: Theme): [string, string] {
-  // تم تاریک: ته‌رنگِ عمیق‌تر تا متن سفید کنتراست کافی داشته باشد (~۴.۶:۱)
-  return theme.dark ? [theme.primaryDeep, theme.primary] : [theme.primary, theme.accent];
+  return [contrastSafeColor(theme.primaryDeep), primaryActionColor(theme)];
 }
 
 /** سایهٔ نرم یکسان برای همهٔ کارت‌ها */
 export function cardShadow(theme: Theme) {
   return theme.dark
-    ? { shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 4 }
-    : { shadowColor: '#2A2250', shadowOpacity: 0.07, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 3 };
+    ? { shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 }
+    : { shadowColor: theme.shadow, shadowOpacity: 0.055, shadowRadius: 15, shadowOffset: { width: 0, height: 5 }, elevation: 2 };
 }
 
 export type Theme = {

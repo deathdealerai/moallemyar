@@ -411,7 +411,7 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
         <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 10, backgroundColor: theme.primarySoft, borderRadius: 14, padding: 12, marginBottom: 12 }}>
           <Ionicons name="information-circle-outline" size={18} color={theme.primary} />
           <T size={12} color={theme.subtext} style={{ flex: 1, lineHeight: 20 }}>
-            فقط کلاس‌ها، دانش‌آموزان، نمرات، تکالیف، طرح درس‌ها، آزمون‌ها، جلسات و اسناد نمونه حذف می‌شوند.
+            فقط کلاس‌ها، دانش‌آموزان، نمرات، تکالیف، طرح درس‌ها، آزمون‌ها و جلسات نمونه حذف می‌شوند.
             {' '}<T size={12} weight="800" color={theme.primary}>هر چیزی که خودت اضافه کرده یا از فایل وارد کرده‌ای می‌ماند.</T>
             {' '}تقویم، تنظیمات و مشخصات معلم هم دست‌نخورده می‌مانند.
           </T>

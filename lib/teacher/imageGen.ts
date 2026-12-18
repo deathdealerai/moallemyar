@@ -8,7 +8,7 @@
  *  ۲) Pollinations (بدون کلید) — پشتیبان همیشگی حتی بدون شبکهٔ پراکسی
  */
 
-import { askTeacherAI } from './aiRemote';
+import { askTeacherAI, type RemoteErr } from './aiRemote';
 import { toEn } from '../persian';
 
 export type ImageEngineName = 'cloudflare' | 'siliconflow' | 'pollinations';
@@ -185,13 +185,25 @@ export type ExpandedImagePrompt = {
   prompt: string;
   subject: string;
   source: 'ai' | 'fallback';
+  /** علت شکست زنجیرهٔ موتورها — برای پیام صادقانه به معلم (سهمیه/کلید/شبکه) */
+  remoteCode?: RemoteErr['code'];
 };
 
 /** خطای صادقانه: از ساخت تصویر مبهم و نامرتبط در حالت قطعِ مترجم پرامپت جلوگیری می‌کند. */
 export class ImagePromptUnavailableError extends Error {
   readonly code = 'image-prompt-unavailable';
-  constructor() {
-    super('نتوانستم درخواست فارسی را با اطمینان به دستور تصویر تبدیل کنم. برای جلوگیری از تصویر نامرتبط، چیزی نساختم؛ اینترنت را بررسی کن و دوباره تلاش کن.');
+  constructor(cause?: RemoteErr['code']) {
+    super(
+      cause === 'limit'
+        ? 'سهمیهٔ رایگان هوش مصنوعی برای ترجمهٔ درخواست فارسی موقتاً پر است؛ برای جلوگیری از تصویر نامرتبط چیزی نساختم. کمی بعد دوباره تلاش کن.'
+        : cause === 'key'
+          ? 'کلید هوش مصنوعی معتبر نیست و نتوانستم درخواست فارسی را به دستور تصویر تبدیل کنم؛ چیزی نساختم. کلید را اصلاح کن و دوباره تلاش کن.'
+          : cause === 'network'
+            ? 'اتصال اینترنت برقرار نشد و نتوانستم درخواست فارسی را به دستور تصویر ترجمه کنم؛ چیزی نساختم. اینترنت را بررسی کن و دوباره تلاش کن.'
+            : cause === 'unknown'
+              ? 'موتور ترجمهٔ تصویر موقتاً پاسخ معتبر نداد؛ چیزی نساختم تا تصویر بی‌ربط نسازی. چند لحظهٔ دیگر دوباره تلاش کن.'
+              : 'نتوانستم درخواست فارسی را با اطمینان به دستور تصویر تبدیل کنم. برای جلوگیری از تصویر نامرتبط، چیزی نساختم؛ اینترنت را بررسی کن و دوباره تلاش کن.',
+    );
     this.name = 'ImagePromptUnavailableError';
   }
 }
@@ -228,50 +240,65 @@ function parsePromptSpec(raw: string, request: string, subject: string, required
  * ساخت پرامپتِ معنایی: مدل باید سوژه را جداگانه بازگو کند و آن را در خودِ پرامپت انگلیسی بیاورد.
  * اگر نتواند، fallback فقط درخواست اصلی را صادقانه نگه می‌دارد؛ رابط کاربری برای فارسی از آن تصویر نمی‌سازد.
  */
-export async function expandImagePromptDetailed(requestFa: string, opts?: { signal?: AbortSignal; correction?: string }): Promise<ExpandedImagePrompt> {
+export async function expandImagePromptDetailed(
+  requestFa: string,
+  opts?: { signal?: AbortSignal; correction?: string; apiKeys?: string[]; groqKeys?: string[] },
+): Promise<ExpandedImagePrompt> {
   const req = (requestFa || '').trim();
   if (!req) return { prompt: '', subject: '', source: 'fallback' };
   const subject = extractImageSubject(req) || req;
   const correction = (opts?.correction || '').trim();
   const format = requestedImageFormat(req);
+  const baseLines = [
+    'Act as a careful visual director and translate the teacher request into ONE precise English text-to-image prompt.',
+    'Return only valid JSON with exactly these fields: {"subject_fa":"...","subject_en":"...","format_en":"...","prompt_en":"..."}.',
+    'Copy the central Persian subject exactly into subject_fa. Translate its identity faithfully into subject_en. The prompt_en MUST repeat subject_en verbatim and make that subject the unmistakable main focus.',
+    'Respect the exact requested deliverable format and layout (such as poster, map, diagram, logo, icon, illustration or photograph) and keep it that format; do not turn one format into another. The format_en field and prompt_en must name the requested format explicitly.',
+    'Respect requested people, objects, actions, number, era, culture and relationships. Do not omit, replace, or generalize the subject. Never substitute generic school supplies, a classroom, a school building, books, or a pencil unless the teacher explicitly asked for them.',
+    'If the request is an infographic, specify a clear information layout, but do not invent facts or rely on tiny generated lettering. Use clean, topic-specific visual scenes and leave labels readable.',
+    'Honor any requested orientation, composition, mood, or style. Use an elegant educational style only as a style, not as the subject. Maximum 110 words in prompt_en.',
+    correction ? `Teacher correction to apply precisely: ${correction.slice(0, 500)}` : '',
+    `Original request (preserve both its subject and output format): ${req.slice(0, 700)}`,
+    `Central subject to preserve: ${subject}`,
+    `Required format: ${format || 'none specified; use an educational illustration'}`,
+  ].filter(Boolean);
+  // کلیدهای در دسترس (شخصی/مشترک) همان مسیر گفت‌وگو را می‌روند تا ترجمهٔ تصویر به موتور بدون کلید وابسته نباشد.
+  const ask = (repair?: string) => askTeacherAI(
+    [{ role: 'user', content: [...baseLines, repair || ''].filter(Boolean).join('\n') }],
+    { signal: opts?.signal, timeoutMs: 35000, apiKeys: opts?.apiKeys, groqKeys: opts?.groqKeys },
+  );
+  const repairNote = 'Previous answer was rejected by validation: subject_fa must echo the Persian subject exactly, subject_en must be its faithful translation, and prompt_en must contain subject_en verbatim while keeping the requested format. Return corrected JSON only.';
+  let remoteCode: RemoteErr['code'] | undefined;
   try {
-    const r = await askTeacherAI(
-      [{
-        role: 'user',
-        content: [
-          'Act as a careful visual director and translate the teacher request into ONE precise English text-to-image prompt.',
-          'Return only valid JSON with exactly these fields: {"subject_fa":"...","subject_en":"...","format_en":"...","prompt_en":"..."}.',
-          'Copy the central Persian subject exactly into subject_fa. Translate its identity faithfully into subject_en. The prompt_en MUST repeat subject_en verbatim and make that subject the unmistakable main focus.',
-          'Respect the exact requested deliverable format and layout (such as poster, map, diagram, logo, icon, illustration or photograph) and keep it that format; do not turn one format into another. The format_en field and prompt_en must name the requested format explicitly.',
-          'Respect requested people, objects, actions, number, era, culture and relationships. Do not omit, replace, or generalize the subject. Never substitute generic school supplies, a classroom, a school building, books, or a pencil unless the teacher explicitly asked for them.',
-          'If the request is an infographic, specify a clear information layout, but do not invent facts or rely on tiny generated lettering. Use clean, topic-specific visual scenes and leave labels readable.',
-          'Honor any requested orientation, composition, mood, or style. Use an elegant educational style only as a style, not as the subject. Maximum 110 words in prompt_en.',
-          correction ? `Teacher correction to apply precisely: ${correction.slice(0, 500)}` : '',
-          `Original request (preserve both its subject and output format): ${req.slice(0, 700)}`,
-          `Central subject to preserve: ${subject}`,
-          `Required format: ${format || 'none specified; use an educational illustration'}`,
-        ].filter(Boolean).join('\n'),
-      }],
-      { signal: opts?.signal, timeoutMs: 35000 },
-    );
+    const r = await ask();
     if (r.ok) {
       const prompt = parsePromptSpec(r.text, req, subject, format);
       if (prompt) return { prompt, subject, source: 'ai' };
-    }
+      // یک تلاش اصلاحی؛ پاسخِ ساختاریِ ناقص نباید بی‌مهابا و بدون فرصت رد شود.
+      const retry = await ask(repairNote);
+      if (retry.ok) {
+        const repaired = parsePromptSpec(retry.text, req, subject, format);
+        if (repaired) return { prompt: repaired, subject, source: 'ai' };
+      } else remoteCode = retry.code;
+    } else remoteCode = r.code;
   } catch {
-    /* Return a marked fallback; callers can decide not to generate a misleading image. */
+    remoteCode = 'network';
   }
 
   const fallbackFormat = format || 'educational illustration';
   return {
     subject,
     source: 'fallback',
+    remoteCode,
     prompt: `Create a clear ${fallbackFormat} showing the exact requested subject: "${subject}". Keep this format, subject and requested action unmistakable. Do not replace the subject with generic school supplies, books, a classroom, or a school building unless explicitly requested.`,
   };
 }
 
 /** سازگاری برای فراخوان‌های قدیمی و تست‌ها؛ برای تصمیم ایمن در رابط از نسخهٔ Detailed استفاده کن. */
-export async function expandImagePrompt(requestFa: string, opts?: { signal?: AbortSignal; correction?: string }): Promise<string> {
+export async function expandImagePrompt(
+  requestFa: string,
+  opts?: { signal?: AbortSignal; correction?: string; apiKeys?: string[]; groqKeys?: string[] },
+): Promise<string> {
   return (await expandImagePromptDetailed(requestFa, opts)).prompt;
 }
 
