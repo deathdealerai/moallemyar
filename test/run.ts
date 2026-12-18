@@ -3390,6 +3390,83 @@ function buildAnalyzePdf(contentOp: string): Uint8Array {
   return new TextEncoder().encode(doc);
 }
 
+/** PDF فارسی نمونه: متن هگز Identity-H با ToUnicode — ترتیب بصری «این د مسلا» باید «سلام دنیا» شود */
+function buildPersianHexPdf(): Uint8Array {
+  const cmap = [
+    '/CIDInit /ProcSet findresource begin',
+    '12 dict begin',
+    'begincmap',
+    '/CIDSystemInfo << /Registry (A) /Ordering (B) /Supplement 0 >> def',
+    '/CMapName /X def',
+    '/CMapType 1 def',
+    '1 begincodespacerange',
+    '<0000> <FFFF>',
+    'endcodespacerange',
+    '11 beginbfchar',
+    '<0020> <0020>',
+    '<0627> <0627>',
+    '<062F> <062F>',
+    '<0631> <0631>',
+    '<0632> <0632>',
+    '<0633> <0633>',
+    '<0639> <0639>',
+    '<0644> <0644>',
+    '<0645> <0645>',
+    '<0646> <0646>',
+    '<06CC> <06CC>',
+    'endbfchar',
+    'endcmap',
+    'CMapName currentdict /CMap defineresource pop',
+    'end',
+    'end',
+  ].join('\n');
+  // ترتیب بصری یک خط راست‌به‌چپ: «رایملعم زا ایند مسلا» ← باید «سلام دنیا از معلمیار» شود
+  const content =
+    'BT\n/F1 12 Tf\n1 0 0 1 100 700 Tm\n<0631062706CC06450644063906450020063206270020062706CC0646062F00200645062706440633> Tj\nET\n';
+  const doc = [
+    '%PDF-1.4',
+    '1 0 obj',
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    'endobj',
+    '2 0 obj',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    'endobj',
+    '3 0 obj',
+    '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    'endobj',
+    `4 0 obj`,
+    `<< /Length ${content.length} >>`,
+    'stream',
+    content,
+    'endstream',
+    'endobj',
+    '5 0 obj',
+    '<< /Type /Font /Subtype /Type0 /BaseFont /X /Encoding /Identity-H /ToUnicode 6 0 R >>',
+    'endobj',
+    '6 0 obj',
+    `<< /Length ${cmap.length} >>`,
+    'stream',
+    cmap,
+    'endstream',
+    'endobj',
+    'trailer',
+    '<< /Size 7 >>',
+    '%%EOF',
+    '',
+  ].join('\n');
+  return new TextEncoder().encode(doc);
+}
+
+/** PDF با stream باینری شبیه فونت TrueType که کلمه BT هم دارد — نباید متن حساب شود */
+function buildBinaryFontPdf(): Uint8Array {
+  let bin = '';
+  for (let i = 0; i < 400; i++) bin += String.fromCharCode((i % 8) + 1);
+  const stream = `BT /F1 12 Tf (head hhea hmtx loca maxp post) Tj ${bin} ET`;
+  const doc =
+    `%PDF-1.4\n1 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}endstream\nendobj\ntrailer\n<< /Size 1 >>\n%%EOF\n`;
+  return new TextEncoder().encode(doc);
+}
+
 test('فاز ۶: استخراج متن پیوست — متنی، PDF متنی، سقف و صداقت در PDF بدون متن', async () => {
   const { extractText, MAX_ATTACH_BYTES } = await import('../server/ai/extract');
 
@@ -3407,6 +3484,22 @@ test('فاز ۶: استخراج متن پیوست — متنی، PDF متنی، 
 
   const fake = extractText(new TextEncoder().encode('not a pdf'), 'x.pdf', 'application/pdf');
   assert.ok(!fake.ok && fake.code === 'unsupported', 'فایل غیرPDF با ادعای PDF باید unsupported بدهد');
+});
+
+test('فاز ۶: PDF فارسی — هگز+ToUnicode، تبدیل ترتیب بصری، و نرفتن باینری فونت در متن', async () => {
+  const { extractText } = await import('../server/ai/extract');
+
+  // متن هگز با ToUnicode: در PDF بهصورت بصری «رایملعم زا ایند مسلا» ذخیره شده؛
+  // خروجی باید متن منطقی «سلام دنیا از معلمیار» باشد
+  const fa = extractText(buildPersianHexPdf(), 'fa.pdf', 'application/pdf');
+  assert.ok(fa.ok, 'PDF فارسی هگز باید استخراج شود');
+  if (fa.ok) {
+    assert.equal(fa.text.replace(/\s+/g, ' ').trim(), 'سلام دنیا از معلمیار', 'ترتیب بصری باید به متن منطقی تبدیل شود');
+  }
+
+  // stream باینری با کلمه BT (شبیه فونت TrueType) نباید بهعنوان متن حساب شود
+  const bin = extractText(buildBinaryFontPdf(), 'font.pdf', 'application/pdf');
+  assert.ok(!bin.ok && bin.code === 'no-text', 'باینری فونت نباید متنِ قابل استخراج باشد');
 });
 
 test('فاز ۶: handler /api/ai/analyze — 405/400، استخراج و جریان SSE سالم', async () => {
