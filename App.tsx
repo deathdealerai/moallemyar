@@ -3,7 +3,7 @@
  * طراحی و توسعه: مهدی همتی علمدارلو (Mahdi Hemmati Alamdarloo)
  * © ۱۴۰۵ — کلیه حقوق محفوظ است.
  */
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { Suspense, useState, useCallback, useEffect, useRef } from 'react';
 import { View, Pressable, Platform, Animated, BackHandler, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
@@ -26,34 +26,18 @@ import { loadJSON, saveJSONStrict } from './lib/storage';
 import { toFa } from './lib/persian';
 import { Drawer } from './components/Drawer';
 import { T, useLayout, Sheet, Button } from './components/ui';
-import { Attendance } from './screens/Attendance';
-import { TeacherSchedule } from './screens/teacher/TeacherSchedule';
-import { Planner } from './screens/Planner';
-import { Calendar } from './screens/Calendar';
-import { Exams } from './screens/Exams';
-import { Meetings } from './screens/Meetings';
-import { Sms } from './screens/Sms';
-import { Settings } from './screens/Settings';
 import { TeacherHome } from './screens/teacher/TeacherHome';
-import { MyClass } from './screens/teacher/MyClass';
-import { AiAssistant } from './screens/teacher/AiAssistant';
-import { Growth } from './screens/teacher/Growth';
-import { Library } from './screens/teacher/Library';
-import { GradeBook } from './screens/teacher/GradeBook';
-import { Homework } from './screens/teacher/Homework';
-import { EdTools } from './screens/teacher/EdTools';
-import { MoreTeacher } from './screens/teacher/MoreTeacher';
-import { ParentComm } from './screens/teacher/ParentComm';
-import { Reports } from './screens/teacher/Reports';
-import { LessonPlans } from './screens/teacher/LessonPlans';
-import { ExamBuilder } from './screens/teacher/ExamBuilder';
-import { Profile } from './screens/teacher/Profile';
-import { About } from './screens/teacher/About';
-import { People } from './screens/People';
+// بقیهٔ صفحه‌ها تنبل بارگذاری می‌شوند (وب: تکه‌های جدا، نیتیو: مستقیم)
+import {
+  Attendance, TeacherSchedule, Planner, Calendar, Exams, Meetings, Sms, Settings,
+  MyClass, AiAssistant, Growth, Library, GradeBook, Homework, EdTools, MoreTeacher,
+  ParentComm, Reports, LessonPlans, ExamBuilder, Profile, About, People, prefetchScreens,
+} from './lib/lazyScreens';
 
 import { FadeSlide, PressableScale, useHaptics } from './components/motion';
 import { InstallBanner } from './components/InstallBanner';
 import { Splash } from './components/Splash';
+import { ScreenSkeleton } from './components/ScreenSkeleton';
 import { AlarmWatcher } from './components/AlarmWatcher';
 import { UpdateNotice } from './components/UpdateNotice';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -234,6 +218,10 @@ function Shell() {
     return () => sub.remove();
   }, [menuOpen, stack.length]);
 
+  useEffect(() => {
+    if (ready) prefetchScreens();
+  }, [ready]);
+
   if (!ready) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -289,9 +277,11 @@ function Shell() {
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <StatusBar style="light" />
         <View role="main" style={{ flex: 1, marginRight: isDesktop && stack.length === 0 ? 252 : 0 }}>
-          <FadeSlide trigger={stack.length > 0 ? `d${stack.length}:${stack[stack.length - 1].name}` : `t${tab}`} style={{ flex: 1 }}>
-            {stack.length > 0 ? renderDetail() : renderTab()}
-          </FadeSlide>
+          <Suspense fallback={<ScreenSkeleton />}>
+            <FadeSlide trigger={stack.length > 0 ? `d${stack.length}:${stack[stack.length - 1].name}` : `t${tab}`} style={{ flex: 1 }}>
+              {stack.length > 0 ? renderDetail() : renderTab()}
+            </FadeSlide>
+          </Suspense>
         </View>
         {isDesktop && stack.length === 0 && (
           <View role="navigation" aria-label="منوی اصلی" style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 252, backgroundColor: theme.dark ? theme.card : '#FFFFFF', borderLeftWidth: 1, borderColor: theme.border, paddingTop: (insets.top || 8) + 16, paddingHorizontal: 14, paddingBottom: 16 }}>
