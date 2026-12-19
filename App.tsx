@@ -83,7 +83,7 @@ function TabItem({ index, item, active, theme, onPress, haptics }: { index: numb
       onPress={onPress}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
-      accessibilityLabel={item.label}
+      accessibilityLabel={displayLabel}
       style={{ flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, minHeight: 48 }}
     >
       <Animated.View

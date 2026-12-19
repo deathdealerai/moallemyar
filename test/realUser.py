@@ -120,10 +120,12 @@ def wait_text(page: Page, text: str, timeout: int = 20, exact: bool = False) -> 
 
 
 def card_metrics(page: Page, labels: list[str]) -> list[dict]:
-    """اندازه و سبک کارت‌هایی که با aria-label مشخص شده‌اند."""
+    """اندازه و سبک کارت‌های لمس‌پذیر بر اساس متن دیده‌شده (نه aria-label)."""
     out = []
     for label in labels:
-        loc = page.locator(f'[aria-label="{label}"]').first
+        loc = page.locator('[role="button"]', has=page.get_by_text(label, exact=True)).first
+        if not loc.count():
+            loc = page.locator(f'[aria-label="{label}"]').first
         if not loc.count():
             continue
         box = loc.bounding_box()
@@ -339,6 +341,7 @@ def test_pdf_import(page: Page):
     # دکمهٔ تأیید در پاورقی چسبانِ شیت است و نباید نیاز به اسکرول داشته باشد
     add_btn = page.locator('[role="button"]', has_text=re.compile(r"افزودن\s*[۰-۹0-9]+\s*دانش‌آموز به کلاس")).last
     add_btn.wait_for(state="visible", timeout=15000)
+    page.wait_for_timeout(600)  # فرصت برای پایان انیمیشن باز شدن شیت
     box = add_btn.bounding_box()
     vp = page.viewport_size or {"height": 844}
     assert box and 0 < box["y"] < vp["height"], f"دکمهٔ تأیید ورود از کادر صفحه بیرون است (y={box and box['y']})"
