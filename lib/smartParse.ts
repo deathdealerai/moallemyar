@@ -565,6 +565,20 @@ export function parseStudentGrid(grid: string[][], opts: { familyFirst?: boolean
     return true;
   });
 
+  // هشدارهای کیفیت OCR/XLSX: دادهٔ خوانده‌شده باید قبل از ثبت دیده و تأیید شود.
+  const suspiciousPhones = students.filter((s) => s.parentPhone && !/^09\d{9}$/.test(s.parentPhone)).length;
+  const suspiciousNids = students.filter((s) => s.nationalId && !/^\d{10}$/.test(s.nationalId)).length;
+  if (suspiciousPhones) warnings.push(`${suspiciousPhones} شمارهٔ تلفن ممکن است ناقص یا اشتباه استخراج شده باشد.`);
+  if (suspiciousNids) warnings.push(`${suspiciousNids} کد ملی ممکن است ناقص یا اشتباه استخراج شده باشد.`);
+  if (headerRow >= 0) {
+    const duplicateNames = new Set<string>();
+    for (const s of students) {
+      const count = students.filter((x) => cleanText(x.name) === cleanText(s.name)).length;
+      if (count > 1) duplicateNames.add(cleanText(s.name));
+    }
+    if (duplicateNames.size) warnings.push('نام تکراری در فهرست وجود دارد؛ پیش از ثبت، موارد هم‌نام را با نام پدر یا کد ملی بازبینی کنید.');
+  }
+
   const mapping: Mapping = {
     headerRow,
     roles,

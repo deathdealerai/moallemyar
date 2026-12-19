@@ -1,6 +1,6 @@
 # انتشار معلم‌یار در کافه‌بازار — راهنمای قدم‌به‌قدم
 
-نسخهٔ هدف: **معلم‌یار ۰٫۱٫۱** · بستهٔ `ir.moallemaneha.moallemyar` · versionCode `20`
+نسخهٔ هدف: **معلم‌یار ۱٫۱٫۷** · بستهٔ `ir.moallemaneha.moallemyar` · versionCode `17`
 
 این سند را از بالا به پایین انجام بده. هر قدم می‌گوید «چه بزنی» و «چه چیزی باید ببینی».
 اگر جایی گیر کردی، بخش **«اگر خطا داد»** در انتهای همین فایل بیشتر مشکلات را پوشش می‌دهد.
@@ -102,8 +102,8 @@ bash scripts/build-bazaar-apk.sh       # ساخت APK امضاشده
 ```
 ✓ zipalign انجام شد
 ✓ امضا معتبر است
-  فایل:  dist-apk/moallemyar-1.0.20-bazaar.apk (…)
-  بسته:  ir.moallemaneha.moallemyar · نسخه 1.0.20 (20)
+  فایل:  dist-apk/moallemyar-1.1.7-bazaar.apk (…)
+  بسته:  ir.moallemaneha.moallemyar · نسخه 1.1.7 (17)
   sha256: …
 ```
 
@@ -129,7 +129,7 @@ bash scripts/build-bazaar-apk.sh       # ساخت APK امضاشده
    | `KEY_PASSWORD` | `Moallemyar1405Release!key` |
 
 3. تب **Actions → APK کافه‌بازار → Run workflow** → حدود ۱۵ دقیقه.
-4. از پایین صفحهٔ همان اجرا، فایل `moallemyar-bazaar-apk` را دانلود کن → داخلش `moallemyar-1.0.20-bazaar.apk`.
+4. از پایین صفحهٔ همان اجرا، فایل `moallemyar-bazaar-apk` را دانلود کن → داخلش `moallemyar-1.1.7-bazaar.apk`.
 
 هر دو راه **همان کلید** را به کار می‌برند، پس امضا یکسان است.
 
@@ -137,12 +137,12 @@ bash scripts/build-bazaar-apk.sh       # ساخت APK امضاشده
 
 ```bash
 # امضا
-$ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs dist-apk/moallemyar-1.0.20-bazaar.apk | head -3
+$ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs dist-apk/moallemyar-1.1.7-bazaar.apk | head -3
 # اطلاعات بسته
-$ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging dist-apk/moallemyar-1.0.20-bazaar.apk | head -3
+$ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging dist-apk/moallemyar-1.1.7-bazaar.apk | head -3
 ```
 
-باید ببینی: `package: name='ir.moallemaneha.moallemyar' versionCode='20' versionName='1.0.20'`
+باید ببینی: `package: name='ir.moallemaneha.moallemyar' versionCode='17' versionName='1.1.7'`
 
 ---
 
@@ -162,7 +162,7 @@ $ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging dist-apk/moallemyar-1.0.20-b
    | زبان پیش‌فرض | فارسی |
 
    > ⚠️ نام بسته بعد از ثبت **قابل تغییر نیست**. همین رشته را عیناً بگذار.
-4. آپلود فایل: `dist-apk/moallemyar-1.0.20-bazaar.apk` را بکش و رها کن. اگر پیام سبز «فایل با موفقیت بارگذاری شد» آمد، مرحلهٔ ۳ تمام است.
+4. آپلود فایل: `dist-apk/moallemyar-1.1.7-bazaar.apk` را بکش و رها کن. اگر پیام سبز «فایل با موفقیت بارگذاری شد» آمد، مرحلهٔ ۳ تمام است.
 
 > اگر بازار گفت «نسخهٔ قبلی با کلید متفاوت امضا شده» یعنی APK با کلید دیگری امضا شده؛ به مرحلهٔ ۱٫۳ برگرد.
 

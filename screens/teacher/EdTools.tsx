@@ -36,6 +36,22 @@ export function EdTools({ navigate, goTab }: { navigate: (n: string, p?: any) =>
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="ابزارهای آموزشی" subtitle="تدریس • طرح درس • آزمون • ارزشیابی" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+        <SectionHeader icon="copy-outline" title="قالب‌های آمادهٔ دورهٔ تحصیلی" subtitle="یک انتخاب، بدون نیاز به نوشتن پرامپت" />
+        <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, marginBottom: 8 }}>
+          {[
+            { title: 'طرح درس آماده', icon: 'school-outline', go: () => navigate('LessonPlans') },
+            { title: 'آزمون آماده', icon: 'help-circle-outline', go: () => navigate('ExamBuilder') },
+            { title: 'بازخورد توصیفی', icon: 'chatbubbles-outline', go: () => navigate('GradeBook') },
+            { title: 'گزارش نیم‌سال', icon: 'analytics-outline', go: () => navigate('Reports') },
+          ].map((item) => (
+            <Card key={item.title} onPress={item.go} accessibilityLabel={item.title} style={{ width: '48%', minHeight: 92, paddingVertical: 13, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 7 }}>
+                <Ionicons name={item.icon as any} size={20} color={theme.primary} />
+              </View>
+              <T size={12} weight="800" center>{item.title}</T>
+            </Card>
+          ))}
+        </View>
         <SectionHeader icon="construct-outline" title="ابزارهای تدریس و ارزشیابی" subtitle="همهٔ ابزارهای ماژول‌های ۴ و ۵ در یک‌جا؛ خروجی دستیار هوشمند مستقیم به این‌جا منتقل می‌شود" />
         <View ref={tGrid as any} collapsable={false}>
         {tools.map((t) => (

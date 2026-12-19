@@ -146,7 +146,7 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
                   <T size={11.5} color={theme.subtext} numberOfLines={1} style={{ flex: 1, marginLeft: 10 }}>{p.body.replace(/\s+/g, ' ').slice(0, 90)}…</T>
                   <Row gap={14}>
                     <Pressable onPress={() => copyPlan(p)} hitSlop={8} accessibilityLabel="کپی طرح درس"><Ionicons name="copy-outline" size={18} color={theme.primary} /></Pressable>
-                    <Pressable onPress={() => sharePlan(p)} hitSlop={8} accessibilityLabel="اشتراک طرح درس"><Ionicons name="share-social-outline" size={18} color={theme.primary} /></Pressable>
+                    <Pressable onPress={() => sharePlan(p)} hitSlop={8} accessibilityLabel="اشتراک طرح درس با همکار"><Ionicons name="share-social-outline" size={18} color={theme.primary} /></Pressable>
                     <Pressable onPress={() => remove(p.id)} hitSlop={8} accessibilityLabel="حذف طرح درس"><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
                   </Row>
                 </Row>

@@ -10,7 +10,7 @@
 import { toEn } from '../persian';
 import type { DataShape, Homework, TeacherGrade } from '../model/types';
 
-export type PendingKind = 'attendance' | 'exam' | 'plan' | 'homework' | 'meeting';
+export type PendingKind = 'attendance' | 'exam' | 'plan' | 'homework' | 'meeting' | 'grade' | 'reminder';
 export type PendingTask = {
   id: string;
   kind: PendingKind;
@@ -32,7 +32,7 @@ export function homeworkIsComplete(h: Homework, totalStudents: number): boolean 
 
 /** کارهایی که معلم «امروز» باید انجام دهد — داشبورد فقط نمایش نمی‌دهد، تکلیف مشخص می‌کند */
 export function pendingTasks(
-  data: Pick<DataShape, 'classes' | 'attendance' | 'exams' | 'plans' | 'homework' | 'meetings'>,
+  data: Pick<DataShape, 'classes' | 'attendance' | 'exams' | 'plans' | 'homework' | 'meetings' | 'grades'>,
   todayKey: string,
 ): PendingTask[] {
   const out: PendingTask[] = [];
@@ -85,6 +85,34 @@ export function pendingTasks(
       subtitle: `${m.topic || 'گفت‌وگو با ولی'}${m.time ? ` • ساعت ${m.time}` : ''}`,
       dateKey: m.date,
     }));
+
+  (data.classes || []).forEach((cls) => {
+    if (!Array.isArray(data.grades) || data.grades.length === 0) return;
+    const gradeCount = (data.grades || []).filter((g) => g.classId === cls.id).length;
+    if (cls.students.length > 0 && gradeCount === 0) {
+      out.push({
+        id: `grade-${cls.id}`, kind: 'grade',
+        title: `ثبت شروع نمرهٔ کلاس ${cls.name}`,
+        subtitle: 'هنوز نمره‌ای برای این کلاس ثبت نشده است',
+        dateKey: todayKey,
+      });
+    }
+  });
+
+  Object.entries(data.attendance?.[todayKey] || {}).forEach(([classId, records]) => {
+    const cls = (data.classes || []).find((c) => c.id === classId);
+    if (!cls) return;
+    const absentIds = Object.entries(records).filter(([, status]) => status === 'absent' || status === 'unexcused').map(([id]) => id);
+    const absentCount = absentIds.length;
+    if (absentCount >= 3) {
+      out.push({
+        id: `reminder-${classId}`, kind: 'reminder',
+        title: `پیگیری غیبت کلاس ${cls.name}`,
+        subtitle: `${absentCount} غیبت امروز؛ وضعیت پیگیری اولیا را بازبینی کنید`,
+        dateKey: todayKey,
+      });
+    }
+  });
   return out;
 }
 

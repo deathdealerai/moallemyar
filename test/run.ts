@@ -76,6 +76,7 @@ import {
   describeActionFa, applyAiAction, resolveStudent,
 } from '../lib/teacher/aiActions';
 import { pendingTasks, gradeAverage, hasDecline, homeworkIsComplete, autoGradeExam, parseNumberedQuestions, weakSubjects } from '../lib/domain/teacher';
+import { dailyClinicSteps, todayPreparationPrompt } from '../lib/dailyWorkflow';
 import {
   plannerCounts,
   visiblePlannerTasks,
@@ -893,17 +894,23 @@ const failed: string[] = [];
 // ── مسیر‌یابی (hash-routing) ───────────────────────────────────────────────
 test('hash: تب‌ها و صفحه‌ها رفت‌وبرگشت درست دارند', () => {
   assert.equal(toHash({ tab: 2, stack: [] }), '#/tab/2');
-  assert.equal(toHash({ tab: 0, stack: [{ name: 'People' }] }), '#/People');
-  assert.equal(toHash({ tab: 0, stack: [{ name: 'People', params: { id: 'cl1' } }] }), '#/People/cl1');
+  assert.equal(toHash({ tab: 0, stack: [{ name: 'People' }] }), '#/tab/0/People');
+  assert.equal(toHash({ tab: 0, stack: [{ name: 'People', params: { id: 'cl1' } }] }), '#/tab/0/People/cl1');
   const a = parseHash('#/tab/3');
   assert.equal(a?.tab, 3);
+  // سازگاری با نشانی‌های قدیمیِ صفحهٔ داخلی
   const b = parseHash('#/People');
   assert.equal(b?.stack[0].name, 'People');
   const c = parseHash('#/People/cl1');
   assert.equal(c?.stack[0].params.id, 'cl1');
+  const tabStack = parseHash('#/tab/3/People/cl1');
+  assert.equal(tabStack?.tab, 3);
+  assert.equal(tabStack?.stack[0].name, 'People');
+  assert.equal(tabStack?.stack[0].params.id, 'cl1');
   const teacherScheduleRoute = parseHash('#/TeacherSchedule');
   assert.equal(teacherScheduleRoute?.stack[0].name, 'TeacherSchedule');
-  assert.equal(toHash({ tab: 0, stack: [{ name: 'TeacherSchedule' }] }), '#/TeacherSchedule');
+  assert.equal(toHash({ tab: 0, stack: [{ name: 'TeacherSchedule' }] }), '#/tab/0/TeacherSchedule');
+  assert.equal(parseHash(toHash({ tab: 4, stack: [{ name: 'Settings' }] }))?.tab, 4);
 });
 
 test('hash: نشانی نامعتبر بی‌صدا رد می‌شود (سفیدلیست)', () => {
@@ -1509,9 +1516,9 @@ test('بستهٔ انتشار کافه‌بازار کامل است', () => {
   ];
   for (const f of must) assert.ok(existsSync(f), `فایل بستهٔ انتشار نیست: ${f}`);
 
-  // حداقل ۶ تصویر صفحه‌نمایش ۱۰۸۰×۱۹۲۰
+  // حداقل ۵ تصویر صفحه‌نمایش ۱۰۸۰×۱۹۲۰ از بخش‌های فعال
   const shots = readdirSync('store/bazaar/screenshots').filter((f) => f.endsWith('.png'));
-  assert.ok(shots.length >= 6, `تصاویر صفحه‌نمایش کم است: ${shots.length}`);
+  assert.ok(shots.length >= 5, `تصاویر صفحه‌نمایش کم است: ${shots.length}`);
 
   // اسکریپت‌ها نباید نسخه یا مسیر ثابت داشته باشند
   const build = readFileSync('scripts/build-bazaar-apk.sh', 'utf8');
@@ -2009,6 +2016,25 @@ test('معلم‌یار: آزمون‌ساز تعداد سؤال درخواست�
   assert.equal(r.mode, 'quiz');
   assert.ok(r.body.includes('10'));
   assert.ok(r.body.includes('پاسخ‌نامه'));
+});
+
+test('معلم‌یار: کلینیک شروع روز و پیشنهاد زنگ اول از برنامه ساخته می‌شوند', () => {
+  const today = todayKeyJ();
+  const data: any = {
+    classes: [{ id: 'c8', name: '۸۱ الف', grade: 'هشتم', students: [{ id: 's1', name: 'علی' }] }],
+    attendance: { [today]: { c8: { s1: 'present' } } },
+    homework: [],
+    teacherSchedule: [{
+      id: 'cell1', day: 0, period: 1, year: '1405-1406', split: false,
+      first: { school: 'شهید بهشتی', className: '۸۱ الف', classId: 'c8', subject: 'ریاضی', teacher: 'معلم' },
+    }],
+  };
+  const steps = dailyClinicSteps(data, today);
+  assert.equal(steps.length, 3);
+  assert.equal(steps[0].done, true);
+  const prompt = todayPreparationPrompt(data, 0);
+  assert.ok(prompt?.includes('پایهٔ هشتم'));
+  assert.ok(prompt?.includes('طرح درس'));
 });
 
 test('معلم‌یار: میز کار، کارهای امروز را از حضور/آزمون/پلنر/تکلیف جمع می‌کند', () => {
@@ -3521,6 +3547,18 @@ test('ورود از سند: پاکسازی CSV خروجی مدل (فنس، جم�
   assert.equal(normalizeStudentsCsv('این سند فهرست دانش‌آموز نیست.'), null, 'متن آزاد بدون جدول باید null شود');
   assert.equal(normalizeStudentsCsv('نام,نام خانوادگی,نام پدر'), null, 'سرستون بدون ردیف داده نباید فهرست حساب شود');
   assert.equal(normalizeStudentsCsv(''), null, 'ورودی خالی باید null شود');
+});
+
+test('OCR: پیش‌نمایش، شناسه‌های مشکوک و نام تکراری هشدار دارند', () => {
+  const grid = [
+    ['ردیف', 'نام', 'نام خانوادگی', 'کد ملی', 'تلفن همراه'],
+    ['۱', 'علی', 'رضایی', '123', '0912'],
+    ['۲', 'علی', 'رضایی', '9876543210', '09351112233'],
+  ];
+  const parsed = parseStudentGrid(grid);
+  assert.equal(parsed.students.length, 2);
+  assert.ok(parsed.warnings.some((w) => w.includes('تلفن') || w.includes('کد ملی')), 'هشدار شناسهٔ ناقص باید نمایش داده شود');
+  assert.ok(parsed.warnings.some((w) => w.includes('تکراری')), 'نام تکراری باید بازبینی شود');
 });
 
 test('ورود از سند: CSV تبدیل‌شده مستقیم وارد همان خط لولهٔ دانش‌آموز میشود', () => {

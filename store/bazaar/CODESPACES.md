@@ -58,8 +58,8 @@ bash scripts/build-bazaar-apk.sh
 ```
 ✓ zipalign انجام شد
 ✓ امضا معتبر است
-  فایل:  dist-apk/moallemyar-1.0.20-bazaar.apk (…)
-  بسته:  ir.moallemaneha.moallemyar · نسخه 1.0.20 (20)
+  فایل:  dist-apk/moallemyar-1.1.7-bazaar.apk (…)
+  بسته:  ir.moallemaneha.moallemyar · نسخه 1.1.7 (17)
   sha256: …
 ```
 
@@ -68,10 +68,10 @@ bash scripts/build-bazaar-apk.sh
 ## قدم ۵ — دانلود APK (۷۰ مگابایت)
 
 1. در پنل چپ، پوشهٔ `dist-apk` را باز کن.
-2. روی `moallemyar-1.0.20-bazaar.apk` **راست‌کلیک → Download**.
+2. روی `moallemyar-1.1.7-bazaar.apk` **راست‌کلیک → Download**.
 3. فایل در پوشهٔ Downloads ویندوز ذخیره می‌شود.
 
-> فایل `SHA256-1.0.20.txt` را هم دانلود کن (چند بایت) — برای مقایسه و بایگانی خوب است.
+> فایل `SHA256-1.1.7.txt` را هم دانلود کن (چند بایت) — برای مقایسه و بایگانی خوب است.
 
 ---
 
@@ -87,7 +87,7 @@ bash scripts/build-bazaar-apk.sh
 ## قدم ۷ — بارگذاری در بازار
 
 همان مسیر `README.md` → «مرحلهٔ ۳» به بعد:
-پنل بازار → برنامهٔ جدید با بستهٔ `ir.moallemaneha.moallemyar` → آپلود `moallemyar-1.0.20-bazaar.apk`
+پنل بازار → برنامهٔ جدید با بستهٔ `ir.moallemaneha.moallemyar` → آپلود `moallemyar-1.1.7-bazaar.apk`
 → متن‌ها و تصاویر از `store/bazaar/` → سیاست حریم خصوصی → **ارسال برای بازبینی**.
 
 ---

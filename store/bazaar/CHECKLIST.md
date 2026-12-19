@@ -1,4 +1,4 @@
-# چک‌لیست یک‌صفحه‌ای انتشار در کافه‌بازار — معلم‌یار ۰٫۱٫۱
+# چک‌لیست یک‌صفحه‌ای انتشار در کافه‌بازار — معلم‌یار ۱٫۱٫۷
 
 هر مورد را با `[x]` تیک بزن. ترتیب مهم است.
 
@@ -17,9 +17,9 @@
 - [ ] `bash scripts/setup-android.sh` (یک‌بار)
 - [ ] `source .env.android.sdk`
 - [ ] `bash scripts/build-bazaar-apk.sh`
-- [ ] خروجی: `dist-apk/moallemyar-1.0.20-bazaar.apk`
+- [ ] خروجی: `dist-apk/moallemyar-1.1.7-bazaar.apk`
 - [ ] «امضا معتبر است ✓» دیده شد
-- [ ] `versionCode=20 versionName=1.0.20` در خروجی `aapt2` بود
+- [ ] `versionCode=17 versionName=1.1.7` در خروجی `aapt2` بود
 
 ## پنل بازار
 - [ ] حساب توسعه‌دهنده ساخته و احراز هویت شد

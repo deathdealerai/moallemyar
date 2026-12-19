@@ -41,7 +41,27 @@ const NO_STUDENTS_RE = new RegExp(`(^|\\s)${NO_STUDENTS}(\\s|$)`);
 const dedupe = (a: string[], b: string[]) => [...new Set([...a, ...b])].slice(0, 8);
 
 function splitCells(line: string): string[] {
-  return line.split(/[,;\t\u060c]/).map((c) => c.trim());
+  const out: string[] = [];
+  let cur = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (quoted && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (!quoted && /[,;\t\u060c]/.test(ch)) {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
 }
 
 /**

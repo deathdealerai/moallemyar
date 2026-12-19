@@ -16,6 +16,7 @@ import { countStatuses } from '../../lib/domain/attendance';
 import { copyText } from '../../lib/clipboard';
 import { shareText } from '../../lib/share';
 import { APP_FOOTER } from '../../lib/brand';
+import { exportReportPdf, exportReportXlsx, type ReportExportPayload } from '../../lib/reportExport';
 
 /** ماژول ۱۲ PRD — گزارش‌ها و تحلیل عملکرد (فقط برای خودِ معلم) + ماژول ۹ پیوند برنامه‌ریز */
 export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n: string, p?: any) => void }) {
@@ -26,6 +27,8 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
   const classes = data.classes || [];
   const [classId, setClassId] = useState(classes[0]?.id || '');
   const [msg, setMsg] = useState('');
+  const [exportBusy, setExportBusy] = useState(false);
+  const [reportPeriod, setReportPeriod] = useState<'کوتاه' | 'نیم‌سال' | 'پایان سال'>('کوتاه');
   const cls = classes.find((c) => c.id === classId) || classes[0];
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(''), 4000); };
 
@@ -76,12 +79,61 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
     [cls, data.grades],
   );
 
+  const reportPayload = (): ReportExportPayload | null => {
+    if (!cls) return null;
+    return {
+      title: reportPeriod === 'کوتاه' ? 'گزارش عملکرد معلم' : `گزارش ${reportPeriod} تحصیلی`,
+      className: cls.name,
+      grade: cls.grade,
+      date: todayKeyJ(),
+      students: studentsAvg.map(({ s, avg }) => ({ name: s.name, average: avg ?? null })),
+      attendance: {
+        present: attTotals.present,
+        late: attTotals.late,
+        absent: attTotals.absent,
+        excused: attTotals.excused,
+        unexcused: attTotals.unexcused,
+      },
+      homework: { done: hwDone, total: hwTotal, count: hwRows.length },
+      weakSubjects: weak,
+      declineStudents: declineStudents.map((s) => s.name),
+      footer: APP_FOOTER,
+    };
+  };
+
+  const exportPdf = async () => {
+    const payload = reportPayload();
+    if (!payload) return;
+    setExportBusy(true);
+    const res = await exportReportPdf(payload);
+    setExportBusy(false);
+    flash(res === 'failed' ? 'ساخت PDF گزارش ممکن نشد.' : res === 'printed' ? 'صفحهٔ چاپ گزارش آماده شد؛ «ذخیره به‌صورت PDF» را انتخاب کنید.' : 'گزارش PDF آمادهٔ اشتراک‌گذاری شد.');
+  };
+
+  const exportXlsx = async () => {
+    const payload = reportPayload();
+    if (!payload) return;
+    setExportBusy(true);
+    const res = await exportReportXlsx(payload);
+    setExportBusy(false);
+    flash(res === 'failed' ? 'ساخت فایل Excel ممکن نشد.' : 'فایل Excel گزارش آمادهٔ ذخیره یا اشتراک‌گذاری شد.');
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header onBack={onBack} title="گزارش‌ها" subtitle="عملکرد کلاس، دانش‌آموز، حضور، تکالیف و آزمون‌ها" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>کلاس</T>
         <Dropdown title="کلاس" options={classes.map((c) => ({ label: c.name, value: c.id }))} value={cls?.id || ''} onChange={setClassId} />
+        <T size={12} weight="800" color={theme.subtext} style={{ marginTop: 10, marginBottom: 6 }}>بازهٔ گزارش</T>
+        <View style={{ flexDirection: 'row-reverse', gap: 8, marginBottom: 10 }}>
+          {(['کوتاه', 'نیم‌سال', 'پایان سال'] as const).map((period) => (
+            <Pressable key={period} onPress={() => setReportPeriod(period)} accessibilityRole="button" accessibilityLabel={`گزارش ${period}`}
+              style={{ flex: 1, alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: reportPeriod === period ? theme.primary : theme.border, backgroundColor: reportPeriod === period ? theme.primary : theme.card, paddingVertical: 9 }}>
+              <T size={11.5} weight="800" color={reportPeriod === period ? '#fff' : theme.subtext}>{period}</T>
+            </Pressable>
+          ))}
+        </View>
         {!!msg && <FlashNote msg={msg} style={{ marginBottom: 10 }} />}
 
         {!cls ? (
@@ -90,17 +142,21 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
           <>
             <SectionHeader icon="people-outline" title="خلاصهٔ حضور و غیاب" subtitle="مجموع همهٔ روزهای ثبت‌شدهٔ این کلاس" />
             <Card>
-              <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                {[
-                  ['حاضر', attTotals.present, theme.success], ['تأخیر', attTotals.late, theme.warning],
-                  ['غایب', attTotals.absent, theme.danger], ['موجه', attTotals.excused, theme.warning], ['غیرموجه', attTotals.unexcused, theme.danger],
-                ].map(([label, v, c]: any) => (
-                  <View key={label} style={{ alignItems: 'center', minWidth: 58 }}>
-                    <T size={18} weight="800" color={c}>{toFa(v)}</T>
-                    <T size={11} color={theme.muted}>{label}</T>
-                  </View>
-                ))}
-              </Row>
+              {[
+                ['حاضر', attTotals.present, theme.success], ['تأخیر', attTotals.late, theme.warning],
+                ['غایب', attTotals.absent, theme.danger], ['موجه', attTotals.excused, theme.warning], ['غیرموجه', attTotals.unexcused, theme.danger],
+              ].map(([label, v, c]: any) => {
+                const max = Math.max(attTotals.present, attTotals.late, attTotals.absent, attTotals.excused, attTotals.unexcused, 1);
+                return (
+                  <Row key={label} gap={8} style={{ marginBottom: 7 }}>
+                    <T size={11.5} color={theme.subtext} style={{ width: 58 }}>{label}</T>
+                    <View style={{ flex: 1, height: 9, borderRadius: 999, backgroundColor: theme.cardAlt, overflow: 'hidden' }}>
+                      <View style={{ width: `${Math.round((v / max) * 100)}%`, height: '100%', borderRadius: 999, backgroundColor: c }} />
+                    </View>
+                    <T size={12} weight="800" color={c} style={{ width: 30, textAlign: 'left' }}>{toFa(v)}</T>
+                  </Row>
+                );
+              })}
             </Card>
 
             <SectionHeader icon="analytics-outline" title="عملکرد دانش‌آموزان" subtitle="میانگین کلی نمرات عددی هر دانش‌آموز، از کم به زیاد" />
@@ -115,6 +171,9 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
                     <T weight="800" color={theme.primary}>{toFa(avg!.toFixed(1))}</T>
                   </Row>
                 </Row>
+                <View style={{ height: 7, borderRadius: 999, backgroundColor: theme.cardAlt, marginTop: 8, overflow: 'hidden' }}>
+                  <View style={{ width: `${Math.max(0, Math.min(100, (avg! / 20) * 100))}%`, height: '100%', borderRadius: 999, backgroundColor: avg! < 10 ? theme.danger : avg! < 15 ? theme.warning : theme.success }} />
+                </View>
               </Card>
             ))}
 
@@ -140,6 +199,8 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
 
             <View style={{ marginTop: 16, gap: 10 }}>
               <Button label="کپی گزارش متنی" icon="copy-outline" onPress={async () => flash((await copyText(buildText())) ? 'گزارش کپی شد.' : 'کپی ممکن نشد.')} />
+              <Button label={exportBusy ? 'در حال ساخت گزارش…' : 'خروجی PDF چاپی'} icon="document-outline" variant="soft" disabled={exportBusy} onPress={exportPdf} />
+              <Button label={exportBusy ? 'در حال ساخت گزارش…' : 'خروجی Excel'} icon="grid-outline" variant="soft" disabled={exportBusy} onPress={exportXlsx} />
               <Button label="اشتراک‌گذاری گزارش" icon="share-social-outline" variant="soft" onPress={async () => {
                 const r = await shareText('گزارش عملکرد معلم', buildText());
                 flash(r === 'copied' ? 'متن گزارش کپی شد.' : r === 'shared' ? 'آمادهٔ اشتراک‌گذاری شد.' : 'اشتراک ممکن نشد.');

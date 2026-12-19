@@ -74,8 +74,7 @@ export function Profile({ onBack }: { onBack: () => void }) {
           <Row gap={12}>
             <Ionicons name="information-circle-outline" size={24} color={theme.primary} />
             <T size={12.5} color={theme.subtext} style={{ flex: 1, lineHeight: 20 }}>
-              این نسخه محلی است: اطلاعات پروفایل فقط روی همین دستگاه ذخیره می‌شود. ورود با شماره موبایل و کد تأیید (OTP)،
-              چند مدرسه و همگام‌سازی امن بین دستگاه‌ها در فاز بک‌اند (PostgreSQL) طبق PRD فعال می‌شود.
+              اطلاعات پروفایل روی همین دستگاه ذخیره می‌شود. چند مدرسه، پایه‌ها و دروس تدریسی را همین‌جا ثبت کن تا پیشنهادهای برنامهٔ روزانه دقیق‌تر باشند.
             </T>
           </Row>
         </Card>

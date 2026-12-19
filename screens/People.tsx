@@ -3,7 +3,7 @@ import { View, ScrollView, Pressable, Platform, StyleSheet } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../lib/icons';
 import { Header } from '../components/Header';
-import { T, Card, Row, FAB, Sheet, Field, Button, EmptyState, useTheme, useLayout, SelectRow } from '../components/ui';
+import { T, Card, Row, FAB, Sheet, Field, Button, EmptyState, Pill, useTheme, useLayout, SelectRow } from '../components/ui';
 import { DateField } from '../components/Fields';
 import { openExternalUrl } from '../lib/security/urls';
 import { useStore, uid, Student, StudentRecord, StudentRecordType, RECORD_META, STUDENT_FLAGS, StudentFlags, DatedNote, SchoolClass } from '../lib/store';
@@ -16,6 +16,9 @@ import { useUndo } from '../components/kit/snackbar';
 import { useContact } from '../components/ContactSheet';
 import { studentAttendanceHistory } from '../lib/domain/attendance';
 import { mergeImportedStudents, mergeSummary } from '../lib/domain/students';
+import { gradeAverage, hasDecline, numericGradesFor } from '../lib/domain/teacher';
+import { homeworkDeliveredCount } from '../lib/domain/teacher';
+import { shareText } from '../lib/share';
 
 import { useTourTarget } from '../components/tour/registry';
 export function People({ onBack, navigate, embedded = false, initialClassId, focusStudentId }: { onBack?: () => void; navigate: (s: string) => void; embedded?: boolean; initialClassId?: string; focusStudentId?: string }) {
@@ -384,7 +387,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         ) : (
           <>
             <T size={12.5} color={theme.subtext} style={{ marginBottom: 10, lineHeight: 22 }}>
-              فایل XLSX یا CSV را انتخاب کنید. ستون‌های «نام و نام خانوادگی»، «نام پدر»، «کد ملی»، «تلفن همراه» و «تاریخ تولد» به‌صورت خودکار تشخیص داده می‌شوند؛ پیش از ثبت، فهرست را ببینید و تأیید کنید. PDF، Word و تصویر قابل ورود نیستند.
+              فایل XLSX، CSV، PDF یا عکس متن را انتخاب کنید. ستون‌ها به‌صورت هوشمند تشخیص داده می‌شوند؛ پیش از ثبت، فهرست، اسامی، تلفن‌ها و کدهای ملی را بازبینی و در صورت نیاز اصلاح کنید.
             </T>
             <Card style={{ marginBottom: 12, backgroundColor: theme.primarySoft }}>
               <Row gap={8}><Ionicons name="document-text-outline" size={18} color={theme.primary} /><T size={13} weight="800" face="body" color={theme.primary}>{toFa(importCount)} دانش‌آموز شناسایی شد</T></Row>
@@ -462,6 +465,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                   <T size={11.5} color={theme.muted} style={{ marginTop: 8, lineHeight: 18 }}>{iParsed.warnings.join(' ')}</T>
                 )}
               </Card>
+
             )}
             {iRows.map((r, i) => {
               const dup = importPreview.statuses[i] === 'duplicate';
@@ -532,6 +536,56 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                 <Button label="ارسال پیامک به اولیا" icon="chatbubble-ellipses-outline" variant="soft" style={{ marginTop: 12 }} onPress={() => contact.open({ name: `اولیای ${liveDetail.name}`, phone: liveDetail.parentPhone!, smsBody: 'اولیای محترم، دربارهٔ وضعیت فرزندتان نیاز به هماهنگی داریم. کار معلم' })} />
               )}
             </Card>
+
+            {(() => {
+              const studentId = liveDetail.id;
+              const avg = gradeAverage(data.grades, studentId);
+              const declining = hasDecline(data.grades, studentId);
+              const recentGrades = numericGradesFor(data.grades, studentId, classId).slice(-6);
+              const delivered = (data.homework || []).filter((h) => h.classId === classId && (h.deliveredIds || []).includes(studentId)).length;
+              const due = (data.homework || []).filter((h) => h.classId === classId).length;
+              const progressText = [
+                `پیشرفت تحصیلی ${liveDetail.name}`,
+                avg == null ? 'نمرهٔ عددی ثبت نشده است.' : `میانگین کلی: ${toFa(avg.toFixed(1))} از ۲۰`,
+                `حضور: ${toFa(attStats(studentId).absence)} غیبت، ${toFa(attStats(studentId).late)} تأخیر`,
+                `تکلیف: ${toFa(delivered)} از ${toFa(due)} تحویل داده‌شده`,
+                declining ? 'روند نزولی اخیر؛ تکلیف جبرانی و گفت‌وگوی کوتاه پیشنهاد می‌شود.' : 'روند اخیر نگران‌کننده نیست.',
+              ].join('\n');
+              return (
+                <Card style={{ marginBottom: 14 }}>
+                  <Row gap={8} style={{ marginBottom: 10 }}>
+                    <Ionicons name="trending-up-outline" size={20} color={theme.primary} />
+                    <T size={14} weight="800">پیگیری فردی و پیشرفت</T>
+                  </Row>
+                  {recentGrades.length > 0 && (
+                    <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-end', height: 70, gap: 6, marginBottom: 10 }}>
+                      {recentGrades.map((g, i) => {
+                        const value = Number(g.value);
+                        const height = Number.isFinite(value) ? Math.max(8, Math.min(62, (value / 20) * 62)) : 8;
+                        return (
+                          <View key={g.id} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: 62 }}>
+                            <View style={{ width: '72%', height, borderRadius: 7, backgroundColor: declining ? theme.warning : theme.primary }} />
+                            <T size={9.5} color={theme.muted} style={{ marginTop: 3 }}>{toFa(i + 1)}</T>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+                  <Row gap={8} style={{ flexWrap: 'wrap' }}>
+                    <Pill label={avg == null ? 'بدون نمره' : `میانگین ${toFa(avg.toFixed(1))}`} color={theme.primary} bg={theme.primarySoft} />
+                    <Pill label={`${toFa(delivered)} تکلیف تحویل`} color={theme.success} bg={theme.success + '18'} />
+                    {declining && <Pill label="نیاز به پیگیری" color={theme.warning} bg={theme.warning + '18'} />}
+                  </Row>
+                  <T size={12} color={theme.subtext} style={{ marginTop: 9, lineHeight: 20 }}>
+                    {declining ? 'توصیهٔ انسانی: تکلیف جبرانی کوتاه و گفت‌وگوی انگیزشی پیشنهاد شود؛ نتیجه با معلم بازبینی شود.' : 'برای حفظ روند: بازخورد مشخص و یک گام بعدی کوچک برای این دانش‌آموز تعیین شود.'}
+                  </T>
+                  <Row gap={8} style={{ marginTop: 10 }}>
+                    <Button label="ثبت تکلیف جبرانی" icon="book-outline" variant="soft" onPress={() => navigate('Homework')} style={{ flex: 1 }} />
+                    <Button label="اشتراک خلاصه" icon="share-social-outline" variant="ghost" onPress={async () => { await shareText('خلاصهٔ پیشرفت دانش‌آموز', progressText); }} style={{ flex: 1 }} />
+                  </Row>
+                </Card>
+              );
+            })()}
 
             {/* attendance summary */}
             <Row gap={8} style={{ marginBottom: 12 }}>

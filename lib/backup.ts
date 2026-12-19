@@ -111,6 +111,14 @@ async function recallDir(): Promise<string | null> {
   }
 }
 
+async function forgetDir() {
+  cachedDir = null;
+  try {
+    const { default: AsyncStorage } = await import('@react-native-async-storage/async-storage');
+    await AsyncStorage.removeItem(DIR_KEY);
+  } catch {}
+}
+
 async function writeWithSaf(dirUri: string, fileName: string, json: string): Promise<string> {
   const SAF = (FileSystem as any).StorageAccessFramework;
   const fileUri: string = await SAF.createFileAsync(dirUri, fileName, 'application/json');
@@ -128,7 +136,7 @@ async function saveOnAndroid(fileName: string, json: string): Promise<BackupResu
         await writeWithSaf(prev, fileName, json);
         return { ok: true, fileName, location: 'پوشه‌ای که قبلاً انتخاب کردید (مثلاً Download)', method: 'saf-cached' };
       } catch {
-        cachedDir = null;
+        await forgetDir();
       }
     }
     // ۲) اولین بار: کاربر پوشه را انتخاب می‌کند (پیشنهاد: Download)

@@ -11,6 +11,7 @@ import { Header } from '../../components/Header';
 import { T, Card, Row, FAB, Sheet, Field, Button, EmptyState, SelectRow, useTheme, useLayout, SectionHeader, Pill } from '../../components/ui';
 import { useStore, uid, PORTFOLIO_CATEGORIES, type PortfolioCategory, type PortfolioItem } from '../../lib/store';
 import { toFa, todayKeyJ, shortDateLabel } from '../../lib/persian';
+import { shareText } from '../../lib/share';
 
 const CAT_ICON: Record<string, string> = {
   'رزومه حرفه‌ای': 'person-outline', 'مستندات عملکرد': 'folder-outline', 'سوابق تدریس': 'school-outline',
@@ -130,6 +131,23 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
               دستیار نگارش در «دستیار هوشمند» برای اقدام‌پژوهی، گزارش عملکرد سالانه و متن تقدیرنامه پیش‌نویس آماده می‌کند تا در همین پرونده ثبتش کنی.
             </T>
           </Row>
+          <Button
+            label="اشتراک خلاصهٔ تجربهٔ حرفه‌ای"
+            icon="share-social-outline"
+            variant="soft"
+            style={{ marginTop: 10 }}
+            onPress={() => void shareText(
+              'خلاصهٔ تجربهٔ حرفه‌ای معلم',
+              [
+                data.profile?.teacherName || 'معلم',
+                data.profile?.degreeLevel ? `مدرک: ${data.profile.degreeLevel}` : '',
+                data.profile?.degreeField ? `رشته: ${data.profile.degreeField}` : '',
+                `تعداد مستندهای حرفه‌ای: ${toFa(items.length)}`,
+                `آمادگی ثبت‌شدهٔ دسته‌های پرونده: ${toFa(readiness)}٪`,
+                'معلم‌یار — دستیار هوشمند معلمان ایران',
+              ].filter(Boolean).join('\n'),
+            )}
+          />
         </Card>
       </ScrollView>
 

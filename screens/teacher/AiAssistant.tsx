@@ -13,6 +13,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, TextInput, ActivityIndicator, Image, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { Ionicons } from '../../lib/icons';
 import { primaryActionColor } from '../../lib/theme';
 import { SvgXml } from 'react-native-svg';
@@ -596,8 +598,39 @@ export function AiAssistant() {
   };
 
   /** پیوست فایل (وب): متنی تا ۶۰۰۰ نویسه در همان درخواست می‌رود؛ PDF تا ۷۰۰KB به /api/ai/analyze (فاز ۶) */
-  const pickAttach = () => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') { flash('پیوست فایل فعلاً فقط در نسخهٔ وب ممکن است.'); return; }
+  const pickAttach = async () => {
+    if (Platform.OS !== 'web') {
+      try {
+        const picked = await DocumentPicker.getDocumentAsync({
+          type: ['text/plain', 'text/csv', 'application/json', 'application/pdf'],
+          copyToCacheDirectory: true,
+          multiple: false,
+        });
+        if (picked.canceled || !picked.assets?.length) return;
+        const asset = picked.assets[0];
+        const name = asset.name || 'فایل پیوست';
+        const mime = asset.mimeType || '';
+        const isPdf = /\.pdf$/i.test(name) || /pdf/i.test(mime);
+        if (isPdf) {
+          if (typeof asset.size === 'number' && asset.size > 700_000) { flash('PDF بزرگ‌تر از ۷۰۰ کیلوبایت است؛ صفحه‌های کمتری بفرست.'); return; }
+          const data = await FileSystem.readAsStringAsync(asset.uri, { encoding: (FileSystem as any).EncodingType?.Base64 ?? 'base64' });
+          if (!data) { flash('خواندن PDF ممکن نشد.'); return; }
+          setAttach({ name, mime: 'application/pdf', data });
+          flash(`سند «${name}» پیوست شد؛ پرسشت را بنویس و بفرست.`);
+          return;
+        }
+        if (typeof asset.size === 'number' && asset.size > 300_000) { flash('فایل بزرگ‌تر از ۳۰۰ کیلوبایت است؛ کوچک‌ترش کن.'); return; }
+        const text = await FileSystem.readAsStringAsync(asset.uri, { encoding: (FileSystem as any).EncodingType?.UTF8 ?? 'utf8' });
+        const clean = String(text || '').slice(0, 6000);
+        if (!clean.trim()) { flash('فایل متنی خالی است.'); return; }
+        setAttach({ name, text: clean });
+        flash(`پیوست «${name}» آمادهٔ ارسال است.`);
+      } catch {
+        flash('انتخاب یا خواندن فایل ممکن نشد.');
+      }
+      return;
+    }
+    if (typeof document === 'undefined') { flash('پیوست فایل در این محیط مرورگری در دسترس نیست.'); return; }
     const box = document.createElement('input');
     box.type = 'file';
     box.accept = '.txt,.md,.csv,.json,.pdf,text/plain,text/markdown,text/csv,application/json,application/pdf';
@@ -1639,12 +1672,10 @@ export function AiAssistant() {
               style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: listening ? theme.danger : theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name={listening ? 'stop-circle-outline' : 'mic-outline'} size={20} color={listening ? '#fff' : theme.primary} />
             </Pressable>
-            {Platform.OS === 'web' && (
-              <Pressable onPress={pickAttach} accessibilityLabel="پیوست فایل متنی یا PDF" hitSlop={6}
-                style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="attach-outline" size={19} color={theme.subtext} />
-              </Pressable>
-            )}
+            <Pressable onPress={() => void pickAttach()} accessibilityLabel="پیوست فایل متنی یا PDF" hitSlop={6}
+              style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="attach-outline" size={19} color={theme.subtext} />
+            </Pressable>
             {busy ? (
               <Pressable onPress={stopGeneration} accessibilityLabel="توقف تولید" hitSlop={6}
                 style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: theme.danger, alignItems: 'center', justifyContent: 'center' }}>

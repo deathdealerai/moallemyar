@@ -76,8 +76,8 @@
 3. یک فایل zip دانلود می‌شود (۶۰–۹۰ مگابایت) → از حالت فشرده در بیاور.
 4. داخلش:
    ```
-   moallemyar-1.0.20-bazaar.apk
-   SHA256-1.0.20.txt
+   moallemyar-1.1.7-bazaar.apk
+   SHA256-1.1.7.txt
    ```
 
 ---
@@ -91,7 +91,7 @@
 
 1. [pishkhan.cafebazaar.ir](https://pishkhan.cafebazaar.ir) → حساب توسعه‌دهنده → برنامهٔ جدید
 2. نام بسته: **`ir.moallemaneha.moallemyar`**
-3. آپلود همان `moallemyar-1.0.20-bazaar.apk`
+3. آپلود همان `moallemyar-1.1.7-bazaar.apk`
 4. متن‌ها و تصاویر از `store/bazaar/` (`listing-fa.md`، `icon-512.png`، `feature-graphic.png`، `screenshots/`)
 5. سیاست حریم خصوصی: `https://moallemyar-three.vercel.app/privacy.html`
 6. **ارسال برای بازبینی**

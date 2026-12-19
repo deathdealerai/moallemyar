@@ -17,13 +17,15 @@ import { pendingTasks, classSummaries } from '../../lib/domain/teacher';
 import { teacherScheduleForDay } from '../../lib/domain/teacherSchedule';
 import { quickActionRows } from '../../lib/domain/homeLayout';
 import { useTourTarget } from '../../components/tour/registry';
+import { dailyClinicSteps, todayPreparationPrompt } from '../../lib/dailyWorkflow';
 
 const KIND_ICON: Record<string, string> = {
   attendance: 'checkmark-done-outline', exam: 'document-text-outline', plan: 'flag-outline',
-  homework: 'book-outline', meeting: 'people-outline',
+  homework: 'book-outline', meeting: 'people-outline', grade: 'stats-chart-outline', reminder: 'notifications-outline',
 };
 const KIND_LABEL: Record<string, string> = {
   attendance: 'حضور و غیاب', exam: 'آزمون', plan: 'کار در انتظار', homework: 'تکلیف', meeting: 'ملاقات',
+  grade: 'دفتر نمره', reminder: 'پیگیری',
 };
 
 /** میان‌برهای «شروع سریع» — برچسب‌ها ثابت‌اند تا ترتیب/نمایش دلخواه معلم (homeQuick) پایدار بماند */
@@ -88,6 +90,8 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
   const greeting = hour < 11 ? 'صبح بخیر' : hour < 17 ? 'روز بخیر' : 'عصر بخیر';
   const studentCount = summaries.reduce((sum, c) => sum + c.studentCount, 0);
   const dailyNudge = DAILY_NUDGES[(jy * 367 + jm * 31 + jd) % DAILY_NUDGES.length];
+  const clinicSteps = useMemo(() => dailyClinicSteps(data, today), [data, today]);
+  const preparationPrompt = useMemo(() => todayPreparationPrompt(data, dow), [data, dow]);
 
   const openTask = (kind: string) => {
     if (kind === 'attendance') navigate('Attendance');
@@ -95,6 +99,8 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
     else if (kind === 'homework') navigate('Homework');
     else if (kind === 'meeting') navigate('Meetings');
     else if (kind === 'plan') navigate('Planner');
+    else if (kind === 'grade') navigate('GradeBook');
+    else if (kind === 'reminder') navigate('Attendance');
     else goTab(1);
   };
 
@@ -323,6 +329,46 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
         ))}
 
         {/* محتوای روزانهٔ کوچک و کاربردی */}
+        {preparationPrompt && (
+          <Card style={{ marginTop: 17, borderColor: theme.accent + '45', backgroundColor: theme.accent + '0E' }}>
+            <Row gap={10} style={{ alignItems: 'flex-start' }}>
+              <View style={{ width: 38, height: 38, borderRadius: 14, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="sparkles-outline" size={19} color={theme.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T size={12} weight="800" color={theme.primary}>پیشنهاد خودکار آماده‌سازی</T>
+                <T size={12.5} color={theme.text} style={{ marginTop: 4, lineHeight: 21 }}>{preparationPrompt}</T>
+              </View>
+            </Row>
+            <Pressable onPress={() => goTab(3)} style={{ marginTop: 10, alignSelf: 'flex-start', flexDirection: 'row-reverse', alignItems: 'center', gap: 5 }}>
+              <T size={11.5} weight="800" color={theme.primary}>ساخت طرح درس، سؤال و کاربرگ</T>
+              <Ionicons name="chevron-back" size={13} color={theme.primary} />
+            </Pressable>
+          </Card>
+        )}
+
+        <Card style={{ marginTop: 12, paddingVertical: 13 }}>
+          <SectionHeader icon="flash-outline" title="کلینیک کوتاه شروع روز" subtitle="سه مرحله تا آماده شدن کارهای روزانه" />
+          {clinicSteps.map((step) => (
+            <Pressable
+              key={step.id}
+              accessibilityRole="button"
+              accessibilityLabel={step.title}
+              onPress={() => step.id === 'attendance' ? navigate('Attendance') : step.id === 'homework' ? navigate('Homework') : navigate('TeacherSchedule')}
+              style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, paddingVertical: 8 }}
+            >
+              <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: step.done ? theme.success : theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={step.done ? 'checkmark' : 'ellipse-outline'} size={16} color={step.done ? '#fff' : theme.muted} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T size={12.5} weight="800" color={step.done ? theme.muted : theme.text}>{step.title}</T>
+                <T size={10.8} color={theme.muted} style={{ marginTop: 2 }}>{step.subtitle}</T>
+              </View>
+              <Ionicons name="chevron-back" size={15} color={theme.muted} />
+            </Pressable>
+          ))}
+        </Card>
+
         <Card style={{ marginTop: 17, borderColor: theme.primary + '35', backgroundColor: theme.primarySoft }}>
           <Row gap={10} style={{ alignItems: 'flex-start' }}>
             <View style={{ width: 38, height: 38, borderRadius: 14, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' }}>
