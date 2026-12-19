@@ -41,9 +41,12 @@ export function prefetchScreens(): void {
   prefetchStarted = true;
 
   const warm = () => {
+    // تب‌ها و دو مسیر پرکاربرد روزمره (کلاس‌ها و حضور و غیاب) اول از همه
     void import('../screens/teacher/MyClass');
     void import('../screens/teacher/EdTools');
     void import('../screens/teacher/MoreTeacher');
+    void import('../screens/People');
+    void import('../screens/Attendance');
     // سنگین‌ترین تکه آخر از همه؛ اگر کاربر همان‌جا برود، Suspense اسکلت نشان می‌دهد
     const idle: (cb: () => void) => void =
       typeof (globalThis as any).requestIdleCallback === 'function'
