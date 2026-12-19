@@ -383,7 +383,26 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         <Button label={cEditId ? 'ذخیرهٔ تغییرات' : 'افزودن کلاس'} icon={cEditId ? 'save-outline' : 'add'} onPress={saveClass} />
       </Sheet>
 
-      <Sheet visible={iOpen} onClose={() => { setIOpen(false); setIGrid([]); }} title="وارد کردن اطلاعات">
+      <Sheet
+        visible={iOpen}
+        onClose={() => { setIOpen(false); setIGrid([]); }}
+        title="وارد کردن اطلاعات"
+
+        footer={importPreview ? (
+          <>
+            <Button
+              label={importPreview.added.length
+                ? `افزودن ${toFa(importPreview.added.length)} دانش‌آموز به کلاس`
+                : importPreview.updates.length
+                  ? `تکمیل اطلاعات ${toFa(importPreview.updates.length)} دانش‌آموز`
+                  : 'ثبت‌نکردن موارد تکراری'}
+              icon="cloud-upload-outline"
+              onPress={doImport}
+            />
+            <Button label="انتخاب فایل دیگر" icon="folder-open-outline" variant="ghost" onPress={openExcelImport} style={{ marginTop: 8 }} />
+          </>
+        ) : undefined}
+      >
         {iErr ? (
           <>
             <Card style={{ marginBottom: 12, backgroundColor: theme.cardAlt }}><Row gap={10}><Ionicons name="alert-circle-outline" size={20} color={theme.danger} /><T size={12.5} color={theme.subtext} style={{ flex: 1, lineHeight: 22 }}>{iErr}</T></Row></Card>
@@ -492,17 +511,6 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                 </Row>
               );
             })}
-            <View style={{ height: 12 }} />
-            <Button
-              label={importPreview.added.length
-                ? `افزودن ${toFa(importPreview.added.length)} دانش‌آموز به کلاس`
-                : importPreview.updates.length
-                  ? `تکمیل اطلاعات ${toFa(importPreview.updates.length)} دانش‌آموز`
-                  : 'ثبت‌نکردن موارد تکراری'}
-              icon="cloud-upload-outline"
-              onPress={doImport}
-            />
-            <Button label="انتخاب فایل دیگر" icon="folder-open-outline" variant="ghost" onPress={openExcelImport} style={{ marginTop: 8 }} />
           </>
         )}
       </Sheet>

@@ -21,6 +21,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import sys
@@ -335,8 +336,13 @@ def test_pdf_import(page: Page):
     assert "پدر: هومان" in text, "نام پدر دانش‌آموز اول در پیش‌نمایش نیست"
     assert "۲۴۰۰۴۵۶۱۳۵".translate(FA_DIGITS) in text.translate(FA_DIGITS), "کد دانش‌آموزی اول در پیش‌نمایش نیست"
 
-    add_btn = page.get_by_text(re.compile(r"افزودن\s*[۰-۹0-9]+\s*دانش‌آموز به کلاس"))
-    add_btn.last.click(force=True)
+    # دکمهٔ تأیید در پاورقی چسبانِ شیت است و نباید نیاز به اسکرول داشته باشد
+    add_btn = page.locator('[role="button"]', has_text=re.compile(r"افزودن\s*[۰-۹0-9]+\s*دانش‌آموز به کلاس")).last
+    add_btn.wait_for(state="visible", timeout=15000)
+    box = add_btn.bounding_box()
+    vp = page.viewport_size or {"height": 844}
+    assert box and 0 < box["y"] < vp["height"], f"دکمهٔ تأیید ورود از کادر صفحه بیرون است (y={box and box['y']})"
+    add_btn.click()
     time.sleep(2)
     body = page.inner_text("body")
     assert "محمد احمدی دوقزلو" in body, "دانش‌آموزان پس از ثبت در فهرست کلاس نیامدند"
@@ -398,20 +404,27 @@ def test_api_hardening(page: Page):
     r = page.request.get(api)
     assert r.status == 405, f"GET باید 405 بدهد، داد {r.status}"
 
-    r = page.request.post(api, data={"fileName": "x.pdf"})
+    def post_json(payload: dict):
+        return page.request.post(api, data=json.dumps(payload), headers={"Content-Type": "application/json"})
+
+    r = post_json({"fileName": "x.pdf"})
     assert r.status == 400, f"بدون data باید 400 بدهد، داد {r.status}"
 
-    r = page.request.post(api, data={"fileName": "a.docx", "mime": "application/msword", "data": "AAAA"})
+    r = post_json({"fileName": "a.docx", "mime": "application/msword", "data": "AAAA"})
     assert r.status == 400, f"فایل Word باید 400 بدهد، داد {r.status}"
     assert "PDF" in (r.json().get("message") or ""), "پیام باید مسیر PDF/عکس را توضیح دهد"
 
-    fake = page.request.post(api, data={"fileName": "x.pdf", "mime": "application/pdf", "data": "ZGVmaW5pdGVseS1ub3QtcGRm"})
+    fake = post_json({"fileName": "x.pdf", "mime": "application/pdf", "data": "ZGVmaW5pdGVseS1ub3QtcGRm"})
     assert fake.status == 400, f"PDF جعلی باید 400 بدهد، داد {fake.status}"
     body = fake.json()
     assert body.get("ok") is False, "پاسخ PDF جعلی باید ok:false باشد"
-    assert "PDF" in (body.get("message") or ""), "پیام PDF جعلی گویا نیست"
+    assert body.get("code") == "unsupported", f"کد خطای PDF جعلی باید unsupported باشد، بود {body.get('code')}"
+    msg = body.get("message") or ""
+    assert "PDF" in msg and "معتبر نیست" in msg, f"پیام PDF جعلی گویا نیست: «{msg}»"
 
-    r = page.request.post(BASE_URL + "/api/ai/analyze", data={})
+    r = page.request.post(
+        BASE_URL + "/api/ai/analyze", data=json.dumps({}), headers={"Content-Type": "application/json"}
+    )
     assert r.status in (400, 405), f"analyze با بدنهٔ خالی باید 400/405 بدهد، داد {r.status}"
     return "405/400 و پیام‌های فارسی"
 

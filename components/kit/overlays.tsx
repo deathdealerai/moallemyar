@@ -10,7 +10,14 @@ import { R } from '../../lib/theme';
 import { useTheme } from './hooks';
 import { T } from './typography';
 
-export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
+export function Sheet({ visible, onClose, title, children, footer }: {
+  visible: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+  /** دکمه‌های اصلی شیت؛ بیرون از ناحیهٔ اسکرول و همیشه در دسترس می‌مانند */
+  footer?: React.ReactNode;
+}) {
   const theme = useTheme();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -36,10 +43,15 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             automaticallyAdjustKeyboardInsets
-            contentContainerStyle={{ padding: 20, paddingBottom: 44 }}
+            contentContainerStyle={{ padding: 20, paddingBottom: footer ? 20 : 44 }}
           >
             {children}
           </ScrollView>
+          {footer ? (
+            <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 20, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border, backgroundColor: theme.bg }}>
+              {footer}
+            </View>
+          ) : null}
         </Pressable>
       </Pressable>
       </KeyboardAvoidingView>
