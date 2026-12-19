@@ -96,6 +96,23 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
   );
   const clinicDoneCount = clinicSteps.filter((step) => step.done).length;
   const preparationPrompt = useMemo(() => todayPreparationPrompt(data, dow), [data, dow]);
+  const firstTodayEntry = todaySchedule[0];
+  const firstTodayClass = firstTodayEntry
+    ? summaries.find((cls) => cls.name === firstTodayEntry.assignment.className)
+    : undefined;
+  const nextClinicStep = clinicSteps.find((step) => !step.done);
+  const startToday = () => {
+    if (!nextClinicStep) {
+      navigate('Planner');
+      return;
+    }
+    if (nextClinicStep.id === 'attendance') navigate('Attendance');
+    else if (nextClinicStep.id === 'homework') navigate('Homework');
+    else navigate('TeacherSchedule');
+  };
+  const startTodayLabel = !nextClinicStep
+    ? 'برنامه‌ریزی فردا'
+    : nextClinicStep.id === 'schedule' ? 'تکمیل برنامهٔ امروز' : 'شروع کارهای امروز';
 
   const openTask = (kind: string) => {
     if (kind === 'attendance') navigate('Attendance');
@@ -131,37 +148,74 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <Header title="میزکار معلم" subtitle={`${weekDayNameOfKey(today)} ${shortDateLabel(today)} ${toFa(jy)}`} help="" helpLabel="راهنمای برنامه" />
+      <Header
+        title={`${greeting}، ${firstName}`}
+        subtitle={`${weekDayNameOfKey(today)} ${shortDateLabel(today)} ${toFa(jy)}`}
+        right={
+          <Pressable
+            onPress={() => navigate('Settings')}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="تنظیم یادآورهای روزانه"
+            style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 15, backgroundColor: '#FFFFFF18', borderWidth: 1, borderColor: '#FFFFFF28', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
+          >
+            <Ionicons name="notifications-outline" size={21} color="#FFFFFF" />
+          </Pressable>
+        }
+        help=""
+        helpLabel="راهنمای برنامه"
+      />
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
-        {/* خوشامد شخصی و میان‌بُر اصلی */}
+        {/* نوبت نخست امروز و اقدام بعدی معلم */}
         <LinearGradient
           colors={primaryGradient(theme)}
           start={{ x: 0.02, y: 0 }}
           end={{ x: 0.98, y: 1 }}
-          style={{ borderRadius: 26, padding: 19, overflow: 'hidden', minHeight: 172 }}
+          style={{ borderRadius: 26, padding: 19, overflow: 'hidden' }}
         >
           <View pointerEvents="none" style={{ position: 'absolute', left: -45, top: -58, width: 170, height: 170, borderRadius: 90, backgroundColor: '#FFFFFF12' }} />
           <View pointerEvents="none" style={{ position: 'absolute', right: -44, bottom: -88, width: 200, height: 200, borderRadius: 100, backgroundColor: '#FFFFFF10' }} />
           <Row style={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
             <View style={{ flex: 1, paddingLeft: 8 }}>
-              <Pill label="میزکار امروز" color="#FFFFFF" bg="#FFFFFF24" />
-              <T size={23} weight="800" color="#FFFFFF" style={{ marginTop: 12, lineHeight: 34 }}>
-                {greeting}، {firstName}
+              <Pill label={firstTodayEntry ? 'اولین زنگ امروز' : 'برنامهٔ امروز'} color="#FFFFFF" bg="#FFFFFF24" />
+              <T size={21} weight="800" color="#FFFFFF" style={{ marginTop: 12, lineHeight: 32 }} numberOfLines={2}>
+                {firstTodayEntry
+                  ? `${firstTodayEntry.assignment.subject || firstTodayEntry.assignment.className || 'کلاس امروز'}`
+                  : 'برای امروز آماده شو'}
               </T>
-              <T size={12.5} color="#F4F0FF" style={{ marginTop: 2, lineHeight: 21 }}>
-                برنامهٔ امروز، اولویت‌ها و کلاس‌ها را یک‌جا ببین.
+              <T size={12.5} color="#F4F0FF" style={{ marginTop: 3, lineHeight: 21 }} numberOfLines={2}>
+                {firstTodayEntry
+                  ? [`زنگ ${toFa(firstTodayEntry.period)}`, firstTodayEntry.assignment.className ? `کلاس ${firstTodayEntry.assignment.className}` : '', firstTodayClass?.grade ? `پایهٔ ${firstTodayClass.grade}` : ''].filter(Boolean).join(' • ')
+                  : 'اگر امروز کلاس داری، زنگ‌ها را در برنامهٔ هفتگی ثبت کن.'}
               </T>
             </View>
             <View style={{ width: 52, height: 52, borderRadius: 19, backgroundColor: '#FFFFFF22', borderWidth: 1, borderColor: '#FFFFFF38', alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="sunny-outline" size={27} color="#FFF2C6" />
+              <Ionicons name={firstTodayEntry ? 'school-outline' : 'calendar-outline'} size={26} color="#FFF2C6" />
             </View>
           </Row>
-          <Pressable onPress={() => goTab(3)} accessibilityRole="button" accessibilityLabel="رفتن به دستیار هوشمند"
-            style={({ pressed }) => ({ marginTop: 16, alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, flexDirection: 'row-reverse', gap: 7, alignItems: 'center', opacity: pressed ? 0.88 : 1 })}>
-            <Ionicons name="sparkles" size={15} color={theme.primaryDeep} />
-            <T size={12} weight="800" color={theme.primaryDeep}>برای امروز ایده بگیر</T>
-            <Ionicons name="chevron-back" size={14} color={theme.primaryDeep} />
-          </Pressable>
+          <View style={{ flexDirection: width < 390 ? 'column' : 'row-reverse', gap: 8, marginTop: 15 }}>
+            <Pressable
+              onPress={startToday}
+              accessibilityRole="button"
+              accessibilityLabel={startTodayLabel}
+              style={({ pressed }) => ({ flex: 1, minHeight: 44, backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 10, flexDirection: 'row-reverse', justifyContent: 'center', gap: 7, alignItems: 'center', opacity: pressed ? 0.88 : 1 })}
+            >
+              <Ionicons name={nextClinicStep ? 'play' : 'calendar-outline'} size={15} color={theme.primaryDeep} />
+              <T size={12} weight="800" color={theme.primaryDeep} numberOfLines={1}>{startTodayLabel}</T>
+              <Ionicons name="chevron-back" size={14} color={theme.primaryDeep} />
+            </Pressable>
+            <Pressable
+              onPress={() => goTab(3)}
+              accessibilityRole="button"
+              accessibilityLabel="رفتن به دستیار هوشمند"
+              style={({ pressed }) => ({ flex: 1, minHeight: 44, backgroundColor: '#FFFFFF18', borderWidth: 1, borderColor: '#FFFFFF38', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 9, flexDirection: 'row-reverse', justifyContent: 'center', gap: 7, alignItems: 'center', opacity: pressed ? 0.82 : 1 })}
+            >
+              <Ionicons name="sparkles" size={15} color="#FFFFFF" />
+              <T size={12} weight="800" color="#FFFFFF" numberOfLines={1}>
+                از دستیار ایده بگیر
+              </T>
+            </Pressable>
+          </View>
         </LinearGradient>
 
         <Card style={{ marginTop: 13, paddingVertical: 14, borderColor: theme.primary + '35' }}>
