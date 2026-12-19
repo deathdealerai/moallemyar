@@ -187,11 +187,15 @@ def test_first_run(page: Page):
     # راست‌به‌چپ واقعی: در کارت‌ها آیکون باید سمت راست متن بنشیند و متن rtl رندر شود
     layout = page.evaluate(
         """() => {
-             const card = [...document.querySelectorAll('[aria-label]')]
-                .find((el) => el.getAttribute('aria-label') === 'حضور و غیاب');
+             const cards = [...document.querySelectorAll('[role="button"]')]
+                .filter((el) => el.textContent.replace(/[\uE000-\uF8FF]/g, '').trim().startsWith('حضور و غیاب'));
+             let card = null, icon = null;
+             for (const c of cards) {
+               const i = [...c.querySelectorAll('div')].find((el) => Math.round(el.getBoundingClientRect().width) === 41);
+               if (i) { card = c; icon = i; break; }
+             }
              if (!card) return null;
              const kids = [...card.querySelectorAll('div')];
-             const icon = kids.find((el) => Math.round(el.getBoundingClientRect().width) === 41);
              const text = kids.find((el) => el.textContent.trim() === 'حضور و غیاب');
              if (!icon || !text) return null;
              const ib = icon.getBoundingClientRect(), tb = text.getBoundingClientRect();
