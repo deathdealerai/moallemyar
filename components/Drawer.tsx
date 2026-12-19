@@ -217,7 +217,7 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
           <View style={{ backgroundColor: theme.card, borderRadius: 20, borderWidth: 1, borderColor: theme.border, padding: 14, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <T size={14} weight="800">چینش «سایر امکانات»</T>
-              <Pressable onPress={() => setOrderOpen(false)} hitSlop={10} accessibilityLabel="بستن"><Ionicons name="close" size={20} color={theme.muted} /></Pressable>
+              <Pressable onPress={() => setOrderOpen(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="بستن"><Ionicons name="close" size={20} color={theme.muted} /></Pressable>
             </Row>
             <Card style={{ marginBottom: 12, backgroundColor: theme.primarySoft }}>
               <Row gap={8} style={{ alignItems: 'center' }}>

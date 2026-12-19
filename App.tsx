@@ -305,7 +305,9 @@ function Shell() {
             {TABS.map((t, i) => (
               <Pressable key={t.label} onPress={() => { haptics('light'); goTab(i); }} accessibilityRole="button" accessibilityLabel={t.label} accessibilityState={{ selected: tab === i }}
                 style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, marginBottom: 6, backgroundColor: tab === i ? theme.primarySoft : pressed ? theme.cardAlt : 'transparent', borderWidth: 1, borderColor: tab === i ? theme.primary + '35' : 'transparent' })}>
-                <Ionicons name={(tab === i ? t.icon : t.iconOff) as any} size={21} color={tab === i ? theme.primary : theme.muted} />
+                <View {...({ 'aria-hidden': true } as any)}>
+                  <Ionicons name={(tab === i ? t.icon : t.iconOff) as any} size={21} color={tab === i ? theme.primary : theme.muted} />
+                </View>
                 <T size={14} weight={tab === i ? '800' : '600'} color={tab === i ? theme.primary : theme.subtext}>{t.label}</T>
               </Pressable>
             ))}

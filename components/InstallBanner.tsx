@@ -111,7 +111,7 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
                 : 'در منوی مرورگر ← «افزودن به صفحهٔ اصلی». بعد از آن آفلاین هم باز می‌شود.'}
             </T>
           </View>
-          <PressableScale onPress={dismiss} haptic={null} scaleTo={0.9} accessibilityLabel="بستن">
+          <PressableScale onPress={dismiss} haptic={null} scaleTo={0.9} accessibilityRole="button" accessibilityLabel="بستن">
             <View style={{ width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
               <Ionicons name="close" size={16} color={theme.muted} />
             </View>
