@@ -2881,7 +2881,7 @@ test('فاز ۱: کلاینت فقط same-origin صدا می‌زند؛ کلید
   assert.ok(!aiKey.includes('EXPO_PUBLIC_GEMINI_KEY'), 'کلید env نباید در کلاینت خوانده شود');
   assert.ok(!aiKey.includes('sharedKeys'), 'استخر کلاینت نباید کلید مشترک داشته باشد');
   const img = readFileSync('lib/teacher/imageGen.ts', 'utf8');
-  assert.ok(img.includes("IMAGE_PROXY_URL = '/api/img'"), 'پراکسی تصویر باید same-origin باشد');
+  assert.ok(img.includes("IMAGE_PROXY_URL = apiUrl('/api/img')"), 'پراکسی تصویر باید از پایهٔ پلتفرم apiBase باشد (وب same-origin · نیتیو مطلق)');
   const server = readFileSync('server/ai/keys.ts', 'utf8');
   assert.ok(server.includes('GEMINI_API_KEYS') && server.includes('KEYS_FEED_URL'), 'منبع کلید سرور باید env اول، فید پشتیبان باشد');
 });
@@ -3744,8 +3744,8 @@ test('هوش‌های دیگر: اعتبارسنجی extraKeys در سرور —
   const badKey = validateChatRequest({ ...base, extraKeys: [{ p: 'openai', k: 'short' }] });
   assert.ok(!badKey.ok, 'کلید کوتاه باید رد شود');
 
-  const tooMany = validateChatRequest({ ...base, extraKeys: new Array(5).fill({ p: 'openai', k: 'sk-abcdefghijklmnop' }) });
-  assert.ok(!tooMany.ok, 'بیش از ۴ مورد باید رد شود');
+  const tooMany = validateChatRequest({ ...base, extraKeys: new Array(9).fill({ p: 'openai', k: 'sk-abcdefghijklmnop' }) });
+  assert.ok(!tooMany.ok, 'بیش از ۸ مورد باید رد شود (سقف جدید = ۵ ارائه‌دهنده + پشتیبان)');
 
   const none = validateChatRequest(base);
   assert.ok(none.ok && !none.value.extraKeys, 'بدون extraKeys، فیلد نباید ساخته شود');
@@ -3968,6 +3968,68 @@ test('برنامه هفتگی: نام جدید در همهٔ منوها، زنگ
   const search = readFileSync('lib/searchIndex.ts', 'utf8');
   assert.ok(search.includes("title: 'برنامه هفتگی'"), 'عنوان جستجو به‌روز نشده');
   assert.ok(search.includes('برنامهٔ هفتگی من'), 'کلیدواژهٔ قدیمی جستجو باید برای سازگاری بماند');
+});
+
+test('زنجیرهٔ رایگان: Cloudflare و OpenRouter — دادهٔ مشترک بدون دامنه، کلید فقط env سرور، و پایهٔ API نیتیو', async () => {
+  // ۱) دادهٔ مشترک (کلاینت): شناسه/برچسب هست، دامنه نه
+  const provSrc = readFileSync('lib/teacher/extraProviders.ts', 'utf8');
+  assert.ok(!provSrc.includes('https://'), 'دامنهٔ خارجی نباید وارد دادهٔ مشترک کلاینت شود');
+  const { EXTRA_PROVIDERS, extraProvider, envExtraKeys } = await import('../server/ai/providers');
+  const ids = EXTRA_PROVIDERS.map((p) => p.id);
+  assert.ok(ids.includes('cloudflare') && ids.includes('openrouter'), 'ارائه‌دهندگان رایگان در فهرست نیستند');
+  assert.ok(ids.indexOf('cloudflare') < ids.indexOf('openai') && ids.indexOf('openrouter') < ids.indexOf('openai'), 'رایگانها باید در زنجیره مقدم پولیها باشند');
+  const cf = extraProvider('cloudflare');
+  const or = extraProvider('openrouter');
+  assert.ok(cf && or, 'ارائه‌دهنده پیدا نشد');
+  assert.equal(cf.env, 'CLOUDFLARE_API_TOKEN', 'env کلید Cloudflare');
+  assert.equal(or.env, 'OPENROUTER_API_KEY', 'env کلید OpenRouter');
+  assert.ok((or.models || []).some((m) => m.endsWith(':free')), 'مدل رایگان OpenRouter باید پسوند :free داشته باشد');
+
+  // ۲) کلید فقط از env سرور خوانده میشود (برای همهٔ کاربران، بدون نمایش به آنها)
+  (process as any).env.OPENROUTER_API_KEY = 'sk-or-v1-testkey0123456789abcdef';
+  try {
+    const keys = envExtraKeys('openrouter');
+    assert.equal(keys.length, 1, 'کلید پلتفرم OpenRouter از env سرور خوانده نشد');
+  } finally {
+    delete (process as any).env.OPENROUTER_API_KEY;
+  }
+
+  // ۳) پایهٔ نشانی فقط سمت سرور (حساب Cloudflare از env)
+  const { extraBase } = await import('../lib/teacher/aiRemote');
+  assert.equal(extraBase('openrouter'), 'https://openrouter.ai/api/v1');
+  assert.equal(extraBase('cloudflare'), null, 'بدون account_id نباید آدرس ساخته شود');
+  (process as any).env.CLOUDFLARE_ACCOUNT_ID = 'acc123test';
+  try {
+    const b = extraBase('cloudflare');
+    assert.ok(b && b.includes('/accounts/acc123test/') && b.endsWith('/ai/v1'), 'نشانی Cloudflare ساخته نشد');
+  } finally {
+    delete (process as any).env.CLOUDFLARE_ACCOUNT_ID;
+  }
+
+  // ۴) شناسهها و شکل کلید در پنل کلاینت
+  const aiKey = await import('../lib/teacher/aiKey');
+  assert.ok(aiKey.EXTRA_PROVIDER_IDS.includes('cloudflare' as any) && aiKey.EXTRA_PROVIDER_IDS.includes('openrouter' as any), 'شناسهها در پنل کلید نیستند');
+  assert.ok(aiKey.looksLikeExtraKey('openrouter', 'sk-or-v1-abcdef0123456789abcdef'), 'شکل کلید OpenRouter پذیرفته نشد');
+  assert.ok(aiKey.looksLikeExtraKey('cloudflare', 'cfut_' + 'a'.repeat(35)), 'شکل کلید Cloudflare پذیرفته نشد');
+  assert.ok(!aiKey.looksLikeExtraKey('openrouter', 'sk-کوتاه'), 'کلید نامعتبر رد نشد');
+
+  // ۵) سقف extraKeys با ۵ ارائهدهنده همزمان
+  const five = ['cloudflare', 'openrouter', 'openai', 'deepseek', 'mistral'].map((p, i) => ({ p, k: `key${i}abcdefghij12345` }));
+  assert.ok(validateChatRequest({ turns: [{ role: 'user', content: 'سلام' }], extraKeys: five }).ok, '۵ ارائه‌دهندهٔ همزمان باید پذیرفته شود');
+
+  // ۶) EngineName و env حساب فقط سمت سرور
+  const remote = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
+  assert.ok(remote.includes('CLOUDFLARE_ACCOUNT_ID'), 'حساب Cloudflare باید از env سرور بیاید');
+  const errSrc = readFileSync('lib/teacher/aiErrors.ts', 'utf8');
+  assert.ok(errSrc.includes("'cloudflare' | 'openrouter'"), 'EngineName شامل موتورهای جدید نیست');
+
+  // ۷) پایهٔ API: وب same-origin · نیتیو آدرس مطلق (fetch نسبی در RN کار نمیکند)
+  const { apiOrigin, apiUrl } = await import('../lib/teacher/apiBase');
+  assert.equal(apiOrigin(), 'https://moallemyar-three.vercel.app', 'در محیط بدون مرورگر باید آدرس مطلق سرور بیاید');
+  assert.ok(apiUrl('/api/ai/chat').endsWith('/api/ai/chat'), 'apiUrl مسیر را خراب کرد');
+  const clientSrc = readFileSync('lib/teacher/aiClient.ts', 'utf8');
+  assert.ok(clientSrc.includes("apiUrl('/api/ai/chat')"), 'aiClient باید از پایهٔ پلتفرم استفاده کند');
+  assert.ok(!/api\.cloudflare\.com|openrouter\.ai|generativelanguage/.test(clientSrc), 'کلاینت نباید دامنهٔ خارجی داشته باشد');
 });
 
 void (async () => {

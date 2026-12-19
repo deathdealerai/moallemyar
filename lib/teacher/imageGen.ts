@@ -10,12 +10,13 @@
 
 import { askAI } from './aiClient';
 import type { RemoteErr } from './aiRemote';
+import { apiUrl } from './apiBase';
 import { toEn } from '../persian';
 
 export type ImageEngineName = 'cloudflare' | 'siliconflow' | 'pollinations';
 
-/** نشانی پراکسی تصویر هم‌مبدأ (فایل api/img.ts همین پروژه — سازگار با CSP) */
-export const IMAGE_PROXY_URL = '/api/img';
+/** نشانی پراکسی تصویر — وب same-origin (CSP) · نیتیو آدرس مطلق سرور (apiBase) */
+export const IMAGE_PROXY_URL = apiUrl('/api/img');
 
 export function imageEngineLabelFa(engine: ImageEngineName): string {
   switch (engine) {

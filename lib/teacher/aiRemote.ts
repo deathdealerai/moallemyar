@@ -525,17 +525,35 @@ export async function askGroqWithKeys(
 
 /* ---------------- هماهنگ‌کننده: زنجیرهٔ چندموتوره — کار معلم هرگز متوقف نمی‌شود ---------------- */
 
-/* ---------------- هوش‌های افزوده: OpenAI-compatible (OpenAI/DeepSeek/Mistral) ---------------- */
+/* ---------------- هوش‌های افزوده: OpenAI-compatible (Cloudflare/OpenRouter/OpenAI/DeepSeek/Mistral) ---------------- */
 
 /**
  * دامنههای API فقط سمت سرور (همین ماژول هرگز وارد باندل کلاینت نمیشود —
  * فایل lib/teacher/extraProviders فقط برچسب/شناسه برای UI است).
+ * Cloudflare به account_id از env سرور نیاز دارد (بدون آن پرش میکند).
  */
 const EXTRA_BASES: Record<string, string> = {
   openai: 'https://api.openai.com/v1',
   deepseek: 'https://api.deepseek.com/v1',
   mistral: 'https://api.mistral.ai/v1',
+  openrouter: 'https://openrouter.ai/api/v1',
 };
+
+/** پایهٔ نشانی یک ارائهدهنده — فقط سمت سرور؛ null یعنی پیکربندی ندارد و زنجیره رد میشود */
+export function extraBase(id: string): string | null {
+  if (id === 'cloudflare') {
+    let acc = '';
+    try {
+      const v = process.env.CLOUDFLARE_ACCOUNT_ID;
+      acc = typeof v === 'string' ? v.trim() : '';
+    } catch {
+      acc = '';
+    }
+    if (!acc) return null;
+    return `https://api.cloudflare.com/client/v4/accounts/${acc}/ai/v1`;
+  }
+  return EXTRA_BASES[id] ?? null;
+}
 
 export type ExtraProviderResult = RemoteResult & { modelUsed?: string; keyTail?: string };
 
@@ -551,8 +569,8 @@ export async function askOpenAIStyle(
 ): Promise<ExtraProviderResult> {
   const stream = !!opts.onDelta;
   const messages = [{ role: 'system' as const, content: opts.systemPrompt ?? AI_SYSTEM_PROMPT }, ...turns.filter((t) => t.role !== 'system')];
-  const base = EXTRA_BASES[provider.id];
-  if (!base) return { ok: false, code: 'unknown', message: 'ارائه‌دهندهٔ ناشناخته است.' };
+  const base = extraBase(provider.id);
+  if (!base) return { ok: false, code: 'unknown', message: 'ارائه‌دهندهٔ پیکربندی نشده است؛ کلید یا تنظیمات سرور را بررسی کن.' };
 
   for (const model of provider.models) {
     const controller = new AbortController();

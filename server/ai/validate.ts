@@ -90,8 +90,8 @@ export function validateChatRequest(body: unknown): ValidateResult {
 
   let extraKeys: Array<{ p: string; k: string }> | undefined;
   if (b.extraKeys !== undefined && b.extraKeys !== null) {
-    if (!Array.isArray(b.extraKeys) || b.extraKeys.length > 4) {
-      errors.push('extraKeys: حداکثر ۴ مورد مجاز است');
+    if (!Array.isArray(b.extraKeys) || b.extraKeys.length > 8) {
+      errors.push('extraKeys: حداکثر ۸ مورد مجاز است');
     } else {
       for (let i = 0; i < b.extraKeys.length; i++) {
         const e = b.extraKeys[i] as Record<string, unknown> | null;

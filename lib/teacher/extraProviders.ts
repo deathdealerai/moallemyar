@@ -7,8 +7,11 @@
  *  • کلید پلتفرم اختیاری از env سرور (OPENAI_API_KEYS / …) — هرگز وارد باندل نمی‌شود
  *  • فید moallemyar-keys فقط برای Gemini/Groq است
  * این ماژول فقط داده است (بدون fetch و بدون دامنهٔ خارجی در زمان اجرا).
+ *
+ * ترتیب = ترتیب زنجیره: رایگانها (Cloudflare ← OpenRouter) مقدم‌اند تا
+ * بدون هزینه پاسخ دهند؛ پولیها فقط اگر کلیدشان در env سرور باشد در نوبت بعدی‌اند.
  */
-export type ExtraProviderId = 'openai' | 'deepseek' | 'mistral';
+export type ExtraProviderId = 'cloudflare' | 'openrouter' | 'openai' | 'deepseek' | 'mistral';
 
 export type ExtraProvider = {
   id: ExtraProviderId;
@@ -24,6 +27,18 @@ export type ExtraProvider = {
  * تا وارد باندل مرورگر نشود؛ دامنهها فقط در aiRemote (ماژول سمت سرور) زندگی می‌کنند.
  */
 export const EXTRA_PROVIDERS: ExtraProvider[] = [
+  {
+    id: 'cloudflare',
+    label: 'Cloudflare',
+    env: 'CLOUDFLARE_API_TOKEN',
+    models: ['@cf/qwen/qwen3.8-27b', '@cf/google/gemma-4-26b-a4b-it', '@cf/openai/gpt-oss-20b', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'],
+  },
+  {
+    id: 'openrouter',
+    label: 'OpenRouter',
+    env: 'OPENROUTER_API_KEY',
+    models: ['openrouter/free', 'google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-super-vl:free'],
+  },
   {
     id: 'openai',
     label: 'OpenAI',

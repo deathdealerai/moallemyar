@@ -9,6 +9,7 @@
  * با رویدادهای جریانی (delta/done/error) از SSE.
  */
 import { remoteErrorFa, type ChatTurn, type EngineName, type RemoteErr, type RemoteOk } from './aiErrors';
+import { apiUrl } from './apiBase';
 
 export type AskAiResult =
   | (RemoteOk & { engine?: EngineName; keyTail?: string; note?: string; model?: string; ms?: number })
@@ -28,8 +29,9 @@ export type AskAiOpts = {
   timeoutMs?: number;
 };
 
-const API_PATH = '/api/ai/chat';
-const ANALYZE_PATH = '/api/ai/analyze';
+// نشانی با پایهٔ پلتفرم: وب same-origin · نیتیو آدرس مطلق سرور (apiBase)
+const API_PATH = apiUrl('/api/ai/chat');
+const ANALYZE_PATH = apiUrl('/api/ai/analyze');
 
 type WireEvent =
   | { t: 'delta'; text?: unknown }
@@ -216,7 +218,7 @@ export type ImportStudentsResult =
   | { ok: true; csv: string; source: 'pdf' | 'image'; engine?: string; model?: string }
   | RemoteErr;
 
-const IMPORT_PATH = '/api/ai/import';
+const IMPORT_PATH = apiUrl('/api/ai/import');
 
 /** ورود فهرست دانش‌آموزان از PDF/عکس از طریق /api/ai/import — پاسخ JSON با csv آماده */
 export async function importStudentsAI(opts: ImportStudentsOpts): Promise<ImportStudentsResult> {

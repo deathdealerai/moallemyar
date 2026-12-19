@@ -273,6 +273,18 @@ check('کپی/اشتراک خروجی تصویری، PNG را منتقل می‌
   assert.ok(!src.includes('downloadInfographic(') && !src.includes('downloadImage('), 'مسیر دانلود قدیمی/وب‌تنها باقی مانده');
 });
 
+check('زنجیرهٔ رایگان: دامنه و کلید فقط سمت سرور — دادهٔ مشترک کلاینت پاک است', async () => {
+  const { readFileSync } = await import('node:fs');
+  const shared = readFileSync('lib/teacher/extraProviders.ts', 'utf8');
+  assert.ok(!shared.includes('https://'), 'دامنهٔ خارجی در دادهٔ مشترک کلاینت نباید باشد');
+  const remote = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
+  assert.ok(remote.includes('CLOUDFLARE_ACCOUNT_ID'), 'حساب Cloudflare فقط از env سرور خوانده شود');
+  const client = readFileSync('lib/teacher/aiClient.ts', 'utf8');
+  assert.ok(!/api\.cloudflare\.com|openrouter\.ai|generativelanguage/.test(client), 'کلاینت نباید دامنهٔ ارائه‌دهنده داشته باشد');
+  const apiBase = readFileSync('lib/teacher/apiBase.ts', 'utf8');
+  assert.ok(!/AIza|sk-|cfut_|Bearer/.test(apiBase), 'پایهٔ API نباید کلید یا توکن داشته باشد');
+});
+
 void (async () => {
   let passed = 0;
   const failed: string[] = [];

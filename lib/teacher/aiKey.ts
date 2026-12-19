@@ -182,7 +182,7 @@ export function clearGeminiModel() {
  */
 
 const LS_EXTRA = 'moallemyar.aikeys.extra.v1';
-const EXTRA_IDS = ['openai', 'deepseek', 'mistral'] as const;
+const EXTRA_IDS = ['cloudflare', 'openrouter', 'openai', 'deepseek', 'mistral'] as const;
 export type ExtraKeyProviderId = (typeof EXTRA_IDS)[number];
 
 export const EXTRA_PROVIDER_IDS: readonly ExtraKeyProviderId[] = EXTRA_IDS;
@@ -218,6 +218,8 @@ export function looksLikeExtraKey(provider: string, key: string): boolean {
   const k = (key || '').trim();
   if (provider === 'openai' || provider === 'deepseek') return /^sk-[\w-]{16,}$/.test(k);
   if (provider === 'mistral') return /^[A-Za-z0-9_-]{20,}$/.test(k) && !/^sk-/.test(k);
+  if (provider === 'cloudflare') return /^[A-Za-z0-9_-]{35,50}$/.test(k);
+  if (provider === 'openrouter') return /^sk-or-v1-[A-Za-z0-9_-]{16,}$/.test(k);
   return false;
 }
 
