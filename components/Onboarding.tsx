@@ -124,7 +124,7 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
   const dim = 'rgba(14,12,26,0.78)';
 
   return (
-    <Modal key={portalKey} visible transparent animationType="fade" onRequestClose={() => finish({ permanent: false, finished: false })}>
+    <Modal key={portalKey} visible transparent animationType="fade" onRequestClose={() => finish({ permanent: false, finished: false })} accessibilityLabel="آشنایی با معلم‌یار">
       <View style={{ flex: 1 }}>
         {/* تیرگی با حفرهٔ نورافکن (چهار نوار) */}
         {ring ? (
@@ -226,7 +226,7 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
             {/* نقطه‌های گام */}
             <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 10 }}>
               {STEPS.map((s, idx) => (
-                <Pressable key={s.id} accessibilityLabel={`گام ${toFa(idx + 1)}`} onPress={() => setI(idx)} hitSlop={6}>
+                <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`گام ${toFa(idx + 1)} از ${toFa(STEPS.length)}`} accessibilityState={{ selected: i === idx }} onPress={() => setI(idx)} hitSlop={6}>
                   <View style={{ width: idx === i ? 16 : 5, height: 5, borderRadius: 3, backgroundColor: idx === i ? theme.primary : theme.border }} />
                 </Pressable>
               ))}
