@@ -45,7 +45,7 @@ export function Header({ title, subtitle, onBack, right, help, hideSearch, helpL
             </Pressable>
           )}
           <View style={{ flex: 1 }}>
-            <T size={compact ? 18 : 22} weight="800" color="#fff" numberOfLines={1} style={{ lineHeight: compact ? 28 : 34 }}>{title}</T>
+            <T size={compact ? 18 : 22} weight="800" color="#fff" numberOfLines={1} accessibilityRole="header" {...({ "aria-level": 1 } as any)} style={{ lineHeight: compact ? 28 : 34 }}>{title}</T>
             {subtitle ? <T size={12.5} color="rgba(255,255,255,0.86)" numberOfLines={1} style={{ marginTop: 1 }}>{subtitle}</T> : null}
           </View>
         </Row>

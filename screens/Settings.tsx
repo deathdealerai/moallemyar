@@ -399,7 +399,7 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
         />
 
         <View style={{ alignItems: 'center', marginTop: 24 }}>
-          <Image source={require('../assets/icon.png')} style={{ width: 64, height: 64, borderRadius: 16, marginBottom: 10 }} accessibilityLabel="لوگوی معلم‌یار" />
+          <Image source={require('../assets/icon-256.png')} style={{ width: 64, height: 64, borderRadius: 16, marginBottom: 10 }} accessibilityLabel="لوگوی معلم‌یار" />
           <T size={13} weight="700" color={theme.muted}>معلم‌یار</T>
           <T size={12} color={theme.muted}>معلم‌یار • دستیار هوشمند معلمان ایران • نسخه {toFa(APP_VERSION)}</T>
           <T size={12} weight="700" color={theme.subtext} style={{ marginTop: 6 }}>طراحی و توسعه: مهدی همتی علمدارلو</T>

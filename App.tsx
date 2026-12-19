@@ -237,7 +237,7 @@ function Shell() {
   if (!ready) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Image source={require('./assets/icon.png')} style={{ width: 96, height: 96, borderRadius: 24 }} contentFit="cover" />
+        <Image source={require('./assets/icon-256.png')} style={{ width: 96, height: 96, borderRadius: 24 }} contentFit="cover" />
         <T weight="800" size={20} style={{ marginTop: 12 }}>معلم‌یار</T>
         <T size={12} color={theme.subtext} style={{ marginTop: 4 }}>دستیار هوشمند معلمان ایران</T>
         <T size={11} color={theme.muted} style={{ marginTop: 10 }}>طراحی و توسعه: مهدی همتی علمدارلو ©</T>
@@ -288,13 +288,15 @@ function Shell() {
     <NavProvider value={{ openMenu, navigate, goTab, openSearch: () => setSearchOpen(true), openHelp: (section?: string) => (section ? startGuide(section as TourSectionId) : setHelpOpen(true)) }}>
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <StatusBar style="light" />
-        <FadeSlide trigger={stack.length > 0 ? `d${stack.length}:${stack[stack.length - 1].name}` : `t${tab}`} style={{ flex: 1, marginRight: isDesktop && stack.length === 0 ? 252 : 0 }}>
-          {stack.length > 0 ? renderDetail() : renderTab()}
-        </FadeSlide>
+        <View role="main" style={{ flex: 1, marginRight: isDesktop && stack.length === 0 ? 252 : 0 }}>
+          <FadeSlide trigger={stack.length > 0 ? `d${stack.length}:${stack[stack.length - 1].name}` : `t${tab}`} style={{ flex: 1 }}>
+            {stack.length > 0 ? renderDetail() : renderTab()}
+          </FadeSlide>
+        </View>
         {isDesktop && stack.length === 0 && (
-          <View style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 252, backgroundColor: theme.dark ? theme.card : '#FFFFFF', borderLeftWidth: 1, borderColor: theme.border, paddingTop: (insets.top || 8) + 16, paddingHorizontal: 14, paddingBottom: 16 }}>
+          <View role="navigation" aria-label="منوی اصلی" style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 252, backgroundColor: theme.dark ? theme.card : '#FFFFFF', borderLeftWidth: 1, borderColor: theme.border, paddingTop: (insets.top || 8) + 16, paddingHorizontal: 14, paddingBottom: 16 }}>
             <View style={{ paddingHorizontal: 8, marginBottom: 18, flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }}>
-              <Image source={require('./assets/icon.png')} style={{ width: 46, height: 46, borderRadius: 12 }} contentFit="cover" accessibilityLabel="معلم‌یار" />
+              <Image source={require('./assets/icon-256.png')} style={{ width: 46, height: 46, borderRadius: 12 }} contentFit="cover" accessibilityLabel="معلم‌یار" />
               <View>
                 <T size={21} weight="800" color={theme.primary}>معلم‌یار</T>
                 <T size={11.5} color={theme.subtext} style={{ marginTop: 3 }}>دستیار هوشمند معلمان ایران</T>
@@ -315,9 +317,11 @@ function Shell() {
           </View>
         )}
         {stack.length === 0 && !isDesktop && (
-          <View style={{ position: 'absolute', left: 0, right: 0, bottom: (insets.bottom || 8) + 2, alignItems: 'center', pointerEvents: 'box-none' }}>
+          <View role="navigation" aria-label="نوار تب‌ها" style={{ position: 'absolute', left: 0, right: 0, bottom: (insets.bottom || 8) + 2, alignItems: 'center', pointerEvents: 'box-none' }}>
           <View
             ref={tabbarRef as any}
+            role="tablist"
+            aria-label="بخش‌های برنامه"
             style={{
               width: barWidth,
               flexDirection: 'row-reverse',

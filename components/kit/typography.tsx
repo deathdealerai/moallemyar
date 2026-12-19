@@ -20,16 +20,17 @@ export function fontFamilyFor(size: number, weight: '400' | '500' | '600' | '700
   return weight === '400' ? 'Vazirmatn' : weight === '500' ? 'VazirmatnMedium' : 'VazirmatnBold';
 }
 
-export function T(props: { children: React.ReactNode; style?: StyleProp<TextStyle>; size?: number; weight?: '400' | '500' | '600' | '700' | '800'; color?: string; center?: boolean; numberOfLines?: number; face?: FontFace; selectable?: boolean }) {
+export function T(props: { children: React.ReactNode; style?: StyleProp<TextStyle>; size?: number; weight?: '400' | '500' | '600' | '700' | '800'; color?: string; center?: boolean; numberOfLines?: number; face?: FontFace; selectable?: boolean } & Record<string, any>) {
   const theme = useTheme();
   const scale = useFontScale();
-  const { children, style, size = 15, weight = '400', color, center, numberOfLines, face = 'auto', selectable } = props;
+  const { children, style, size = 15, weight = '400', color, center, numberOfLines, face = 'auto', selectable, ...rest } = props as any;
   // خانوادهٔ فونت بر اساس اندازهٔ پایه انتخاب می‌شود تا با بزرگ‌کردن متن، تیترها بدنه نشوند
   const fontFamily = fontFamilyFor(size, weight, face);
   const flat = StyleSheet.flatten(style as any) as TextStyle | undefined;
   const lineHeight = typeof flat?.lineHeight === 'number' ? flat.lineHeight * scale : flat?.lineHeight;
   return (
     <Text
+      {...rest}
       numberOfLines={numberOfLines}
       selectable={selectable}
       style={[

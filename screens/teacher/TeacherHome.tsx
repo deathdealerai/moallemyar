@@ -235,7 +235,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
             </Row>
             <Pill
               label={`${toFa(clinicDoneCount)} از ${toFa(clinicSteps.length)}`}
-              color={clinicDoneCount === clinicSteps.length ? theme.success : theme.primary}
+              color={clinicDoneCount === clinicSteps.length ? theme.success : theme.primaryDeep}
               bg={clinicDoneCount === clinicSteps.length ? theme.success + '18' : theme.primarySoft}
             />
           </Row>
@@ -249,7 +249,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
             <Pressable
               key={step.id}
               accessibilityRole="button"
-              accessibilityLabel={`${step.title}؛ ${step.done ? 'انجام شده' : 'انجام نشده'}`}
+              accessibilityLabel={`${step.title} — ${step.subtitle}؛ ${step.done ? 'انجام شده' : 'انجام نشده'}`}
               onPress={() => step.id === 'attendance' ? navigate('Attendance') : step.id === 'homework' ? navigate('Homework') : navigate('TeacherSchedule')}
               style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, paddingVertical: 8, opacity: pressed ? 0.75 : 1 })}
             >

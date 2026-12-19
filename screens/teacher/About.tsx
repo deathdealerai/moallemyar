@@ -32,7 +32,7 @@ export function About({ onBack }: { onBack: () => void }) {
 
         {/* نشان برنامه */}
         <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-          <Image source={require('../../assets/icon.png')} style={{ width: 84, height: 84, borderRadius: 22 }} contentFit="cover" accessibilityLabel={APP_NAME} />
+          <Image source={require('../../assets/icon-256.png')} style={{ width: 84, height: 84, borderRadius: 22 }} contentFit="cover" accessibilityLabel={APP_NAME} />
           <T size={19} weight="800" style={{ marginTop: 10 }}>{APP_NAME}</T>
           <T size={12.5} color={theme.subtext} style={{ marginTop: 3 }}>{APP_TAGLINE}</T>
           <View style={{ marginTop: 8 }}><Pill label={`نسخهٔ ${toFa(APP_VERSION)}`} color={theme.primary} bg={theme.primarySoft} /></View>
