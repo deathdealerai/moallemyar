@@ -124,6 +124,12 @@ export default async function handler(req: Req, res: Res): Promise<void> {
     res.status(400).json({ ok: false, code: 'unknown', message: 'محتوای فایل قابل خواندن نیست؛ دوباره پیوست کن.' });
     return;
   }
+  // PDF ناقص/جعلی همین‌جا رد شود تا سهمیهٔ هوش مصنوعی مصرف نشود و پیام گویا باشد
+  if (isPdf && !bytes.subarray(0, 5).toString('latin1').startsWith('%PDF')) {
+    res.status(400).json({ ok: false, code: 'unsupported', message: 'این فایل PDF معتبر نیست؛ خودِ فایل PDF را دوباره انتخاب کن.' });
+    return;
+  }
+
   const maxBytes = isPdf ? MAX_STUDENT_PDF_BYTES : MAX_ATTACH_BYTES;
   if (bytes.length > maxBytes) {
     res.status(400).json({
@@ -152,7 +158,9 @@ export default async function handler(req: Req, res: Res): Promise<void> {
     // ۲) مسیر متن (پشتیبان): استخراج داخلی PDF + زنجیرهٔ موتورهای متنی
     const extracted = extractText(new Uint8Array(bytes), fileName, mime, MAX_STUDENT_PDF_BYTES);
     if (!extracted.ok) {
-      if (visionErr) {
+      // خطای قطعی (فایل PDF نیست) گویاتر از خطای موقت سرویس است؛
+      // ولی «متنی نیست» یعنی سند اسکن‌شده، و آن‌جا خطای مسیر بینایی معنا دارد.
+      if (visionErr && extracted.code !== 'unsupported') {
         sendResult(res, visionErr, 'pdf');
         return;
       }

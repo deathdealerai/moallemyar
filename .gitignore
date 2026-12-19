@@ -48,3 +48,6 @@ releases/*.zip
 
 # ورک‌فلوها با توکن فعلی قابل push نیستند؛ منبع در tools/*.src.yml
 .github/workflows/
+
+# خروجی اسکرین‌شات و گزارش آزمون کاربر واقعی
+test-artifacts/
