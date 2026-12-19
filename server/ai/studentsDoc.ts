@@ -31,7 +31,9 @@ export const CSV_SYSTEM = [
   '1) هیچ متنی جز CSV نده؛ بدون توضیح، بدون جملهٔ معرفی، بدون فنس کد ```.',
   '2) هر ردیف یک دانش‌آموز است؛ ستون ناموجود خالی بماند.',
   '3) اعداد لاتین شوند: کد ملی ۱۰ رقمی، تلفن ۱۱ رقم با 09، تاریخ مثل 1403/01/15.',
-  '4) نام و نام خانوادگی را از هم جدا کن؛ اگر جدا نشدند همه در «نام» بگذار و «نام خانوادگی» را خالی کن.',
+  '4) نام و نام خانوادگی را از هم جدا کن و هر کدام را در ستون خودش بگذار: «نام» = نام کوچک، «نام خانوادگی» = فامیل. اگر جدا نشدند همه در «نام» بگذار و «نام خانوادگی» را خالی کن.',
+  '4b) در جدول مدرسه ستون «نام خانوادگی و نام» اول فامیل را می‌نویسد و بعد نام کوچک؛ پس «اسعدی رضا» یعنی نام خانوادگی = اسعدی و نام = رضا. ترتیب سند را معکوس نکن و فامیل را در ستون «نام» نگذار. فامیل چندبخشی را کامل و یک‌جا در «نام خانوادگی» بنویس (رحیمی رضایی، شش بلوکی، حسین بیگی، عاطف فر، احمدی دوقزلو، ایوبیان خوش). «سید/سیده» جزء نام کوچک است («سیدامیرحسین»).',
+  '4c) هرچه در ستون نام نوشته شده کامل بیاور و هیچ واژه‌ای را حذف نکن؛ ولی واژهٔ ساختگی اضافه نکن — هر واژه باید در همان سلول دیده شود.',
   '5) جدول را با توجه به جایگاه سرستون‌ها بخوان؛ شماره ردیف، جمع، امضا و متن سربرگ را دانش‌آموز حساب نکن.',
   '6) فقط اطلاعاتی را بنویس که در سند دیده می‌شود؛ حدس نزن و نام‌ها را ترجمه یا اصلاح نکن.',
   '7) اگر سند اصلاً فهرست دانش‌آموز نیست یا متنی خوانده نمیشود، فقط بنویس: NO_STUDENTS',
@@ -94,6 +96,30 @@ export function normalizeStudentsCsv(raw: string): string | null {
   return csv; // سقف ۵۰۰ دانش‌آموز در هر ورود
 }
 
+/**
+ * آیا CSV برگشته «ناقص/مشکوک» است؟ (در این حالت مدل دقیق‌تر هم امتحان می‌شود)
+ * نشانه‌ها: ردیف بی‌نام، کد نامعتبر، یا نبود نام خانوادگی.
+ * عمداً سخت‌گیر نیست تا مسیر سریع (~۲ثانیه) در حالت عادی حفظ شود.
+ */
+export function looksWeakStudentsCsv(csv: string): boolean {
+  const rows = String(csv || '')
+    .split(/\r?\n/)
+    .slice(1)
+    .map((l) => l.split(/[,;\t\u060c]/).map((c) => c.trim()))
+    .filter((r) => r.some(Boolean));
+  if (!rows.length) return true;
+  let bad = 0;
+  for (const r of rows) {
+    const first = r[0] || '';
+    const last = r[1] || '';
+    const nid = (r[3] || '').replace(/\D/g, '');
+    const noName = !first || !last;
+    const sillyNid = nid !== '' && (nid.length < 9 || nid.length > 10);
+    if (noName || sillyNid) bad++;
+  }
+  return bad / rows.length > 0.2;
+}
+
 function errFromRemote(e: RemoteErr): StudentsCsvErr {
   return { ok: false, code: e.code, message: e.message, ...(e.retryAfterSec ? { retryAfterSec: e.retryAfterSec } : {}) };
 }
@@ -131,6 +157,7 @@ export async function imageToCsv(
   mime: string,
   fileName: string,
   opts?: { userGeminiKey?: string },
+  kind: 'image' | 'pdf' = mime === 'application/pdf' ? 'pdf' : 'image',
 ): Promise<StudentsCsvResult> {
   const documentLabel = mime === 'application/pdf' ? 'PDF' : 'تصویر';
   const keys = opts?.userGeminiKey
@@ -148,12 +175,29 @@ export async function imageToCsv(
   let keyErr: StudentsCsvErr | null = null;
   let unknownErr: StudentsCsvErr = { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
 
-  for (const key of keys) {
-    for (const model of GEMINI_MODEL_PREFERENCE) {
+  // ترتیب مدل‌ها: اول مدل سریع (flash-lite روی جدول‌های مدرسه در ~۲ثانیه همان
+  // نتیجهٔ مدل سنگین را می‌دهد) و اگر خروجی ناقص بود مدل دقیق‌تر (۳٫۷-flash).
+  const models: readonly string[] = kind === 'pdf'
+    ? ['gemini-3.1-flash-lite', 'gemini-3.7-flash', ...GEMINI_MODEL_PREFERENCE]
+    : GEMINI_MODEL_PREFERENCE;
+  // بودجهٔ زمانی: مدل دقیق ۴۰ثانیه، مدل سریع ۱۲ثانیه و سقف کل ۵۴ثانیه
+  // (کمتر از maxDuration=60 تابع سرور) تا همیشه برای پشتیبان جا بماند.
+  const startedAt = Date.now();
+  const deadline = startedAt + (kind === 'pdf' ? 54_000 : 60_000);
+  const capFor = (index: number) => (kind === 'pdf' && index > 0 ? 40_000 : 12_000);
+
+  outer: for (const key of keys) {
+    if (Date.now() > deadline) break;
+    for (let mi = 0; mi < models.length; mi++) {
+      const model = models[mi];
+      const remaining = deadline - Date.now();
+      if (remaining <= 2_000) break outer;
+      const budget = Math.min(remaining, capFor(mi));
       try {
         const res = await fetch(`${GEMINI_BASE}/${model}:generateContent`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          signal: AbortSignal.timeout(budget),
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: CSV_SYSTEM }] },
             contents: [
@@ -174,13 +218,19 @@ export async function imageToCsv(
           limitErr = { ok: false, code: 'limit', message: remoteErrorFa('limit', ra), ...(ra > 0 ? { retryAfterSec: ra } : {}) };
           break; // این کلید سهمیهاش پر است → کلید بعدی
         }
-        if (res.status === 400 || res.status === 401 || res.status === 403) {
+        if (res.status === 401 || res.status === 403) {
           keyErr = { ok: false, code: 'key', message: remoteErrorFa('key') };
-          break; // کلید نامعتبر → کلید بعدی
+          break outer; // کلید نامعتبر → کلید بعدی
+        }
+        if (res.status === 400) {
+          // درخواست نامعتبر برای این مدل (مثلاً PDF پذیرفته نشد) → مدل بعدی
+          keyErr = { ok: false, code: 'key', message: remoteErrorFa('key') };
+          continue;
         }
         if (!res.ok) {
+          // خطای موقت سرور (5xx) → مدل بعدی
           unknownErr = { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
-          break;
+          continue;
         }
         const j = await res.json();
         const parts = j?.candidates?.[0]?.content?.parts;
@@ -191,12 +241,15 @@ export async function imageToCsv(
           return { ok: false, code: 'no-students', message: `${documentLabel} خوانده شد اما دانش‌آموزی در آن پیدا نشد؛ نسخهٔ واضح‌تری از فهرست کلاس انتخاب کن.` };
         }
         const csv = normalizeStudentsCsv(text);
-        if (csv) return { ok: true, csv, model };
+        // خروجی سالم → تمام؛ خروجی ناقص/مشکوک → مدل دقیق‌تر هم امتحان شود
+        if (csv && !looksWeakStudentsCsv(csv)) return { ok: true, csv, model };
+        if (csv) unknownErr = { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
         unknownErr = { ok: false, code: 'no-students', message: `${documentLabel} خوانده شد اما دانش‌آموزی در آن پیدا نشد؛ نسخهٔ واضح‌تری از فهرست کلاس انتخاب کن.` };
         break; // پاسخ رسید ولی به درد نخورد → کلید بعدی
       } catch {
+        // شبکه/سقف زمانی این مدل → مدل بعدی
         unknownErr = { ok: false, code: 'network', message: remoteErrorFa('network') };
-        break;
+        continue;
       }
     }
   }
@@ -209,5 +262,5 @@ export function pdfToCsv(
   fileName: string,
   opts?: { userGeminiKey?: string },
 ): Promise<StudentsCsvResult> {
-  return imageToCsv(base64, 'application/pdf', fileName, opts);
+  return imageToCsv(base64, 'application/pdf', fileName, opts, 'pdf');
 }

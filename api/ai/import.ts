@@ -12,6 +12,7 @@ import { checkKey } from '../../server/ai/validate';
 import { rateLimit } from '../../server/ai/rateLimit';
 import { extractText, MAX_ATTACH_BYTES } from '../../server/ai/extract';
 import { textToCsv, imageToCsv, pdfToCsv, type StudentsCsvResult } from '../../server/ai/studentsDoc';
+import { platformKeys } from '../../server/ai/keys';
 
 type Req = {
   method?: string;
@@ -26,6 +27,9 @@ type Res = {
 
 /** سقف PDF تا ۳MB؛ رشتهٔ base64 آن زیر محدودیت بدنهٔ Vercel می‌ماند. */
 export const MAX_STUDENT_PDF_BYTES = 3_000_000;
+
+/** مهلت تابع سرور (ثانیه) — خواندن جدول فارسی با مدل بینایی چند ده ثانیه می‌برد. */
+export const maxDuration = 60;
 const DATA_MAX_CHARS = Math.ceil((MAX_STUDENT_PDF_BYTES * 4) / 3) + 128;
 
 const EXTRACT_MSG: Record<string, string> = {
@@ -131,11 +135,25 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   }
 
   if (isPdf) {
+    // ۱) مسیر بینایی (اول): خودِ PDF به مدل بینایی می‌رود. جدول‌های مدرسه‌ای با
+    //    فونت‌های قدیمی (ToUnicode ناقص/گلیف‌های contextual) در متن استخراجی
+    //    خراب می‌شوند و نام‌ها و ترتیب ستون‌ها را به‌هم می‌ریزند؛ مدل بینایی
+    //    همان صفحه را درست می‌خواند. بدون کلید Gemini این مرحله رد می‌شود.
+    let visionErr: StudentsCsvResult | null = null;
+    if (userGeminiKey || (await platformKeys('gemini')).length) {
+      const visual = await pdfToCsv(data, fileName, userGeminiKey ? { userGeminiKey } : {});
+      if (visual.ok) {
+        sendResult(res, visual, 'pdf');
+        return;
+      }
+      visionErr = visual;
+    }
+
+    // ۲) مسیر متن (پشتیبان): استخراج داخلی PDF + زنجیرهٔ موتورهای متنی
     const extracted = extractText(new Uint8Array(bytes), fileName, mime, MAX_STUDENT_PDF_BYTES);
     if (!extracted.ok) {
-      if (extracted.code === 'no-text') {
-        const visual = await pdfToCsv(data, fileName, userGeminiKey ? { userGeminiKey } : {});
-        sendResult(res, visual, 'pdf');
+      if (visionErr) {
+        sendResult(res, visionErr, 'pdf');
         return;
       }
       res.status(400).json({ ok: false, code: extracted.code, message: EXTRACT_MSG[extracted.code] || EXTRACT_MSG['no-text'] });
@@ -146,12 +164,8 @@ export default async function handler(req: Req, res: Res): Promise<void> {
       fileName,
       userGeminiKey ? { userGeminiKey } : {},
     );
-    if (!out.ok && out.code === 'no-students') {
-      const visual = await pdfToCsv(data, fileName, userGeminiKey ? { userGeminiKey } : {});
-      sendResult(res, visual, 'pdf');
-      return;
-    }
-    sendResult(res, out, 'pdf');
+    // اگر متن هم به نتیجه نرسید، خطای مسیر بینایی گویاتر است
+    sendResult(res, out.ok ? out : (visionErr || out), 'pdf');
     return;
   }
 

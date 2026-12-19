@@ -148,7 +148,7 @@ function parseCMap(obj: PdfObject | undefined): Map<number, string> | null {
   return map.size ? map : null;
 }
 
-function latin1Bytes(s: string): number[] {
+function latin1Bytes(s: string): Uint8Array {
   const out = new Uint8Array(s.length);
   for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i) & 0xff;
   return out;

@@ -534,6 +534,29 @@ export function parseStudentGrid(grid: string[][], opts: { familyFirst?: boolean
     out.push(st);
   }
 
+  // ۴.۴) اگر دو ستون «نام» و «نام خانوادگی» داریم ولی محتوا جابه‌جا شده
+  // (فایل‌های مدرسه‌ای که «نام خانوادگی و نام» را در ستون نام می‌نویسند و مدل هم
+  // همان ترتیب را در ستون‌ها می‌ریزد) ترتیب را از روی محتوا برمی‌گردانیم.
+  if (
+    opts.familyFirst === undefined &&
+    !opts.roleOverrides &&
+    roles.includes('first') &&
+    roles.includes('last') &&
+    looksSwappedNameColumns(out)
+  ) {
+    for (const st of out) {
+      const f = (st.firstName || '').trim();
+      const l = (st.lastName || '').trim();
+      if (!f || !l) continue;
+      st.firstName = l;
+      st.lastName = f;
+      st.name = `${l} ${f}`;
+    }
+    famFirst = true;
+    orderSource = 'data';
+    warnings.push('ستون‌های نام و نام خانوادگی جابه‌جا بودند؛ ترتیب نام‌ها از روی محتوا اصلاح شد.');
+  }
+
   // ۴.۵) ترتیب نام از محتوای خودِ فایل اصلاح می‌شود
   // (وقتی سرستون نبود یا ناخوانا بود و فایل «خانوادگی + نام» نوشته شده)
   // اگر ستون‌های «نام» و «نام خانوادگی» جدا هستند، ترتیب را همان‌ها تعیین می‌کنند؛
@@ -592,6 +615,32 @@ export function parseStudentGrid(grid: string[][], opts: { familyFirst?: boolean
 
   if (headerRow < 0) warnings.push('سرستون پیدا نشد؛ نقش ستون‌ها از روی داده‌ها حدس زده شد.');
   return { students, mapping, warnings };
+}
+
+/**
+ * آیا ستون‌های «نام» و «نام خانوادگی» جابه‌جا پر شده‌اند؟
+ * از روی محتوا رأی می‌گیرد: وقتی ستون نام پر از فامیل و ستون نام خانوادگی پر از
+ * نام کوچک باشد، جابه‌جایی را تأیید می‌کند. رأی‌ها باید قاطع باشند تا برای فایل‌های
+ * سالم هیچ تغییری ندهیم.
+ */
+function looksSwappedNameColumns(list: ParsedStudent[]): boolean {
+  let swap = 0;
+  let keep = 0;
+  for (const st of list) {
+    const fCell = String(st.firstName || '').replace(/\u200c/g, ' ').trim();
+    const lCell = String(st.lastName || '').replace(/\u200c/g, ' ').trim();
+    if (!fCell || !lCell) continue;
+    const fw = normWord(fCell.split(/\s+/)[0]);
+    const lw = normWord(lCell.split(/\s+/)[0]);
+    if (!fw || !lw) continue;
+    const fIsFirst = FIRST_NAMES.has(fw);
+    const lIsFirst = FIRST_NAMES.has(lw);
+    const fSur = !fIsFirst && (SURNAMES.has(fw) || looksSurnameToken(fw));
+    const lSur = !lIsFirst && (SURNAMES.has(lw) || looksSurnameToken(lw));
+    if (lIsFirst && fSur) swap += lSur ? 1 : 3;
+    else if (fIsFirst && lSur) keep += fSur ? 1 : 3;
+  }
+  return swap >= 3 && swap > keep * 1.5;
 }
 
 function looksSurnameToken(w: string): boolean {
