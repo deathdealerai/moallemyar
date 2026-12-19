@@ -192,12 +192,12 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
       const res = await pickStudentsFile();
       if (res.error === 'cancel') return;
       if (res.error === 'too-large') {
-        setIErr('حجم فایل بیش از حد مجاز است (عکس تا ۲۰ مگابایت و PDF تا ۷۰۰ کیلوبایت). فایل کوچک‌تری انتخاب کنید.');
+        setIErr('حجم فایل بیش از حد مجاز است (عکس تا ۲۰ مگابایت و PDF تا ۳ مگابایت). فایل کوچک‌تری انتخاب کنید.');
         setIGrid([]); setIOpen(true); return;
       }
       if (res.error === 'read') { setIErr('فایل خوانده نشد. لطفاً فایل را دوباره انتخاب کنید.'); setIGrid([]); setIOpen(true); return; }
       if (res.error === 'unsupported') {
-        setIErr('فقط XLSX، CSV، PDF و عکس متن (PNG/JPEG/WebP) برای ورود فهرست دانش‌آموزان پذیرفته می‌شوند؛ Word و فایل دیگر ورودی نیستند.');
+        setIErr('فقط Excel (XLS/XLSX)، CSV، PDF و عکس متن (PNG/JPEG/WebP) پذیرفته می‌شوند؛ Word و فایل‌های دیگر ورودی نیستند.');
         setIGrid([]); setIOpen(true); return;
       }
       // PDF / عکس: خواندن متن سمت سرور (استخراج PDF یا خواندن تصویر) و تبدیل به فهرست
@@ -210,7 +210,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         const grid = csvTextToGrid(out.csv);
         const students = rowsToStudents(grid);
         if (!students.length) {
-          setIErr('در این سند دانش‌آموزی شناسایی نشد. سند باید فهرست کلاس با نام دانش‌آموزان باشد.');
+          setIErr('در این سند دانش‌آموزی شناسایی نشد. PDF باید فهرست کلاس و نام دانش‌آموزان را داشته باشد؛ نسخهٔ واضح‌تر یا تصویر صفحه را امتحان کن.');
           setIGrid([]); setIOpen(true); return;
         }
         setIFamilyFirst(false);
@@ -222,7 +222,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         return;
       }
       if (!res.students.length) {
-        setIErr('در این فایل دانش‌آموزی شناسایی نشد. ستون‌ها می‌توانند «نام»، «نام خانوادگی»، «نام پدر»، «کد ملی»، «تلفن» و «تاریخ تولد» باشند.');
+        setIErr('در این فایل دانش‌آموزی شناسایی نشد. فایل Excel/CSV باید ستون‌هایی مانند «نام»، «نام خانوادگی»، «نام پدر»، «کد ملی»، «تلفن» یا «تاریخ تولد» داشته باشد.');
         setIGrid([]); setIOpen(true); return;
       }
       setIFamilyFirst(false);
@@ -250,7 +250,12 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         return { ...c, students: [...students, ...res.added] };
       }),
     }));
-    undo.show(mergeSummary(res), undefined, { icon: 'checkmark-circle-outline', ms: 5000 });
+    const hasDuplicateError = res.duplicates > 0 || res.ambiguous > 0;
+    undo.show(
+      hasDuplicateError ? `خطای دانش‌آموز تکراری: ${mergeSummary(res)}` : mergeSummary(res),
+      undefined,
+      { icon: hasDuplicateError ? 'alert-circle-outline' : 'checkmark-circle-outline', ms: 6000 },
+    );
     setIGrid([]); setIOpen(false);
   };
   const importCount = iRows.length;
@@ -387,13 +392,13 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         ) : (
           <>
             <T size={12.5} color={theme.subtext} style={{ marginBottom: 10, lineHeight: 22 }}>
-              فایل XLSX، CSV، PDF یا عکس متن را انتخاب کنید. ستون‌ها به‌صورت هوشمند تشخیص داده می‌شوند؛ پیش از ثبت، فهرست، اسامی، تلفن‌ها و کدهای ملی را بازبینی و در صورت نیاز اصلاح کنید.
+              فایل Excel (XLS/XLSX)، CSV، PDF یا عکس متن را انتخاب کنید. پیش‌نمایش اسامی و مشخصات را پیش از ثبت بازبینی کنید؛ فهرست PDF اسکن‌شده هم با تشخیص تصویری خوانده می‌شود.
             </T>
             <Card style={{ marginBottom: 12, backgroundColor: theme.primarySoft }}>
-              <Row gap={8}><Ionicons name="document-text-outline" size={18} color={theme.primary} /><T size={13} weight="800" face="body" color={theme.primary}>{toFa(importCount)} دانش‌آموز شناسایی شد</T></Row>
-              <T size={11.5} color={theme.subtext} style={{ marginTop: 4 }}>
-                {importPreview.duplicates
-                  ? `${toFa(importPreview.added.length)} نفر تازه به کلاس «${cls?.name || '—'}» افزوده می‌شوند و ${toFa(importPreview.duplicates)} نفر که از قبل در کلاس هستند، فقط اطلاعات خالی‌شان تکمیل می‌شود.`
+              <Row gap={8}><Ionicons name="document-text-outline" size={18} color={theme.primary} /><T size={13} weight="800" face="body" color={theme.primary}>{toFa(importCount)} دانش‌آموز شناسایی شدند</T></Row>
+              <T size={11.5} color={importPreview.duplicates || importPreview.ambiguous ? theme.warning : theme.subtext} style={{ marginTop: 4, lineHeight: 20 }}>
+                {importPreview.duplicates || importPreview.ambiguous
+                  ? `خطای دانش‌آموز تکراری: ${toFa(importPreview.duplicates)} مورد با کد ملی یا نام و نام پدر تکراری تشخیص داده شد؛ افزوده نمی‌شود و فقط مشخصات خالی تکمیل می‌شود.${importPreview.ambiguous ? ` ${toFa(importPreview.ambiguous)} مورد هم‌نام به‌دلیل ابهام تا بررسی نام پدر/کد ملی افزوده نمی‌شود.` : ''}`
                   : `به کلاس «${cls?.name || '—'}» افزوده می‌شوند.`}
               </T>
             </Card>
@@ -468,18 +473,21 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
 
             )}
             {iRows.map((r, i) => {
-              const dup = importPreview.statuses[i] === 'duplicate';
+              const status = importPreview.statuses[i];
+              const dup = status !== 'new';
               return (
                 <Row key={`${r.name}-${i}`} gap={8} style={{ justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }}>
                   <View style={{ flex: 1 }}>
                     <T size={12.5} weight="600" numberOfLines={1}>{r.name}</T>
                     <T size={11.5} color={theme.muted} numberOfLines={1}>
-                      {[r.fatherName ? `پدر: ${r.fatherName}` : '', r.nationalId ? `کد ملی ${toFa(r.nationalId)}` : '', r.parentPhone ? toFa(r.parentPhone) : ''].filter(Boolean).join(' · ') || 'اطلاعات تکمیلی ندارد'}
+                      {[r.fatherName ? `پدر: ${r.fatherName}` : '', r.nationalId ? `کد ملی ${toFa(r.nationalId)}` : '', r.parentPhone ? `تلفن ${toFa(r.parentPhone)}` : '', r.birthDate ? `تولد ${toFa(r.birthDate)}` : ''].filter(Boolean).join(' · ') || 'اطلاعات تکمیلی ندارد'}
                     </T>
                   </View>
                   <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 4 }}>
-                    <Ionicons name={dup ? 'refresh-circle-outline' : 'checkmark-circle'} size={17} color={dup ? theme.warning : theme.success} />
-                    <T size={10.5} weight="700" color={dup ? theme.warning : theme.success}>{dup ? 'تکراری' : 'تازه'}</T>
+                    <Ionicons name={dup ? 'alert-circle-outline' : 'checkmark-circle'} size={17} color={dup ? theme.warning : theme.success} />
+                    <T size={10.5} weight="700" color={dup ? theme.warning : theme.success}>
+                      {status === 'ambiguous' ? 'نیازمند بررسی' : dup ? 'تکراری' : 'تازه'}
+                    </T>
                   </View>
                 </Row>
               );
@@ -488,7 +496,9 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
             <Button
               label={importPreview.added.length
                 ? `افزودن ${toFa(importPreview.added.length)} دانش‌آموز به کلاس`
-                : 'تکمیل اطلاعات دانش‌آموزان کلاس'}
+                : importPreview.updates.length
+                  ? `تکمیل اطلاعات ${toFa(importPreview.updates.length)} دانش‌آموز`
+                  : 'ثبت‌نکردن موارد تکراری'}
               icon="cloud-upload-outline"
               onPress={doImport}
             />

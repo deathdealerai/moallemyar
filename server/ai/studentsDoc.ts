@@ -2,16 +2,16 @@
  * معلم‌یار — تبدیل سند دانش‌آموزان (PDF یا عکس) به CSV برای «وارد کردن اطلاعات»
  * طراحی و توسع: مهدی همتی علمدارلو — © ۱۴۰۵
  *
- *  • PDF: متن سمت سرور با extractText خوانده میشود (هگز+ToUnicode فارسی)، سپس
- *    همان زنجیرهٔ موتورهای چت (Gemini ← Groq ← موتور بدون کلید) متن را به CSV تبدیل میکند.
- *  • عکس: خواندن متن از تصویر فقط با Gemini ورودی تصویری (inlineData) — کلید از
+ *  • PDF متنی: extractText و سپس زنجیرهٔ موتورهای چت؛ PDF اسکن‌شده یا ناموفق
+ *    با ورودی تصویری Gemini بازخوانی می‌شود.
+ *  • عکس/PDF تصویری: خواندن متن فقط با Gemini ورودی تصویری (inlineData) — کلید از
  *    env سرور یا کلید شخصی معلم؛ بدون هیچ وابستگی جدید و بدون کلید در مرورگر.
  *  • خروجی هر دو مسیر یکسان است: CSV سخت‌گیرانه که از همان مسیر قبلیِ
  *    csvTextToGrid → rowsToStudents → پیش‌نمایش/ادغام عبور میکند.
  */
 import { askTeacherAI, GEMINI_BASE, GEMINI_MODEL_PREFERENCE } from '../../lib/teacher/aiRemote';
 import { remoteErrorFa, type RemoteErr } from '../../lib/teacher/aiErrors';
-import { looksLikeHeaderCell } from '../../lib/smartParse';
+import { looksLikeHeaderCell, rowsToStudents } from '../../lib/smartParse';
 import { platformKeys } from './keys';
 
 export type StudentsCsvOk = { ok: true; csv: string; engine?: string; model?: string };
@@ -25,14 +25,16 @@ export type StudentsCsvResult = StudentsCsvOk | StudentsCsvErr;
 
 /** پرامپت سخت‌گیرانهٔ تبدیل به CSV — خروجی فقط سرستون و ردیف، بدون هیچ متن دیگر */
 export const CSV_SYSTEM = [
-  'تو مبدل فهرست دانش‌آموزان به CSV هستی. خروجی فقط و فقط یک جدول CSV است:',
+  'تو مبدل فهرست دانش‌آموزانِ سند یا تصویر به CSV هستی. خروجی فقط و فقط یک جدول CSV است:',
   'سرستون دقیق: نام,نام خانوادگی,نام پدر,کد ملی,تلفن,تاریخ تولد',
   'قواعد سخت:',
   '1) هیچ متنی جز CSV نده؛ بدون توضیح، بدون جملهٔ معرفی، بدون فنس کد ```.',
   '2) هر ردیف یک دانش‌آموز است؛ ستون ناموجود خالی بماند.',
   '3) اعداد لاتین شوند: کد ملی ۱۰ رقمی، تلفن ۱۱ رقم با 09، تاریخ مثل 1403/01/15.',
   '4) نام و نام خانوادگی را از هم جدا کن؛ اگر جدا نشدند همه در «نام» بگذار و «نام خانوادگی» را خالی کن.',
-  '5) اگر سند اصلاً فهرست دانش‌آموز نیست یا متنی خوانده نمیشود، فقط بنویس: NO_STUDENTS',
+  '5) جدول را با توجه به جایگاه سرستون‌ها بخوان؛ شماره ردیف، جمع، امضا و متن سربرگ را دانش‌آموز حساب نکن.',
+  '6) فقط اطلاعاتی را بنویس که در سند دیده می‌شود؛ حدس نزن و نام‌ها را ترجمه یا اصلاح نکن.',
+  '7) اگر سند اصلاً فهرست دانش‌آموز نیست یا متنی خوانده نمیشود، فقط بنویس: NO_STUDENTS',
 ].join('\n');
 
 const NO_STUDENTS = 'NO_STUDENTS';
@@ -87,7 +89,9 @@ export function normalizeStudentsCsv(raw: string): string | null {
   if (headerIdx < 0 && use.length === 1 && splitCells(use[0]).filter((c) => looksLikeHeaderCell(c)).length >= 2) {
     return null;
   }
-  return use.slice(0, 501).join('\n'); // سقف ۵۰۰ دانش‌آموز در هر ورود
+  const csv = use.slice(0, 501).join('\n');
+  if (!rowsToStudents(use.slice(0, 501).map(splitCells)).length) return null;
+  return csv; // سقف ۵۰۰ دانش‌آموز در هر ورود
 }
 
 function errFromRemote(e: RemoteErr): StudentsCsvErr {
@@ -121,13 +125,14 @@ export async function textToCsv(
   }
 }
 
-/** عکس متن → CSV با خواندن تصویر Gemini (inlineData) — کلید فقط سمت سرور */
+/** عکس/PDF تصویری → CSV با Gemini inlineData؛ کلید فقط سمت سرور */
 export async function imageToCsv(
   base64: string,
   mime: string,
   fileName: string,
   opts?: { userGeminiKey?: string },
 ): Promise<StudentsCsvResult> {
+  const documentLabel = mime === 'application/pdf' ? 'PDF' : 'تصویر';
   const keys = opts?.userGeminiKey
     ? dedupe([opts.userGeminiKey], await platformKeys('gemini'))
     : await platformKeys('gemini');
@@ -135,7 +140,7 @@ export async function imageToCsv(
     return {
       ok: false,
       code: 'key',
-      message: 'خواندن متن عکس به کلید Gemini نیاز دارد؛ در تنظیمات دستیار کلید اضافه کن یا بعداً دوباره تلاش کن.',
+      message: `خواندن ${documentLabel} به کلید Gemini نیاز دارد؛ در تنظیمات دستیار کلید اضافه کن یا بعداً دوباره تلاش کن.`,
     };
   }
 
@@ -156,7 +161,7 @@ export async function imageToCsv(
                 role: 'user',
                 parts: [
                   { inlineData: { mimeType: mime, data: base64 } },
-                  { text: `متن تصویر «${fileName}» را به CSV دانش‌آموزان تبدیل کن.` },
+                  { text: `فهرست دانش‌آموزانِ ${documentLabel} «${fileName}» را به CSV تبدیل کن.` },
                 ],
               },
             ],
@@ -183,11 +188,11 @@ export async function imageToCsv(
           ? parts.map((p: any) => (typeof p?.text === 'string' ? p.text : '')).join('')
           : '';
         if (NO_STUDENTS_RE.test(text.replace(/^```[a-zA-Z]*\n?/, '').trim())) {
-          return { ok: false, code: 'no-students', message: 'تصویر خوانده شد اما دانش‌آموزی در آن پیدا نشد؛ عکس واضحتری از فهرست کلاس بگیر.' };
+          return { ok: false, code: 'no-students', message: `${documentLabel} خوانده شد اما دانش‌آموزی در آن پیدا نشد؛ نسخهٔ واضح‌تری از فهرست کلاس انتخاب کن.` };
         }
         const csv = normalizeStudentsCsv(text);
         if (csv) return { ok: true, csv, model };
-        unknownErr = { ok: false, code: 'no-students', message: 'تصویر خوانده شد اما دانش‌آموزی در آن پیدا نشد؛ عکس واضحتری از فهرست کلاس بگیر.' };
+        unknownErr = { ok: false, code: 'no-students', message: `${documentLabel} خوانده شد اما دانش‌آموزی در آن پیدا نشد؛ نسخهٔ واضح‌تری از فهرست کلاس انتخاب کن.` };
         break; // پاسخ رسید ولی به درد نخورد → کلید بعدی
       } catch {
         unknownErr = { ok: false, code: 'network', message: remoteErrorFa('network') };
@@ -196,4 +201,13 @@ export async function imageToCsv(
     }
   }
   return limitErr || keyErr || unknownErr;
+}
+
+/** OCR تصویری برای PDF اسکن‌شده یا جدولی که استخراج متن آن قابل اتکا نیست. */
+export function pdfToCsv(
+  base64: string,
+  fileName: string,
+  opts?: { userGeminiKey?: string },
+): Promise<StudentsCsvResult> {
+  return imageToCsv(base64, 'application/pdf', fileName, opts);
 }

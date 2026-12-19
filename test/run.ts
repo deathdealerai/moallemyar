@@ -15,6 +15,7 @@ import { studentAttendanceHistory } from '../lib/domain/attendance';
 import { migrate } from '../lib/model/migrate';
 import { parseStudentGrid, detectFamilyFirstFromData, rowsToStudents } from '../lib/smartParse';
 import { mergeImportedStudents, mergeSummary, identityKeys } from '../lib/domain/students';
+import { isSpreadsheetFile } from '../lib/fileTypes';
 import { clearedSampleData } from '../lib/domain/sampleData';
 import { seed } from '../lib/model/seed';
 import { checksum, inspectBackup, stampBackup, dayKey } from '../lib/autoBackup';
@@ -1241,10 +1242,35 @@ test('وارد کردن اطلاعات: دانش‌آموز تکراری دوب�
   assert.equal(res.updates.length, 0);
 });
 
-test('وارد کردن اطلاعات: فقط فیلدهای خالی پر می‌شوند و دادهٔ موجود پاک نمی‌شود', () => {
+test('وارد کردن اطلاعات: تطبیق نام کامل با نام پدر، دانش‌آموزان هم‌نام را جدا نگه می‌دارد', () => {
   const existing = [{ id: 's1', name: 'علی رضایی', fatherName: 'حسین', parentPhone: '', birthDate: '' }];
+  const rows = [
+    { name: 'علی رضایی', fatherName: 'حسین', parentPhone: '09120000001' },
+    { name: 'علی رضایی', fatherName: 'محمد', parentPhone: '09120000002' },
+  ];
+  const result = mergeImportedStudents(existing as any, rows as any, () => 's2');
+  assert.equal(result.duplicates, 1, 'همان نام و نام پدر باید تکراری باشد');
+  assert.equal(result.added.length, 1, 'نام یکسان با نام پدر متفاوت، دانش‌آموز دیگری است');
+  assert.equal(result.added[0].fatherName, 'محمد');
+  assert.deepEqual(result.updates, [{ id: 's1', patch: { parentPhone: '09120000001' } }]);
+});
+
+test('وارد کردن اطلاعات: هم‌نام مبهم بدون نام پدر بی‌صدا به کلاس اضافه نمی‌شود', () => {
+  const existing = [
+    { id: 's1', name: 'علی رضایی', fatherName: 'حسین' },
+    { id: 's2', name: 'علی رضایی', fatherName: 'محمد' },
+  ];
+  const result = mergeImportedStudents(existing as any, [{ name: 'علی رضایی' }] as any, () => 's3');
+  assert.equal(result.added.length, 0);
+  assert.equal(result.ambiguous, 1);
+  assert.deepEqual(result.statuses, ['ambiguous']);
+});
+
+test('وارد کردن اطلاعات: فقط فیلدهای خالی پر می‌شوند و دادهٔ موجود پاک نمی‌شود', () => {
+  const existing = [{ id: 's1', name: 'علی رضایی', fatherName: 'حسین', nationalId: '1234567890', parentPhone: '', birthDate: '' }];
   const rows = [{
     name: 'علی رضایی',
+    nationalId: '1234567890',
     fatherName: 'محمد',            // مقدار موجود نباید عوض شود (حتی اگر در فایل متفاوت باشد)
     parentPhone: '09121111111',    // خالی بود ⇒ پر می‌شود
     birthDate: '1394/03/12',       // خالی بود ⇒ پر می‌شود
@@ -1275,6 +1301,13 @@ test('وارد کردن اطلاعات: نام هم‌نام ولی نویسه�
   assert.ok(a.some((k) => b.includes(k)));
   const c = identityKeys({ name: 'کریمی محسن' } as any);
   assert.ok(!a.some((k) => c.includes(k)));
+});
+
+test('وارد کردن اطلاعات: فایل اکسل قدیمی و جدید پذیرفته می‌شود', () => {
+  assert.equal(isSpreadsheetFile('فهرست.xls'), true);
+  assert.equal(isSpreadsheetFile('فهرست.xlsx'), true);
+  assert.equal(isSpreadsheetFile('فهرست.csv'), false);
+  assert.equal(isSpreadsheetFile('list', 'application/vnd.ms-excel'), true);
 });
 
 
@@ -2024,17 +2057,53 @@ test('معلم‌یار: کلینیک شروع روز و پیشنهاد زنگ �
     classes: [{ id: 'c8', name: '۸۱ الف', grade: 'هشتم', students: [{ id: 's1', name: 'علی' }] }],
     attendance: { [today]: { c8: { s1: 'present' } } },
     homework: [],
+    academicYear: '1405-1406',
     teacherSchedule: [{
       id: 'cell1', day: 0, period: 1, year: '1405-1406', split: false,
       first: { school: 'شهید بهشتی', className: '۸۱ الف', classId: 'c8', subject: 'ریاضی', teacher: 'معلم' },
     }],
   };
-  const steps = dailyClinicSteps(data, today);
+  const steps = dailyClinicSteps(data, today, 0);
   assert.equal(steps.length, 3);
   assert.equal(steps[0].done, true);
   const prompt = todayPreparationPrompt(data, 0);
   assert.ok(prompt?.includes('پایهٔ هشتم'));
   assert.ok(prompt?.includes('طرح درس'));
+});
+
+test('معلم‌یار: کلینیک فقط حضور کامل، تکلیف سررسیدشده و برنامهٔ همان روز را کامل می‌شمارد', () => {
+  const today = '1405-07-10';
+  const data: any = {
+    classes: [{ id: 'c1', name: '۵ الف', students: [{ id: 's1' }, { id: 's2' }] }],
+    attendance: { [today]: { c1: { s1: 'present' } } },
+    homework: [
+      { id: 'future', classId: 'c1', title: 'آینده', dueDate: '1405-07-11', deliveredIds: [] },
+    ],
+    academicYear: '1405-1406',
+    teacherSchedule: [{
+      id: 'other-day', day: 3, period: 1, year: '1405-1406', split: false,
+      first: { className: '۵ الف', subject: 'علوم' },
+    }],
+  };
+  const notReady = dailyClinicSteps(data, today, 0);
+  assert.equal(notReady[0].done, false, 'a partially recorded class is not complete');
+  assert.equal(notReady[1].done, true, 'future homework is not a task for today');
+  assert.equal(notReady[2].done, false, 'another weekday schedule is not today’s schedule');
+
+  const readyToday = dailyClinicSteps({
+    ...data,
+    attendance: { [today]: { c1: { s1: 'present', s2: 'absent' } } },
+    homework: [
+      { id: 'due', classId: 'c1', title: 'عقب‌افتاده', dueDate: '1405-07-09', deliveredIds: ['s1'] },
+    ],
+    teacherSchedule: [{
+      id: 'today', day: 0, period: 1, year: '1405-1406', split: false,
+      first: { className: '۵ الف', subject: 'علوم' },
+    }],
+  }, today, 0);
+  assert.equal(readyToday[0].done, true);
+  assert.equal(readyToday[1].done, false, 'unfinished overdue homework remains actionable');
+  assert.equal(readyToday[2].done, true);
 });
 
 test('معلم‌یار: میز کار، کارهای امروز را از حضور/آزمون/پلنر/تکلیف جمع می‌کند', () => {
@@ -3546,6 +3615,7 @@ test('ورود از سند: پاکسازی CSV خروجی مدل (فنس، جم�
   assert.equal(normalizeStudentsCsv('NO_STUDENTS'), null, 'NO_STUDENTS باید null شود');
   assert.equal(normalizeStudentsCsv('این سند فهرست دانش‌آموز نیست.'), null, 'متن آزاد بدون جدول باید null شود');
   assert.equal(normalizeStudentsCsv('نام,نام خانوادگی,نام پدر'), null, 'سرستون بدون ردیف داده نباید فهرست حساب شود');
+  assert.equal(normalizeStudentsCsv('نام,نام خانوادگی\n123,456'), null, 'جدول بدون نام قابل‌تشخیص نباید خروجی معتبر شود');
   assert.equal(normalizeStudentsCsv(''), null, 'ورودی خالی باید null شود');
 });
 
@@ -3674,6 +3744,35 @@ test('ورود از سند: handler /api/ai/import — 405/400، عکس با inl
     assert.equal(pdfBody.ok, true);
     assert.equal(pdfBody.source, 'pdf', 'منبع باید pdf باشد');
     assert.ok(String(pdfBody.csv || '').includes('سارا,محمدی'), 'CSV تبدیل‌شده باید برگردد');
+
+    // PDF اسکن‌شده و بزرگ‌تر از سقف قبلی: باید به Gemini به‌صورت PDF تصویری برسد.
+    let sawScannedPdfReq: any = null;
+    (globalThis as any).fetch = async (url: any, init?: any) => {
+      if (String(url).includes(':generateContent')) {
+        sawScannedPdfReq = JSON.parse(String(init?.body || '{}'));
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: CSV }] } }] }), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ models: [{ name: 'models/gemini-flash-lite-latest' }] }), {
+        status: 200, headers: { 'Content-Type': 'application/json' },
+      });
+    };
+    resetRateLimit();
+    const scannedPdfBytes = Buffer.alloc(750_001, 32);
+    scannedPdfBytes.write('%PDF-1.4\n', 0, 'ascii');
+    res = mkRes();
+    await importHandler({
+      method: 'POST',
+      body: { fileName: 'scanned-roster.pdf', mime: 'application/pdf', data: scannedPdfBytes.toString('base64') },
+      headers: {},
+    }, res);
+    assert.equal(res.statusCode, 200, 'PDF اسکن‌شده باید با مسیر بینایی خوانده شود');
+    const scannedParts = sawScannedPdfReq?.contents?.[0]?.parts || [];
+    assert.ok(
+      scannedParts.some((p: any) => p.inlineData?.mimeType === 'application/pdf'),
+      'PDF اسکن‌شده باید به‌عنوان application/pdf برای OCR فرستاده شود',
+    );
   } finally {
     (globalThis as any).fetch = origFetch;
     if (origEnv === undefined) delete process.env.GEMINI_API_KEYS;

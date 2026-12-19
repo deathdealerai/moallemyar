@@ -11,7 +11,7 @@
 import { checkKey } from '../../server/ai/validate';
 import { rateLimit } from '../../server/ai/rateLimit';
 import { extractText, MAX_ATTACH_BYTES } from '../../server/ai/extract';
-import { textToCsv, imageToCsv, type StudentsCsvResult } from '../../server/ai/studentsDoc';
+import { textToCsv, imageToCsv, pdfToCsv, type StudentsCsvResult } from '../../server/ai/studentsDoc';
 
 type Req = {
   method?: string;
@@ -24,11 +24,12 @@ type Res = {
   setHeader(name: string, value: string): void;
 };
 
-/** سقف رشتهٔ base64 ورودی (≈ ۷۰۰KB بایت + سرریز) — همان قرارداد analyze */
-const DATA_MAX_CHARS = Math.ceil((MAX_ATTACH_BYTES * 4) / 3) + 64;
+/** سقف PDF تا ۳MB؛ رشتهٔ base64 آن زیر محدودیت بدنهٔ Vercel می‌ماند. */
+export const MAX_STUDENT_PDF_BYTES = 3_000_000;
+const DATA_MAX_CHARS = Math.ceil((MAX_STUDENT_PDF_BYTES * 4) / 3) + 128;
 
 const EXTRACT_MSG: Record<string, string> = {
-  'too-large': 'فایل بزرگ‌تر از حد مجاز است (حداکثر ۷۰۰ کیلوبایت).',
+  'too-large': 'فایل PDF بزرگ‌تر از حد مجاز است (حداکثر ۳ مگابایت).',
   unsupported: 'این فایل PDF نیست؛ برای ورود از سند، PDF یا عکس متن بفرست.',
   'no-text': 'متنی در PDF پیدا نشد (احتمالاً اسکن/تصویری است)؛ از عکسِ همان صفحه استفاده کن.',
 };
@@ -84,19 +85,27 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   const keyErrors: string[] = [];
   const userGeminiKey = checkKey(b.userGeminiKey, 'userGeminiKey', keyErrors);
 
-  if (!fileName || !data || data.length > DATA_MAX_CHARS || keyErrors.length) {
+  if (!fileName || !data || keyErrors.length) {
     res.status(400).json({
       ok: false,
       code: 'unknown',
       message: !fileName || !data
         ? 'فایل به درستی نرسید؛ دوباره انتخاب کن.'
-        : 'درخواست نامعتبر است؛ فایل کوچک‌تری بفرست.',
+        : 'درخواست نامعتبر است.',
     });
     return;
   }
 
   const isPdf = /\.pdf$/i.test(fileName) || /pdf/i.test(mime);
   const imageMime = /^image\/(png|jpe?g|webp|heic|heif)$/i.test(mime) ? mime : '';
+  if (data.length > DATA_MAX_CHARS) {
+    res.status(400).json({
+      ok: false,
+      code: 'too-large',
+      message: isPdf ? EXTRACT_MSG['too-large'] : 'عکس برای ارسال بزرگ‌تر از حد مجاز است؛ دوباره انتخابش کن.',
+    });
+    return;
+  }
   if (!isPdf && !imageMime) {
     res.status(400).json({
       ok: false,
@@ -111,14 +120,24 @@ export default async function handler(req: Req, res: Res): Promise<void> {
     res.status(400).json({ ok: false, code: 'unknown', message: 'محتوای فایل قابل خواندن نیست؛ دوباره پیوست کن.' });
     return;
   }
-  if (bytes.length > MAX_ATTACH_BYTES) {
-    res.status(400).json({ ok: false, code: 'too-large', message: EXTRACT_MSG['too-large'] });
+  const maxBytes = isPdf ? MAX_STUDENT_PDF_BYTES : MAX_ATTACH_BYTES;
+  if (bytes.length > maxBytes) {
+    res.status(400).json({
+      ok: false,
+      code: 'too-large',
+      message: isPdf ? EXTRACT_MSG['too-large'] : 'عکس برای ارسال بزرگ‌تر از حد مجاز است؛ نسخهٔ کوچک‌تری انتخاب کن.',
+    });
     return;
   }
 
   if (isPdf) {
-    const extracted = extractText(new Uint8Array(bytes), fileName, mime);
+    const extracted = extractText(new Uint8Array(bytes), fileName, mime, MAX_STUDENT_PDF_BYTES);
     if (!extracted.ok) {
+      if (extracted.code === 'no-text') {
+        const visual = await pdfToCsv(data, fileName, userGeminiKey ? { userGeminiKey } : {});
+        sendResult(res, visual, 'pdf');
+        return;
+      }
       res.status(400).json({ ok: false, code: extracted.code, message: EXTRACT_MSG[extracted.code] || EXTRACT_MSG['no-text'] });
       return;
     }
@@ -127,6 +146,11 @@ export default async function handler(req: Req, res: Res): Promise<void> {
       fileName,
       userGeminiKey ? { userGeminiKey } : {},
     );
+    if (!out.ok && out.code === 'no-students') {
+      const visual = await pdfToCsv(data, fileName, userGeminiKey ? { userGeminiKey } : {});
+      sendResult(res, visual, 'pdf');
+      return;
+    }
     sendResult(res, out, 'pdf');
     return;
   }

@@ -22,8 +22,13 @@ export const MAX_ATTACH_BYTES = 700_000;
 /** سقف متن استخراج‌شده که به مدل می‌رود */
 export const MAX_EXTRACT_CHARS = 20_000;
 
-export function extractText(bytes: Uint8Array, fileName: string, mime?: string): ExtractResult {
-  if (bytes.length > MAX_ATTACH_BYTES) return { ok: false, code: 'too-large' };
+export function extractText(
+  bytes: Uint8Array,
+  fileName: string,
+  mime?: string,
+  maxBytes = MAX_ATTACH_BYTES,
+): ExtractResult {
+  if (bytes.length > maxBytes) return { ok: false, code: 'too-large' };
   const lower = (fileName || '').toLowerCase();
   const isPdf = lower.endsWith('.pdf') || /(^|\/)pdf/i.test(mime || '');
   if (isPdf) return extractPdf(bytes);

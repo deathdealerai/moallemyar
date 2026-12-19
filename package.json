@@ -47,7 +47,11 @@
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/react": "~19.2.2",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "^57.0.2",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3"
   },
@@ -59,9 +63,11 @@
     "build:web": "expo export --platform web --output-dir dist && bash inject-offline.sh dist",
     "serve:web": "npx serve dist",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
+    "lint": "expo lint . --no-cache",
     "test": "tsx test/run.ts",
     "test:ai:hardening": "tsx test/aiHardening.ts",
-    "test:web:smoke": "node test/webSmoke.mjs"
+    "test:web:smoke": "node test/webSmoke.mjs",
+    "test:e2e": "playwright test"
   },
   "overrides": {
     "@expo/fingerprint": {

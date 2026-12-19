@@ -559,7 +559,7 @@ export function parseStudentGrid(grid: string[][], opts: { familyFirst?: boolean
   // ۵) حذف تکراری‌ها
   const seen = new Set<string>();
   const students = out.filter((s) => {
-    const k = `${s.name}|${s.parentPhone || ''}|${s.nationalId || ''}`;
+    const k = `${s.name}|${s.fatherName || ''}|${s.parentPhone || ''}|${s.nationalId || ''}`;
     if (seen.has(k)) return false;
     seen.add(k);
     return true;

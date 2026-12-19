@@ -3,12 +3,14 @@ import * as FileSystem from 'expo-file-system/legacy';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { parseStudentGrid, rowsToStudents, toEnDigits, ParsedStudent, Mapping } from './smartParse';
-import { isOversizedImportFile, MAX_IMPORT_FILE_BYTES } from './security/fileLimits';
+import { isOversizedImportFile } from './security/fileLimits';
+import { isSpreadsheetFile } from './fileTypes';
 import { workbookToTextGrid } from './xlsxWorkbook';
 
 export type { ParsedStudent, Mapping };
 export { rowsToStudents, toEnDigits };
 export { parseStudentGrid };
+export { isSpreadsheetFile };
 
 /** متن CSV/TSV (فایل یا چسبانده‌شده) را به شبکهٔ متنی تبدیل می‌کند */
 export function csvTextToGrid(text: string): string[][] {
@@ -36,7 +38,9 @@ const isPdfFile = (name: string, mime?: string): boolean =>
 const isImageFile = (name: string, mime?: string): boolean =>
   /^image\/(png|jpe?g|webp|heic|heif)$/i.test(mime || '') || /\.(png|jpe?g|webp|heic)$/i.test(name || '');
 
-/** سقف base64 معادل ۷۰۰KB بایت (قرارداد سرور) */
+/** سقف base64 برای PDF معادل ۳MB بایت (قرارداد سرور) */
+const PDF_UPLOAD_B64_MAX = Math.ceil((3_000_000 * 4) / 3) + 32;
+/** سقف base64 عکس فشرده‌شده (قرارداد سرور) */
 const UPLOAD_B64_MAX = Math.ceil((700_000 * 4) / 3) + 32;
 
 function arrayBufferToBase64(buf: ArrayBuffer): string {
@@ -109,7 +113,7 @@ export type PickResult = {
 };
 
 const WEB_ACCEPT =
-  '.xlsx,.csv,.pdf,image/png,image/jpeg,image/webp,application/pdf,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  '.xlsx,.xls,.csv,.pdf,image/*,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 async function nativeFileSize(uri: string, reportedSize?: number): Promise<number | undefined> {
   if (typeof reportedSize === 'number') return reportedSize;
@@ -123,7 +127,7 @@ async function nativeFileSize(uri: string, reportedSize?: number): Promise<numbe
 
 /**
  * انتخاب فایل فهرست دانش‌آموزان از حافظهٔ دستگاه:
- *  XLSX/CSV محلی خوانده میشوند؛ PDF و عکس متن برای خواندن آنلاین (upload)
+ *  Excel/CSV محلی خوانده می‌شوند؛ PDF و عکس متن برای خواندن آنلاین (upload)
  *  به /api/ai/import میروند. Word و فایلهای دیگر ورودی نیستند.
  */
 export async function pickStudentsFile(): Promise<PickResult> {
@@ -147,15 +151,15 @@ export async function pickStudentsFile(): Promise<PickResult> {
         const f = input.files && input.files[0];
         if (!f) return finish({ students: [], grid: [], error: 'cancel' });
         const isCsv = isTextFile(f.name, f.type);
-        const isXlsx = /\.xlsx$/i.test(f.name) || /spreadsheetml\.sheet/i.test(f.type);
+        const isXlsx = isSpreadsheetFile(f.name, f.type);
         const isPdf = isPdfFile(f.name, f.type);
         const isImage = isImageFile(f.name, f.type);
         if (!isCsv && !isXlsx && !isPdf && !isImage) return finish({ students: [], grid: [], fileName: f.name, error: 'unsupported' });
         if (isOversizedImportFile(f.size)) return finish({ students: [], grid: [], fileName: f.name, error: 'too-large' });
 
-        // PDF: زیر ۷۰۰KB → base64 برای استخراج متن سمت سرور
+        // PDF: زیر ۳MB → base64 برای استخراج متن/خواندن تصویری سمت سرور
         if (isPdf) {
-          if (f.size > 700_000) return finish({ students: [], grid: [], fileName: f.name, error: 'too-large' });
+          if (f.size > 3_000_000) return finish({ students: [], grid: [], fileName: f.name, error: 'too-large' });
           const reader = new FileReader();
           reader.onerror = () => finish({ students: [], grid: [], error: 'read' });
           reader.onload = () => {
@@ -214,6 +218,7 @@ export async function pickStudentsFile(): Promise<PickResult> {
     const res = await DocumentPicker.getDocumentAsync({
       type: [
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-excel',
         'text/csv',
         'application/pdf',
         'image/*',
@@ -226,7 +231,7 @@ export async function pickStudentsFile(): Promise<PickResult> {
     const name = asset.name || '';
     const mime = asset.mimeType || '';
     const isCsv = isTextFile(name, mime);
-    const isXlsx = /\.xlsx$/i.test(name) || /spreadsheetml\.sheet/i.test(mime);
+    const isXlsx = isSpreadsheetFile(name, mime);
     const isPdf = isPdfFile(name, mime);
     const isImage = isImageFile(name, mime);
     if (!isCsv && !isXlsx && !isPdf && !isImage) return { students: [], grid: [], fileName: name, error: 'unsupported' };
@@ -234,9 +239,10 @@ export async function pickStudentsFile(): Promise<PickResult> {
     if (isOversizedImportFile(size)) return { students: [], grid: [], fileName: name, error: 'too-large' };
 
     if (isPdf) {
-      if (typeof size === 'number' && size > 700_000) return { students: [], grid: [], fileName: name, error: 'too-large' };
+      if (typeof size === 'number' && size > 3_000_000) return { students: [], grid: [], fileName: name, error: 'too-large' };
       const b64 = await FileSystem.readAsStringAsync(asset.uri, { encoding: 'base64' as any });
       if (!b64) return { students: [], grid: [], error: 'read' };
+      if (b64.length > PDF_UPLOAD_B64_MAX) return { students: [], grid: [], fileName: name, error: 'too-large' };
       return { students: [], grid: [], fileName: name, upload: { fileName: name, mime: 'application/pdf', data: b64 } };
     }
     if (isImage) {

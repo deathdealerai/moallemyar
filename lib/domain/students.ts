@@ -5,8 +5,8 @@
  * دوباره ثبت نشود؛ فقط اطلاعات خالی‌اش تکمیل شود.»
  *
  * قواعد:
- *  • هر دانش‌آموز جدید با «کد ملی»، «تلفن اولیا» یا «نام + نام پدر» با
- *    دانش‌آموزان موجود مقایسه می‌شود (همه با نویسه‌های یکسان‌سازی‌شده).
+ *  • تطبیق قطعی با «کد ملی» یا «نام کامل + نام پدر» انجام می‌شود.
+ *    نام تنها فقط وقتی قابل استفاده است که در کلاس مبهم نباشد.
  *  • دانش‌آموز تکراری هرگز دوباره ساخته نمی‌شود؛ فقط فیلدهای **خالی** او
  *    از فایل جدید پر می‌شود. هیچ دادهٔ موجودی پاک یا بازنویسی نمی‌شود.
  *  • تکرار داخل خودِ فایل هم حذف می‌شود.
@@ -42,8 +42,10 @@ export type MergeResult<S extends ImportableStudent> = {
   updates: { id: string; patch: StudentPatch }[];
   /** ردیف‌هایی که تکراری بودند و دوباره ثبت نشدند */
   duplicates: number;
-  /** وضعیت هر ردیف ورودی به همان ترتیب: تازه یا تکراری */
-  statuses: ('new' | 'duplicate')[];
+  /** تعداد ردیف‌هایی که به دلیل هم‌نامی و اطلاعات ناکافی قابل تشخیص نیستند */
+  ambiguous: number;
+  /** وضعیت هر ردیف ورودی به همان ترتیب */
+  statuses: ('new' | 'duplicate' | 'ambiguous')[];
 };
 
 const normalizeName = (s: string): string =>
@@ -67,13 +69,12 @@ const normalizeDigits = (s?: string): string => {
 export function identityKeys(s: ImportRow | ImportableStudent): string[] {
   const keys: string[] = [];
   const nid = normalizeDigits(s.nationalId);
-  if (nid.length >= 6) keys.push(`nid:${nid}`);
-  const phone = normalizeDigits(s.parentPhone);
-  if (phone.length >= 7) keys.push(`tel:${phone}`);
-  // نام کامل: در یک کلاس، دو دانش‌آموز کاملاً هم‌نام نادر است و کاربر
-  // انتظار دارد همان نفر شناخته و فقط تکمیل شود (نه دوباره ثبت).
+  if (nid.length === 10) keys.push(`nid:${nid}`);
   const name = normalizeName(s.name);
-  if (name.length >= 2) keys.push(`name:${name}`);
+  const father = normalizeName(s.fatherName || '');
+  if (name.length >= 2) {
+    keys.push(father ? `person:${name}|${father}` : `name:${name}`);
+  }
   return keys;
 }
 
@@ -101,18 +102,48 @@ export function mergeImportedStudents<S extends ImportableStudent>(
   const added: S[] = [];
   const updates: { id: string; patch: StudentPatch }[] = [];
   const newIds = new Set<string>();
-  const statuses: ('new' | 'duplicate')[] = [];
+  const statuses: ('new' | 'duplicate' | 'ambiguous')[] = [];
   let duplicates = 0;
+  let ambiguous = 0;
 
   const index = new Map<string, S>();
-  const remember = (keys: string[], student: S) => {
-    for (const k of keys) if (!index.has(k)) index.set(k, student);
+  const nameIndex = new Map<string, S[]>();
+  const remember = (student: S) => {
+    for (const k of identityKeys(student)) if (!index.has(k)) index.set(k, student);
+    const name = normalizeName(student.name);
+    if (name.length >= 2) {
+      const candidates = nameIndex.get(name) || [];
+      if (!candidates.some((candidate) => candidate.id === student.id)) {
+        nameIndex.set(name, [...candidates, student]);
+      }
+    }
   };
-  for (const s of existing) remember(identityKeys(s), s);
+  for (const s of existing) remember(s);
 
   for (const row of rows) {
     const keys = identityKeys(row);
-    const match = keys.map((k) => index.get(k)).find(Boolean) as S | undefined;
+    let match = keys.map((k) => index.get(k)).find(Boolean) as S | undefined;
+    const normalizedName = normalizeName(row.name);
+    const sameName = nameIndex.get(normalizedName) || [];
+    if (!match && normalizedName.length >= 2 && sameName.length) {
+      const father = normalizeName(row.fatherName || '');
+      if (father) {
+        const fatherless = sameName.filter((student) => isBlank(student.fatherName));
+        if (fatherless.length === 1) match = fatherless[0];
+        else if (fatherless.length > 1) {
+          ambiguous += 1;
+          statuses.push('ambiguous');
+          continue;
+        }
+      } else if (sameName.length === 1) {
+        match = sameName[0];
+      } else {
+        // بدون نام پدر نمی‌توانیم با اطمینان یکی از هم‌نام‌ها را انتخاب کنیم.
+        ambiguous += 1;
+        statuses.push('ambiguous');
+        continue;
+      }
+    }
 
     if (match) {
       duplicates += 1;
@@ -128,7 +159,7 @@ export function mergeImportedStudents<S extends ImportableStudent>(
           else updates.push({ id: match.id, patch });
         }
       }
-      remember(keys, match); // کلیدهای تازه هم برای ردیف‌های بعدی ثبت می‌شوند
+      remember(match);
       continue;
     }
 
@@ -143,10 +174,10 @@ export function mergeImportedStudents<S extends ImportableStudent>(
     added.push(student);
     statuses.push('new');
     newIds.add(student.id);
-    remember(keys, student);
+    remember(student);
   }
 
-  return { added, updates, duplicates, statuses };
+  return { added, updates, duplicates, ambiguous, statuses };
 }
 
 const faNum = (n: number) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
@@ -157,5 +188,6 @@ export function mergeSummary(result: MergeResult<ImportableStudent>): string {
   if (result.added.length) parts.push(`${faNum(result.added.length)} دانش‌آموز افزوده شد`);
   if (result.updates.length) parts.push(`${faNum(result.updates.length)} دانش‌آموز تکمیل شد`);
   if (result.duplicates) parts.push(`${faNum(result.duplicates)} تکراری نادیده گرفته شد`);
+  if (result.ambiguous) parts.push(`${faNum(result.ambiguous)} مورد هم‌نام برای جلوگیری از ثبت اشتباه اضافه نشد`);
   return parts.length ? parts.join(' · ') : 'تغییری لازم نبود';
 }

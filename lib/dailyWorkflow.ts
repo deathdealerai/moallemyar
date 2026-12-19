@@ -1,4 +1,6 @@
 import type { DataShape } from './model/types';
+import { homeworkIsComplete } from './domain/teacher';
+import { teacherScheduleForDay, teacherScheduleSessionCount } from './domain/teacherSchedule';
 
 export type DailyClinicStep = {
   id: 'attendance' | 'homework' | 'schedule';
@@ -7,17 +9,33 @@ export type DailyClinicStep = {
   done: boolean;
 };
 
-export function dailyClinicSteps(data: Pick<DataShape, 'classes' | 'attendance' | 'homework' | 'teacherSchedule'>, today: string): DailyClinicStep[] {
+export function dailyClinicSteps(
+  data: Pick<DataShape, 'classes' | 'attendance' | 'homework' | 'teacherSchedule' | 'academicYear'>,
+  today: string,
+  dayIndex: number,
+): DailyClinicStep[] {
   const classes = data.classes || [];
   const attendance = data.attendance?.[today] || {};
-  const attendanceDone = classes.length === 0
-    ? true
-    : classes.every((cls) => cls.students.length === 0 || !!attendance[cls.id]);
+  const validStatuses = new Set(['present', 'absent', 'late', 'excused', 'unexcused']);
+  const attendanceDone = classes.every((cls) => {
+    if (cls.students.length === 0) return true;
+    const records = attendance[cls.id] || {};
+    return cls.students.every((student) => validStatuses.has(records[student.id]));
+  });
 
-  const homeworkDone = (data.homework || []).every((item) =>
-    item.dueDate < today ||
-    (item.deliveredIds?.length || 0) >= (classes.find((cls) => cls.id === item.classId)?.students.length || 0),
+  const dueHomework = (data.homework || []).filter((item) => item.dueDate && item.dueDate <= today);
+  const incompleteHomework = dueHomework.filter((item) => {
+    const cls = classes.find((candidate) => candidate.id === item.classId);
+    return !cls || !homeworkIsComplete(item, cls.students.length);
+  });
+  const homeworkDone = incompleteHomework.length === 0;
+
+  const todaySchedule = teacherScheduleForDay(
+    data.teacherSchedule,
+    dayIndex,
+    data.academicYear || '',
   );
+  const scheduleDone = teacherScheduleSessionCount(todaySchedule) > 0;
 
   return [
     {
@@ -29,14 +47,16 @@ export function dailyClinicSteps(data: Pick<DataShape, 'classes' | 'attendance' 
     {
       id: 'homework',
       title: 'تکالیف بررسی شد',
-      subtitle: homeworkDone ? 'تکلیف عقب‌افتادهٔ فعلی ندارید' : 'پیگیری تحویل تکالیف امروز',
+      subtitle: homeworkDone
+        ? 'تکلیفِ سررسیدشده‌ای برای پیگیری نیست'
+        : `${incompleteHomework.length} تکلیفِ سررسیدشده منتظر پیگیری است`,
       done: homeworkDone,
     },
     {
       id: 'schedule',
       title: 'برنامه امروز تکمیل شد',
-      subtitle: (data.teacherSchedule || []).length ? 'برنامهٔ هفتگی در دسترس است' : 'تکمیل زنگ‌ها و کلاس‌های امروز',
-      done: (data.teacherSchedule || []).length > 0,
+      subtitle: scheduleDone ? 'زنگ‌های امروز در برنامه ثبت شده‌اند' : 'زنگ‌ها و کلاس‌های همین روز را ثبت کن',
+      done: scheduleDone,
     },
   ];
 }

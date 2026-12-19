@@ -90,7 +90,11 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
   const greeting = hour < 11 ? 'صبح بخیر' : hour < 17 ? 'روز بخیر' : 'عصر بخیر';
   const studentCount = summaries.reduce((sum, c) => sum + c.studentCount, 0);
   const dailyNudge = DAILY_NUDGES[(jy * 367 + jm * 31 + jd) % DAILY_NUDGES.length];
-  const clinicSteps = useMemo(() => dailyClinicSteps(data, today), [data, today]);
+  const clinicSteps = useMemo(
+    () => dailyClinicSteps(data, today, dow),
+    [data, today, dow],
+  );
+  const clinicDoneCount = clinicSteps.filter((step) => step.done).length;
   const preparationPrompt = useMemo(() => todayPreparationPrompt(data, dow), [data, dow]);
 
   const openTask = (kind: string) => {
@@ -159,6 +163,53 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
             <Ionicons name="chevron-back" size={14} color={theme.primaryDeep} />
           </Pressable>
         </LinearGradient>
+
+        <Card style={{ marginTop: 13, paddingVertical: 14, borderColor: theme.primary + '35' }}>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <Row gap={10} style={{ flex: 1, alignItems: 'flex-start' }}>
+              <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="checkbox-outline" size={21} color={theme.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T size={14} weight="800">شروع روز معلم</T>
+                <T size={11} color={theme.muted} style={{ marginTop: 3, lineHeight: 17 }}>
+                  {clinicDoneCount === clinicSteps.length
+                    ? 'برای امروز آماده‌ای؛ خسته نباشی!'
+                    : 'سه کار کوتاه برای آماده‌شدن کلاس‌ها'}
+                </T>
+              </View>
+            </Row>
+            <Pill
+              label={`${toFa(clinicDoneCount)} از ${toFa(clinicSteps.length)}`}
+              color={clinicDoneCount === clinicSteps.length ? theme.success : theme.primary}
+              bg={clinicDoneCount === clinicSteps.length ? theme.success + '18' : theme.primarySoft}
+            />
+          </Row>
+          <View accessibilityLabel={`پیشرفت ${clinicDoneCount} از ${clinicSteps.length}`} accessibilityRole="progressbar"
+            style={{ flexDirection: 'row-reverse', gap: 5, marginTop: 13, marginBottom: 7 }}>
+            {clinicSteps.map((step) => (
+              <View key={`progress-${step.id}`} style={{ flex: 1, height: 4, borderRadius: 4, backgroundColor: step.done ? theme.success : theme.cardAlt }} />
+            ))}
+          </View>
+          {clinicSteps.map((step) => (
+            <Pressable
+              key={step.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${step.title}؛ ${step.done ? 'انجام شده' : 'انجام نشده'}`}
+              onPress={() => step.id === 'attendance' ? navigate('Attendance') : step.id === 'homework' ? navigate('Homework') : navigate('TeacherSchedule')}
+              style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, paddingVertical: 8, opacity: pressed ? 0.75 : 1 })}
+            >
+              <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: step.done ? theme.success : theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={step.done ? 'checkmark' : 'ellipse-outline'} size={16} color={step.done ? '#fff' : theme.muted} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T size={12.5} weight="800" color={step.done ? theme.muted : theme.text}>{step.title}</T>
+                <T size={10.8} color={theme.muted} style={{ marginTop: 2, lineHeight: 16 }}>{step.subtitle}</T>
+              </View>
+              <Ionicons name="chevron-back" size={15} color={theme.muted} />
+            </Pressable>
+          ))}
+        </Card>
 
         {/* شاخص‌های روز: داده‌های واقعی از کلاس‌ها و برنامه */}
         <View ref={tStats as any} collapsable={false} style={{ marginTop: 13 }}>
@@ -346,28 +397,6 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
             </Pressable>
           </Card>
         )}
-
-        <Card style={{ marginTop: 12, paddingVertical: 13 }}>
-          <SectionHeader icon="flash-outline" title="کلینیک کوتاه شروع روز" subtitle="سه مرحله تا آماده شدن کارهای روزانه" />
-          {clinicSteps.map((step) => (
-            <Pressable
-              key={step.id}
-              accessibilityRole="button"
-              accessibilityLabel={step.title}
-              onPress={() => step.id === 'attendance' ? navigate('Attendance') : step.id === 'homework' ? navigate('Homework') : navigate('TeacherSchedule')}
-              style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, paddingVertical: 8 }}
-            >
-              <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: step.done ? theme.success : theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={step.done ? 'checkmark' : 'ellipse-outline'} size={16} color={step.done ? '#fff' : theme.muted} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <T size={12.5} weight="800" color={step.done ? theme.muted : theme.text}>{step.title}</T>
-                <T size={10.8} color={theme.muted} style={{ marginTop: 2 }}>{step.subtitle}</T>
-              </View>
-              <Ionicons name="chevron-back" size={15} color={theme.muted} />
-            </Pressable>
-          ))}
-        </Card>
 
         <Card style={{ marginTop: 17, borderColor: theme.primary + '35', backgroundColor: theme.primarySoft }}>
           <Row gap={10} style={{ alignItems: 'flex-start' }}>

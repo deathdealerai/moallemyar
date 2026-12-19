@@ -10,6 +10,7 @@
  */
 import { remoteErrorFa, type ChatTurn, type EngineName, type RemoteErr, type RemoteOk } from './aiErrors';
 import { apiUrl } from './apiBase';
+import { getGeminiKey } from './aiKey';
 
 export type AskAiResult =
   | (RemoteOk & { engine?: EngineName; keyTail?: string; note?: string; model?: string; ms?: number })
@@ -222,6 +223,7 @@ const IMPORT_PATH = apiUrl('/api/ai/import');
 
 /** ورود فهرست دانش‌آموزان از PDF/عکس از طریق /api/ai/import — پاسخ JSON با csv آماده */
 export async function importStudentsAI(opts: ImportStudentsOpts): Promise<ImportStudentsResult> {
+  const userGeminiKey = opts.userGeminiKey || getGeminiKey() || undefined;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 150_000);
   const onAbort = () => controller.abort();
@@ -235,7 +237,7 @@ export async function importStudentsAI(opts: ImportStudentsOpts): Promise<Import
         fileName: opts.fileName,
         mime: opts.mime,
         data: opts.data,
-        ...(opts.userGeminiKey ? { userGeminiKey: opts.userGeminiKey } : {}),
+        ...(userGeminiKey ? { userGeminiKey } : {}),
       }),
       signal: controller.signal,
     });
