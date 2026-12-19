@@ -224,9 +224,16 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
             </View>
 
             {/* نقطه‌های گام */}
-            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 4, marginTop: 10 }}>
+            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 0, marginTop: 4 }}>
               {STEPS.map((s, idx) => (
-                <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`گام ${toFa(idx + 1)} از ${toFa(STEPS.length)}`} accessibilityState={{ selected: i === idx }} onPress={() => setI(idx)} hitSlop={6}>
+                <Pressable
+                  key={s.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`گام ${toFa(idx + 1)} از ${toFa(STEPS.length)}`}
+                  accessibilityState={{ selected: i === idx }}
+                  onPress={() => setI(idx)}
+                  style={{ minWidth: 24, minHeight: 24, alignItems: 'center', justifyContent: 'center' }}
+                >
                   <View style={{ width: idx === i ? 16 : 5, height: 5, borderRadius: 3, backgroundColor: idx === i ? theme.primary : theme.border }} />
                 </Pressable>
               ))}
