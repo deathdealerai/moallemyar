@@ -17,7 +17,7 @@ import { Ionicons } from '../../lib/icons';
 import { primaryActionColor } from '../../lib/theme';
 import { SvgXml } from 'react-native-svg';
 import { Header } from '../../components/Header';
-import { T, Row, useTheme, useLayout, Pill } from '../../components/ui';
+import { T, Row, useTheme, useLayout, Pill, FlashNote } from '../../components/ui';
 import { ImageLightbox } from '../../components/ImageLightbox';
 import { useStore, uid } from '../../lib/store';
 import { parseNumberedQuestions } from '../../lib/domain/teacher';
@@ -48,6 +48,7 @@ import { inferRequestMode } from '../../lib/teacher/requestIntent';
 import { copyText } from '../../lib/clipboard';
 import { shareText } from '../../lib/share';
 import { useTourTarget } from '../../components/tour/registry';
+import { Skeleton } from '../../components/motion';
 import { loadAiChat, saveAiChat, aiChatHistory, type PersistedAiChatMessage } from '../../lib/aiChat';
 import { MAIN_TOOLS, TOOL_CATEGORIES, isToolReady, type ToolItem } from '../../lib/teacher/toolCatalog';
 import { followUpsFor } from '../../lib/teacher/followUps';
@@ -1157,18 +1158,27 @@ export function AiAssistant() {
             </Row>
           </View>
         ) : m.status === 'pending' && !m.text ? (
-          <Row gap={8}>
-            <ActivityIndicator size="small" color={theme.primary} />
-            <T size={12.5} color={theme.muted}>{m.kind === 'image' ? 'در حال ساخت تصویر…' : 'در حال نوشتن…'}</T>
-            {m.kind !== 'image' && streamSec > 0 && <T size={11} color={theme.muted}>{toFa(streamSec)} ثانیه</T>}
+          <View style={{ gap: 8 }}>
+            <Row gap={8}>
+              <ActivityIndicator size="small" color={theme.primary} />
+              <T size={12.5} color={theme.muted}>{m.kind === 'image' ? 'در حال ساخت تصویر…' : 'در حال نوشتن…'}</T>
+              {m.kind !== 'image' && streamSec > 0 && <T size={11} color={theme.muted}>{toFa(streamSec)} ثانیه</T>}
+              {m.kind !== 'image' && (
+                <Pressable onPress={stopGeneration} accessibilityLabel="توقف تولید" hitSlop={6}
+                  style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.danger + '18', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
+                  <Ionicons name="stop" size={12} color={theme.danger} />
+                  <T size={10.5} weight="800" color={theme.danger}>توقف</T>
+                </Pressable>
+              )}
+            </Row>
+            {/* اسکلت محتوای ملایم به‌جای ناحیهٔ خالی تا پاسخ برسد */}
             {m.kind !== 'image' && (
-              <Pressable onPress={stopGeneration} accessibilityLabel="توقف تولید" hitSlop={6}
-                style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.danger + '18', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
-                <Ionicons name="stop" size={12} color={theme.danger} />
-                <T size={10.5} weight="800" color={theme.danger}>توقف</T>
-              </Pressable>
+              <View style={{ gap: 6, paddingRight: 2 }}>
+                <Skeleton width="92%" height={9} radius={5} />
+                <Skeleton width="68%" height={9} radius={5} />
+              </View>
             )}
-          </Row>
+          </View>
         ) : (
           <>
             {(() => {
@@ -1593,7 +1603,7 @@ export function AiAssistant() {
         <View ref={tInput as any} collapsable={false}
           style={{ width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: theme.card, borderRadius: 28, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 8, paddingVertical: 7,
             shadowColor: theme.shadow, shadowOpacity: theme.dark ? 0.5 : 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 14 }}>
-          {!!flashMsg && <T size={11} weight="700" color={theme.primary} style={{ textAlign: 'center', marginBottom: 5 }}>{flashMsg}</T>}
+          {!!flashMsg && <FlashNote msg={flashMsg} size={11} center style={{ marginBottom: 5 }} />}
           {!!attach && (
             <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6, marginBottom: 5, marginHorizontal: 4, backgroundColor: theme.accent + '15', borderWidth: 1, borderColor: theme.accent + '44', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 }}>
               <Ionicons name="attach-outline" size={14} color={theme.accent} />

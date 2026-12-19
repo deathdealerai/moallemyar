@@ -65,41 +65,41 @@ export type Theme = {
 
 export const lightTheme: Theme = {
   dark: false,
-  bg: '#F7F6FD',
+  bg: '#FAFAF7',        // سفید گرم — صفحه روشن و خلوت
   card: '#FFFFFF',
-  cardAlt: '#F4F2FC',
-  text: '#171331',
-  subtext: '#544F70',
-  muted: '#6A6580',
-  border: '#ECE9F8',
-  primary: '#6C5CD0',
-  primaryDeep: '#513FA8',
-  primarySoft: '#ECE9FB',
-  accent: '#8E7DE3',
+  cardAlt: '#F1F7F6',   // خاکستری خیلی روشن با ته‌رنگ فیروزه
+  text: '#14292B',
+  subtext: '#486163',
+  muted: '#6F8587',
+  border: '#E3EDEC',
+  primary: '#17837D',   // فیروزه‌ای ملایم — راهنمای اصلی رنگ
+  primaryDeep: '#0F5F6B', // عمقی برای گرادیان/دکمه مهم (تمایل سورمه‌ای)
+  primarySoft: '#E2F2F0',
+  accent: '#3FB0A9',
   success: '#16A34A',
   warning: '#D97706',
-  danger: '#E5484D',
+  danger: '#E5484D',    // فقط موارد واقعاً فوری
   tabBar: '#FFFFFF',
-  shadow: '#2A2250',
+  shadow: '#1C3A38',
 };
 
 export const darkTheme: Theme = {
   dark: true,
-  bg: '#100D1C',
-  card: '#1B1730',
-  cardAlt: '#241E3C',
-  text: '#F5F3FC',
-  subtext: '#BAB4CE',
-  muted: '#A29CC0',
-  border: '#2C2646',
-  primary: '#9A8CF0',
-  primaryDeep: '#6C5CD0',
-  primarySoft: '#2A2450',
-  accent: '#B4A7F5',
+  bg: '#0B1516',
+  card: '#122021',
+  cardAlt: '#182D2E',
+  text: '#EAF6F5',
+  subtext: '#A7C3C3',
+  muted: '#85A3A3',
+  border: '#1F3A3A',
+  primary: '#4FC3BD',
+  primaryDeep: '#2A9D96',
+  primarySoft: '#143231',
+  accent: '#7BD8D2',
   success: '#34D399',
   warning: '#FBBF24',
   danger: '#F2686C',
-  tabBar: '#161226',
+  tabBar: '#0E1C1D',
   shadow: '#000000',
 };
 

@@ -8,7 +8,7 @@ import { View, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
-import { T, Card, Row, FAB, Sheet, Field, Button, Dropdown, EmptyState, Pill, useTheme, useLayout, SectionHeader } from '../../components/ui';
+import { T, Card, Row, FAB, Sheet, Field, Button, Dropdown, EmptyState, Pill, useTheme, useLayout, SectionHeader, FlashNote } from '../../components/ui';
 import { DatePickerJalali } from '../../components/DatePickerJalali';
 import { useStore, uid, type Homework as HomeworkType } from '../../lib/store';
 import { toFa, todayKeyJ, shortDateLabel, weekDayNameOfKey } from '../../lib/persian';
@@ -65,7 +65,7 @@ export function Homework({ onBack }: { onBack: () => void }) {
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header onBack={onBack} title="تکالیف" subtitle="تعیین تکلیف، مهلت و وضعیت تحویل" />
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
-        {!!msg && <T size={12.5} weight="700" color={theme.primary} style={{ marginBottom: 10 }}>{msg}</T>}
+        {!!msg && <FlashNote msg={msg} style={{ marginBottom: 10 }} />}
         {sorted.length === 0 ? (
           <EmptyState icon="book-outline" title="تکلیفی ثبت نشده" subtitle="با دکمهٔ + اولین تکلیف را با مهلت مشخص کن؛ وضعیت تحویل را همان‌جا پیگیری می‌کنی" />
         ) : (

@@ -20,3 +20,4 @@ export type { FontFace } from './kit/typography';
 export { Card, SectionHeader, StatTile, ListRow, Row, IconCircle, Pill, EmptyState } from './kit/layout';
 export { SearchField, Button, Field, FAB, SelectRow, Dropdown } from './kit/controls';
 export { Sheet } from './kit/overlays';
+export { FlashNote } from './kit/FlashNote';

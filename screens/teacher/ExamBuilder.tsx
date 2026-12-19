@@ -8,7 +8,7 @@ import { View, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
-import { T, Card, Row, FAB, Sheet, Field, Button, Dropdown, SelectRow, EmptyState, Pill, useTheme, useLayout, SectionHeader, SearchField } from '../../components/ui';
+import { T, Card, Row, FAB, Sheet, Field, Button, Dropdown, SelectRow, EmptyState, Pill, useTheme, useLayout, SectionHeader, SearchField, FlashNote } from '../../components/ui';
 import { useStore, uid, type QuestionType, type TeacherExam, type TeacherQuestion } from '../../lib/store';
 import { toFa, todayKeyJ, shortDateLabel } from '../../lib/persian';
 import { ALL_GRADES, subjectsForGrade } from '../../lib/teacher/taxonomy';
@@ -128,7 +128,7 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
         )}
       />
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 150, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
-        {!!msg && <T size={12.5} weight="700" color={theme.primary} style={{ marginBottom: 10 }}>{msg}</T>}
+        {!!msg && <FlashNote msg={msg} style={{ marginBottom: 10 }} />}
         <View ref={tMain as any} collapsable={false}>
         <SearchField value={q} onChangeText={setQ} placeholder="جستجو در بانک سؤال…" />
         <View style={{ marginTop: 10 }}>

@@ -8,7 +8,7 @@ import { View, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
-import { T, Card, Row, Field, Button, Dropdown, useTheme, useLayout, SectionHeader } from '../../components/ui';
+import { T, Card, Row, Field, Button, Dropdown, useTheme, useLayout, SectionHeader, FlashNote } from '../../components/ui';
 import { useStore, academicYearOptions } from '../../lib/store';
 import { toFa, todayJalali } from '../../lib/persian';
 import { ALL_GRADES, subjectsForGrade } from '../../lib/teacher/taxonomy';
@@ -124,7 +124,7 @@ export function Profile({ onBack }: { onBack: () => void }) {
           </View>
         </Card>
 
-        {!!msg && <T size={12.5} weight="700" color={theme.primary} style={{ marginTop: 14 }}>{msg}</T>}
+        {!!msg && <FlashNote msg={msg} style={{ marginTop: 14 }} />}
         <View style={{ marginTop: 14 }}>
           <Button label="ذخیرهٔ اطلاعات پروفایل" icon="save-outline" onPress={save} />
         </View>

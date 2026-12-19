@@ -32,7 +32,7 @@ import {
   clampTeacherPeriodCount, teacherScheduleSessionCount,
 } from '../lib/domain/teacherSchedule';
 import { quickActionRows } from '../lib/domain/homeLayout';
-import { THEME_BY_AVATAR, primaryGradient } from '../lib/theme';
+import { THEME_BY_AVATAR, primaryGradient, lightTheme, darkTheme } from '../lib/theme';
 import { sanitizeAiChatForSave, aiChatHistory, AI_CHAT_KEY, AI_CHAT_MAX_MESSAGES, AI_CHAT_MAX_CHARS } from '../lib/aiChat';
 import { parseTime, formatTime, resolveTime } from '../lib/domain/time';
 import { compareVersions, isNewerVersion, parseUpdateInfo, shouldAnnounce } from '../lib/domain/versions';
@@ -4030,6 +4030,50 @@ test('زنجیرهٔ رایگان: Cloudflare و OpenRouter — دادهٔ مش�
   const clientSrc = readFileSync('lib/teacher/aiClient.ts', 'utf8');
   assert.ok(clientSrc.includes("apiUrl('/api/ai/chat')"), 'aiClient باید از پایهٔ پلتفرم استفاده کند');
   assert.ok(!/api\.cloudflare\.com|openrouter\.ai|generativelanguage/.test(clientSrc), 'کلاینت نباید دامنهٔ خارجی داشته باشد');
+});
+
+test('ظاهر جدید: فیروزهٔ ملایم + پسزمینهٔ گرم + تیک ظریف + اسکلت انتظار + منوی پایین برچسب‌دار', () => {
+  // ۱) تم پیشفرض: رنگ اصلی فیروزهای (نه ارغوانی قدیمی) و پسزمینهٔ گرم روشن
+  assert.notEqual(lightTheme.primary, '#6C5CD0', 'رنگ اصلی ارغوانی قدیمی باید رفته باشد');
+  const hex = lightTheme.primary.replace('#', '');
+  const pr = parseInt(hex.slice(0, 2), 16);
+  const pg = parseInt(hex.slice(2, 4), 16);
+  const pb = parseInt(hex.slice(4, 6), 16);
+  assert.ok(pg > 100 && pb > 90 && pr < 80, `رنگ اصلی باید فیروزهای باشد؛ یافت شد ${lightTheme.primary}`);
+  const bg = lightTheme.bg.replace('#', '');
+  const br = parseInt(bg.slice(0, 2), 16);
+  const bgb = parseInt(bg.slice(4, 6), 16);
+  const bgg = parseInt(bg.slice(2, 4), 16);
+  assert.ok(br >= 248 && bgg >= 248 && bgb <= bgg, `پسزمینه باید گرم و روشن باشد؛ یافت شد ${lightTheme.bg}`);
+  assert.equal(lightTheme.success, '#16A34A', 'سبز موفقیت نباید عوض شود');
+  assert.equal(lightTheme.warning, '#D97706', 'نارنجی هشدار نباید عوض شود');
+  assert.equal(lightTheme.danger, '#E5484D', 'قرمز فقط فوری — ثابت بماند');
+  assert.notEqual(darkTheme.primary, '#9A8CF0', 'تم تیره هم باید فیروزهای شده باشد');
+
+  // ۲) تیک ظریف: FlashNote در barrel و جایگزین متن خام پیامها
+  const barrel = readFileSync('components/ui.tsx', 'utf8');
+  assert.ok(barrel.includes('export { FlashNote }'), 'FlashNote در barrel نیست');
+  const flashScreens = [
+    'screens/teacher/ExamBuilder.tsx', 'screens/teacher/GradeBook.tsx', 'screens/teacher/Homework.tsx',
+    'screens/teacher/LessonPlans.tsx', 'screens/teacher/ParentComm.tsx', 'screens/teacher/Profile.tsx',
+    'screens/teacher/Reports.tsx', 'screens/teacher/AiAssistant.tsx',
+  ];
+  for (const f of flashScreens) {
+    const s = readFileSync(f, 'utf8');
+    assert.ok(s.includes('<FlashNote'), `${f} از FlashNote استفاده نمیکند`);
+    assert.ok(!s.includes('weight="700" color={theme.primary} style={{ marginBottom: 10 }}>{msg}'), `${f} هنوز رندر خام پیام دارد`);
+  }
+  const note = readFileSync('components/kit/FlashNote.tsx', 'utf8');
+  assert.ok(note.includes('checkmark-circle') && note.includes("msg.includes('✓')"), 'تیک سبز برای پیام تأیید نیست');
+
+  // ۳) اسکلت محتوای ملایم هنگام انتظار پاسخ
+  const ai = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(ai.includes('<Skeleton width="92%"'), 'اسکلت انتظار در دستیار نیست');
+
+  // ۴) منوی پایین: عنوان فارسی + آیکون توپر برای بخش انتخاب‌شده
+  const app = readFileSync('App.tsx', 'utf8');
+  assert.ok(app.includes("icon: 'home', iconOff: 'home-outline'"), 'الگوی توپر/خطی تب‌ها نیست');
+  assert.ok(app.includes('ابزارهای آموزشی') && app.includes('دستیار هوشمند'), 'برچسب فارسی زیر آیکونها نیست');
 });
 
 void (async () => {

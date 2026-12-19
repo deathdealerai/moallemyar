@@ -8,7 +8,7 @@ import { View, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
-import { T, Card, Row, Button, Dropdown, useTheme, useLayout, SectionHeader, EmptyState, Pill } from '../../components/ui';
+import { T, Card, Row, Button, Dropdown, useTheme, useLayout, SectionHeader, EmptyState, Pill, FlashNote } from '../../components/ui';
 import { useStore } from '../../lib/store';
 import { toFa, todayKeyJ } from '../../lib/persian';
 import { gradeAverage, hasDecline, weakSubjects, homeworkDeliveredCount } from '../../lib/domain/teacher';
@@ -82,7 +82,7 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>کلاس</T>
         <Dropdown title="کلاس" options={classes.map((c) => ({ label: c.name, value: c.id }))} value={cls?.id || ''} onChange={setClassId} />
-        {!!msg && <T size={12.5} weight="700" color={theme.primary} style={{ marginBottom: 10 }}>{msg}</T>}
+        {!!msg && <FlashNote msg={msg} style={{ marginBottom: 10 }} />}
 
         {!cls ? (
           <EmptyState icon="school-outline" title="کلاسی ثبت نشده" subtitle="برای دیدن گزارش، اول در «کلاس‌های من» کلاس بساز" />

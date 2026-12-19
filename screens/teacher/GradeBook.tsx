@@ -8,7 +8,7 @@ import { View, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
-import { T, Card, Row, Sheet, Field, Button, SelectRow, Dropdown, EmptyState, Pill, useTheme, useLayout } from '../../components/ui';
+import { T, Card, Row, Sheet, Field, Button, SelectRow, Dropdown, EmptyState, Pill, useTheme, useLayout, FlashNote } from '../../components/ui';
 import { useStore, uid, DESCRIPTIVE_LEVELS, type GradeKind, type TeacherGrade } from '../../lib/store';
 import { toFa, todayKeyJ, toEn, shortDateLabel } from '../../lib/persian';
 import { defaultGradeKind, subjectsForGrade } from '../../lib/teacher/taxonomy';
@@ -102,7 +102,7 @@ export function GradeBook({ onBack }: { onBack: () => void }) {
             <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>درس</T>
             <Dropdown title="درس" options={subjects.map((s) => ({ label: s, value: s }))} value={subject} onChange={setSubject} />
             </View>
-            {!!msg && <T size={12.5} weight="700" color={theme.primary} style={{ marginBottom: 10 }}>{msg}</T>}
+            {!!msg && <FlashNote msg={msg} style={{ marginBottom: 10 }} />}
             {classAvg != null && (
               <Card style={{ marginBottom: 12, paddingVertical: 12 }}>
                 <Row gap={12}>

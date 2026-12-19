@@ -8,7 +8,7 @@ import { View, ScrollView, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
-import { T, Card, Row, useTheme, useLayout, SectionHeader, EmptyState } from '../../components/ui';
+import { T, Card, Row, useTheme, useLayout, SectionHeader, EmptyState, FlashNote } from '../../components/ui';
 import { useStore } from '../../lib/store';
 import { copyText } from '../../lib/clipboard';
 import { shortDateLabel } from '../../lib/persian';
@@ -53,7 +53,7 @@ export function ParentComm({ navigate, goTab }: { navigate: (n: string, p?: any)
             </T>
           </Row>
         </Card>
-        {!!msg && <T size={12.5} weight="700" color={theme.primary} style={{ marginTop: 10 }}>{msg}</T>}
+        {!!msg && <FlashNote msg={msg} style={{ marginTop: 10 }} />}
 
         <SectionHeader icon="sparkles-outline" title="پیام هوشمند به والدین" />
         <Item icon="sparkles-outline" title="تولید پیام با هوش مصنوعی"
