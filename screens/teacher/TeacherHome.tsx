@@ -309,7 +309,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
                 <Pressable
                   key={q.label}
                   accessibilityRole="button"
-                  accessibilityLabel={`${q.label} — ${q.detail}`}
+                  accessibilityLabel={`${q.label} ${q.detail}`}
                   onPress={() => (q.screen ? navigate(q.screen) : goTab(q.tab ?? 0))}
                   style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 76, flexDirection: 'row-reverse', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'flex-start', gap: 10, overflow: 'hidden', backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 19, paddingHorizontal: 11, paddingVertical: 10, opacity: pressed ? 0.92 : 1 })}
                 >
