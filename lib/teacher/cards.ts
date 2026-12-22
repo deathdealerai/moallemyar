@@ -48,7 +48,11 @@ const INLINE_ANSWER = /^(پاسخ|جواب)\s*[:：]\s*(.*)$/;
 const INLINE_SCORE = /^(بارم|نمره)\s*[:：]\s*(.*)$/;
 const BULLET = /^[-•*]\s+/;
 
-const cleanLine = (l: string): string => l.replace(BULLET, '').trim();
+// خط‌های کارت هم باید بدون نشانه‌های مارک‌داون باشند؛ وگرنه ** روی صفحه می‌ماند
+const MD_JUNK = /\*\*|__|`/g;
+const MD_HEAD = /^#{1,6}\s*/;
+const cleanLine = (l: string): string =>
+  l.replace(BULLET, '').replace(MD_HEAD, '').replace(MD_JUNK, '').trim();
 
 /** خط «الف) متن» یا «A. text»؟ — نشانه باید متنی کوتاه تا متوسط داشته باشد */
 function optionOf(line: string): string | null {
@@ -89,7 +93,7 @@ function parseLesson(lines: string[], kind: SectionKind = 'lesson'): LessonPlanC
         current = null;
         continue;
       }
-      current = { heading: h[1].trim(), lines: [] };
+      current = { heading: h[1].replace(MD_JUNK, '').replace(/\*\*/g, '').trim(), lines: [] };
       sections.push(current);
       continue;
     }
@@ -143,7 +147,7 @@ function parseExam(lines: string[]): AssessmentCard | null {
         continue;
       }
       inAnswerKey = false;
-      noteSections.push({ heading: h[1].trim(), lines: [] });
+      noteSections.push({ heading: h[1].replace(MD_JUNK, '').trim(), lines: [] });
       continue;
     }
 
