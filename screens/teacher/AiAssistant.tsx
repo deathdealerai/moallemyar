@@ -169,7 +169,10 @@ export function AiAssistant() {
 
   /* نشان اتصال: آنلاین/آفلاین مرورگر، لحظه‌ای */
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    // فقط وب: در نیتیو، window همان global است ولی addEventListener ندارد؛
+    // همین یک خط باعث «undefined is not a function» و از کار افتادن دستیار
+    // روی گوشی می‌شد (رخداد ۱٫۱٫۱۱) در حالی که وب سالم بود.
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     const up = () => setOnline(true);
     const down = () => setOnline(false);
     setOnline(navigator.onLine !== false);

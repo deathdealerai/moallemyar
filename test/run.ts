@@ -4271,6 +4271,36 @@ test('رمزگشای UTF-8 بدون TextDecoder هم درست کار می‌کن
   assert.equal(dec.decode(enc('آزمون'), { stream: true }), 'آزمون');
 });
 
+test('هیچ addEventListener روی window/document بدون نگهبان وب نیست', () => {
+  // رخداد ۱٫۱٫۱۱: در نیتیو window همان global است ولی addEventListener ندارد؛
+  // «typeof window === undefined» جلوی آن را نمی‌گیرد و نتیجه‌اش خطای
+  // «undefined is not a function» در دستیار هوشمند روی گوشی بود.
+  const roots = ['App.tsx', 'components', 'screens', 'lib'];
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = `${dir}/${e.name}`;
+      if (e.isDirectory()) walk(p);
+      else if (/\.(tsx?|jsx?)$/.test(e.name) && !e.name.includes('.web.')) files.push(p);
+    }
+  };
+  for (const r of roots) {
+    if (!existsSync(r)) continue;
+    if (r.endsWith('.tsx') || r.endsWith('.ts')) files.push(r);
+    else walk(r);
+  }
+
+  const offenders: string[] = [];
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8');
+    if (!/\b(window|document)\.(add|remove)EventListener\s*\(/.test(src)) continue;
+    const guarded = /Platform\.OS\s*[!=]==\s*'web'|IS_WEB|isWeb/.test(src);
+    const usesFunctionCheck = /typeof\s+(window|document)\.addEventListener\s*===\s*'function'/.test(src);
+    if (!guarded && !usesFunctionCheck) offenders.push(f);
+  }
+  assert.deepEqual(offenders, [], `فایل بدون نگهبان وب: ${offenders.join(' · ')}`);
+});
+
 void (async () => {
   for (const t of tests) {
     try {

@@ -6,7 +6,8 @@
  * اکنون: پیام فارسی روشن + دکمهٔ «تلاش دوباره» + ذخیرهٔ خطا برای پیگیری.
  */
 import React from 'react';
-import { View, Pressable } from 'react-native';
+import { View, Pressable, Platform } from 'react-native';
+import Constants from 'expo-constants';
 import { Ionicons } from '../lib/icons';
 import { T, Card, Button } from './ui';
 import { saveJSONStrict, loadJSON } from '../lib/storage';
@@ -15,6 +16,12 @@ type Props = { children: React.ReactNode };
 type State = { error: Error | null; info: string; saved: boolean };
 
 const CRASH_KEY = 'moallemyar.crashlog.v1';
+
+/** نسخهٔ اجراشده — تا اسکرین‌شات خطا خودش بگوید کدام بیلد بوده */
+const APP_VERSION =
+  (Constants as any)?.expoConfig?.version ||
+  (Constants as any)?.manifest2?.extra?.expoClient?.version ||
+  '—';
 
 export class ErrorBoundary extends React.Component<Props, State> {
   state: State = { error: null, info: '', saved: false };
