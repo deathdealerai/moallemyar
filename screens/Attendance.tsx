@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
-import { View, ScrollView, Pressable, Platform, Linking, FlatList } from 'react-native';
+import { View, ScrollView, Pressable, Platform, Linking, FlatList, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../lib/icons';
 import { primaryActionColor } from '../lib/theme';
@@ -37,6 +37,9 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
   const tReport = useTourTarget('att-report');
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { width: winWidth } = useWindowDimensions();
+  // در گوشی‌های باریک، پنج دکمهٔ وضعیت نباید نام دانش‌آموز را ببلعند
+  const statusBox = winWidth < 375 ? 42 : 44;
   const { data, update } = useStore();
   const { contentWidth } = useLayout();
   const [classId, setClassId] = useState(data.classes[0]?.id ?? '');
@@ -240,28 +243,28 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
           const cur = dayData[st.id];
           return (
             <Card style={{ marginBottom: 10, paddingVertical: 12 }}>
-              <Row style={{ justifyContent: 'space-between' }}>
-                <Row gap={10} style={{ flex: 1 }}>
-                  <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}><T size={13} weight="700" color={theme.subtext}>{toFa(i + 1)}</T></View>
-                  <T weight="600" style={{ flex: 1 }}>{st.name}</T>
-                </Row>
-                <Row gap={6}>
-                  {STATUSES.map((s) => {
-                    const active = cur === s.key;
-                    return (
-                      <Pressable
-                        key={s.key}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${s.label} — ${st.name}`}
-                        accessibilityState={{ selected: active }}
-                        onPress={() => setStatus(st.id, s.key)}
-                        style={{ width: 40, height: 40, borderRadius: 11, backgroundColor: active ? s.color : theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}
-                      >
-                        <Ionicons name={s.icon as any} size={19} color={active ? '#fff' : theme.muted} />
-                      </Pressable>
-                    );
-                  })}
-                </Row>
+              {/* نام در سطر خودش می‌آید و دکمه‌های وضعیت زیر آن؛ در گوشی ۳۲۰px
+                  هم نام کامل دیده می‌شود و هم پنج دکمه جای انگشت دارند. */}
+              <Row gap={10} style={{ marginBottom: 10 }}>
+                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}><T size={13} weight="700" color={theme.subtext}>{toFa(i + 1)}</T></View>
+                <T weight="700" size={14} numberOfLines={1} style={{ flex: 1, minWidth: 0, alignSelf: 'center' }}>{st.name}</T>
+              </Row>
+              <Row gap={6} style={{ flexShrink: 0 }}>
+                {STATUSES.map((s) => {
+                  const active = cur === s.key;
+                  return (
+                    <Pressable
+                      key={s.key}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${s.label} — ${st.name}`}
+                      accessibilityState={{ selected: active }}
+                      onPress={() => setStatus(st.id, s.key)}
+                      style={{ flex: 1, height: statusBox, borderRadius: 11, backgroundColor: active ? s.color : theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}
+                    >
+                      <Ionicons name={s.icon as any} size={19} color={active ? '#fff' : theme.muted} />
+                    </Pressable>
+                  );
+                })}
               </Row>
             </Card>
           );
