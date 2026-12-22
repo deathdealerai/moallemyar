@@ -16,7 +16,7 @@ test-results/
 *.mobileprovision
 *.orig.*
 # native (اگر prebuild می‌کنی، از حالت managed استفاده می‌کنیم)
-/android
+# پروژهٔ اندروید حالا در مخزن می‌ماند تا GitHub Actions همان بیلد محلی را بسازد
 /ios
 # secrets
 .env
