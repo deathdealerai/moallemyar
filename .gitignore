@@ -51,3 +51,6 @@ releases/*.zip
 
 # خروجی اسکرین‌شات و گزارش آزمون کاربر واقعی
 test-artifacts/
+
+# خروجی APK دانلودی (در Releases منتشر می‌شود، نه در مخزن)
+build-out/
