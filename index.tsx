@@ -155,13 +155,19 @@ function Root() {
   // (جایگزینی مطلق آن، لود چانک‌های تنبل وب را می‌شکست).
   useEffect(() => {
     if (__DEV__) return;
+    // فقط نیتیو: روی وب، ErrorUtils.reportFatalError هم برای خطای *گرفته‌شدهٔ*
+    // درون بارگذاری تنبل مترو صدا زده می‌شود؛ نصب گرداننده روی وب آن را به‌شکل
+    // هشدار «uncaught» نشان می‌داد (خطای بی‌خطر «Requiring unknown module»).
+    if (Platform.OS === 'web') return;
     const EU: any = (global as any).ErrorUtils;
     if (!EU || typeof EU.setGlobalHandler !== 'function') return;
     const prev = typeof EU.getGlobalHandler === 'function' ? EU.getGlobalHandler() : null;
     EU.setGlobalHandler((err: any, isFatal?: boolean) => {
       try {
         // eslint-disable-next-line no-console
-        console.error('[moallemyar] uncaught:', fmt(err).message);
+        const e = fmt(err);
+        // استک هم لاگ می‌شود تا ریشه‌یابی روی دستگاه/وب ممکن باشد
+        console.error('[moallemyar] uncaught:', e.message, (e as any).stack || '');
         void appendBootLog(isFatal ? 'uncaught-fatal' : 'uncaught');
       } catch {
         /* بی‌اهمیت */
