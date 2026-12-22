@@ -261,7 +261,7 @@ function Shell() {
       case 'TeacherSchedule': return <TeacherSchedule onBack={goBack} />;
       case 'Meetings': return <Meetings onBack={goBack} />;
       case 'Sms': return <Sms onBack={goBack} />;
-      case 'People': return <People onBack={goBack} navigate={navigate} initialClassId={top.params?.classId} focusStudentId={top.params?.studentId} openAdd={!!top.params?.add} />;
+      case 'People': return <People onBack={goBack} navigate={navigate} initialClassId={top.params?.classId} focusStudentId={top.params?.studentId} />;
       case 'Settings': return <Settings onBack={goBack} onStartTour={() => startGuide('intro')} />;
       case 'Attendance': return <Attendance onBack={goBack} />;
       case 'Planner': return <Planner onBack={goBack} />;

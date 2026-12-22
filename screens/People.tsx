@@ -21,7 +21,7 @@ import { homeworkDeliveredCount } from '../lib/domain/teacher';
 import { shareText } from '../lib/share';
 
 import { useTourTarget } from '../components/tour/registry';
-export function People({ onBack, navigate, embedded = false, initialClassId, focusStudentId, openAdd = false }: { onBack?: () => void; navigate: (s: string) => void; embedded?: boolean; initialClassId?: string; focusStudentId?: string; openAdd?: boolean }) {
+export function People({ onBack, navigate, embedded = false, initialClassId, focusStudentId }: { onBack?: () => void; navigate: (s: string) => void; embedded?: boolean; initialClassId?: string; focusStudentId?: string }) {
   const theme = useTheme();
   const tToolbar = useTourTarget('people-toolbar');
   const tList = useTourTarget('people-list');
@@ -31,14 +31,6 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
   const undo = useUndo();
   const contact = useContact();
   const [classId, setClassId] = useState(initialClassId || data.classes[0]?.id || '');
-  // از «افزودن کلاس/دانش‌آموز» در تب «کلاس من» مستقیم به فرم می‌رسیم،
-  // نه به فهرستی که کاربر باید دوباره دکمه‌اش را پیدا کند.
-  const autoOpened = React.useRef(false);
-  React.useEffect(() => {
-    if (!openAdd || autoOpened.current) return;
-    autoOpened.current = true;
-    setCEditId(null); setCName(''); setCGrade(''); setCOpen(true);
-  }, [openAdd]);
   // آمدن از جست‌وجوی سراسری: همان کلاس انتخاب و پروندهٔ همان دانش‌آموز باز می‌شود
   const focused = React.useRef(false);
   React.useEffect(() => {

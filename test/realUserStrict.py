@@ -51,6 +51,7 @@ SHOTS = Path(os.environ.get("SHOTS", ROOT / "test-artifacts" / "strict"))
 
 FA_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
 results: list[tuple[bool, str, str]] = []
+STATE: dict[str, str] = {}
 console_errors: list[str] = []
 failed_requests: list[str] = []
 
@@ -236,6 +237,7 @@ def test_full_day(page: Page) -> str:
     open_people(page)
 
     class_name = f"۷ٰ۹ آزمون"
+    STATE["class_name"] = class_name
     page.get_by_text("کلاس جدید", exact=False).first.click(force=True)
     page.wait_for_timeout(900)
     fill_field(page, "نام کلاس", class_name)
@@ -273,7 +275,13 @@ def test_full_day(page: Page) -> str:
 @check("ورود دوبارهٔ همان PDF: موارد تکراری نباید دوباره اضافه شوند")
 def test_pdf_second_time(page: Page) -> str:
     open_people(page)
+    # همان کلاسی که در سنجهٔ قبل ساخته شد (وگرنه تطبیق تکراری بی‌معناست)
+    chip = page.get_by_text(STATE["class_name"], exact=False).first
+    assert chip.count(), "کلاس آزمون در فهرست نیست"
+    chip.click(force=True)
+    page.wait_for_timeout(1200)
     before = student_count(page)
+    assert before == EXPECT_ROWS, f"تعداد دانش‌آموز کلاس {before} است، انتظار {EXPECT_ROWS}"
     found = import_pdf(page)
     text = page.inner_text("body")
     dup = (re.search(r"([۰-۹0-9]+)\s*(?:مورد از قبل در کلاس|مورد تکراری|تکراری)", text)
@@ -414,25 +422,25 @@ def test_offline_work(page: Page) -> str:
     return f"ثبت آفلاین انجام شد و پس از آنلاین‌شدن باقی ماند (غایب: {cnt})"
 
 
-@check("دستیار هوشمند بدون پاسخ شبکه: پیام فارسی روشن، بدون کرش و بدون صفحهٔ سفید")
+@check("دستیار هوشمند بدون شبکه: پیام فارسی روشن + «تلاش مجدد»، بدون کرش")
 def test_ai_offline(page: Page) -> str:
     ctx = page.context
-    open_screen(page, "AiAssistant")
+    open_tab(page, 3)  # دستیار هوشمند تب چهارم است (نشانی عمیق ندارد)
+    box = page.locator('textarea, input[placeholder*="بپرس"]').first
+    assert box.count(), "جعبهٔ پیام دستیار در تب «دستیار هوشمند» نیست"
     ctx.set_offline(True)
     try:
-        inp = page.locator("input, textarea").first
-        if not inp.count():
-            return "ورودی چت در این بیلد یافت نشد"
-        inp.click(force=True)
-        inp.type("سلام", delay=40)
+        box.click(force=True)
+        box.type("یک طرح درس کوتاه برای ریاضی بنویس", delay=25)
         page.keyboard.press("Enter")
-        page.wait_for_timeout(3500)
+        page.wait_for_timeout(6000)
         body = page.inner_text("body")
         assert len(body) > 40, "صفحه پس از خطای شبکه خالی شد"
-        assert re.search(r"(اینترنت|شبکه|اتصال|دوباره|خطا)", body), "هیچ پیام روشنی دربارهٔ نبود شبکه داده نشد"
+        assert re.search(r"(اتصال|اینترنت|شبکه)", body), "هیچ پیام روشنی دربارهٔ نبود شبکه داده نشد"
+        assert re.search(r"(تلاش مجدد|دوباره)", body), "راه بازیابی (تلاش مجدد) به کاربر نشان داده نشد"
     finally:
         ctx.set_offline(False)
-    return "پیام خطای شبکه به فارسی نمایش داده شد و صفحه سالم ماند"
+    return "پیام «اتصال اینترنت برقرار نشد» + «تلاش مجدد» نمایش داده شد و صفحه سالم ماند"
 
 
 @check("کارایی تعامل از دید کاربر: تب‌ها < ۴۰۰ms، شیت/صفحه < ۹۰۰ms")
