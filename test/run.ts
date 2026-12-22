@@ -56,6 +56,7 @@ import { joinAudioDataUri, splitAudioDataUri } from '../lib/dataTransferMediaCor
 import { stageOfGrade, defaultGradeKind, subjectsForGrade, filterResources, SAMPLE_RESOURCES } from '../lib/teacher/taxonomy';
 import { generateTeacherAI, detectMode, parseRequest, countFrom, normDigits, describeMeta } from '../lib/teacher/aiLocal';
 import { askRemoteAI, askGeminiAI, askGroqAI, askTeacherAI, AI_SYSTEM_PROMPT, parseSseData, GROQ_MODEL_PREFERENCE } from '../lib/teacher/aiRemote';
+import { keylessAttempts, describeKeylessFailure, extractCloudflareText, KEYLESS_MODEL } from '../lib/teacher/keyless';
 import {
   getGeminiKey, setGeminiKey, clearGeminiKey, looksLikeGeminiKey, setGeminiModel, clearGeminiModel,
   addGeminiKey, removeGeminiKey, getGeminiKeys, geminiKeyPool, keyTail,
@@ -1814,6 +1815,65 @@ test('دستیار ۰٫۶: موتور آنلاین — جریان SSE را جم�
   assert.ok(r.ok && r.text === 'سلام معلم', `متن جمع‌نشد: ${JSON.stringify(r)}`);
   assert.equal(seen, 'سلام معلم', 'onDelta متن تا این لحظه نداد');
   assert.equal(parseSseData('data: [DONE]'), null);
+});
+
+test('پلهٔ بدون کلید: سه شکل درخواست با پیام سیستمی و مدل درست ساخته می‌شود', () => {
+  const turns = [{ role: 'user' as const, content: 'یک طرح درس بنویس' }];
+  const a = keylessAttempts(turns, 'SYS');
+  assert.deepEqual(a.map((x) => x.name), ['pollinations-stream', 'pollinations-json', 'pollinations-get']);
+  const first: any = a[0];
+  assert.equal(first.body.model, KEYLESS_MODEL);
+  assert.equal(first.body.messages[0].role, 'system');
+  assert.equal(first.body.messages[0].content, 'SYS');
+  assert.equal(first.body.referrer, 'moallemyar');
+  // مسیر GET باید متن پرسش را در نشانی کدگذاری کند (فاصله و فارسی سالم بماند)
+  const get: any = a[2];
+  assert.ok(get.url.startsWith('https://text.pollinations.ai/'));
+  assert.ok(get.url.includes(encodeURIComponent('یک طرح درس بنویس')));
+  assert.ok(!get.url.includes(' '), 'نشانی GET نباید فاصلهٔ خام داشته باشد');
+});
+
+test('پلهٔ بدون کلید: اگر شکل اول ۴۰۳ بدهد، شکل بعدی پاسخ می‌دهد (رخداد ۱٫۱٫۱۲)', async () => {
+  const orig = (globalThis as any).fetch;
+  let call = 0;
+  (globalThis as any).fetch = async () => {
+    call += 1;
+    if (call === 1) return new Response('forbidden', { status: 403 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'پاسخ یدکی' } }] }), { status: 200 });
+  };
+  const r = await askRemoteAI([{ role: 'user', content: 'سلام' }]);
+  (globalThis as any).fetch = orig;
+  assert.equal(call, 2, 'شکل دوم امتحان نشد');
+  assert.ok(r.ok && r.text === 'پاسخ یدکی', `شکل یدکی جواب نداد: ${JSON.stringify(r)}`);
+});
+
+test('پلهٔ بدون کلید: وقتی همهٔ شکل‌ها بسته‌اند، جزئیات فنی (کد وضعیت) برگردانده می‌شود', async () => {
+  const orig = (globalThis as any).fetch;
+  (globalThis as any).fetch = async () => new Response('forbidden', { status: 403 });
+  const r: any = await askRemoteAI([{ role: 'user', content: 'سلام' }]);
+  (globalThis as any).fetch = orig;
+  assert.ok(!r.ok, 'خطا باید صادقانه باشد');
+  assert.ok(r.message.includes('پاسخ دریافت نشد') || r.message.includes('اینترنت'), 'پیام فارسی نیست');
+  assert.ok(typeof r.detail === 'string' && r.detail.includes('HTTP 403'), `جزئیات فنی نیامد: ${r.detail}`);
+  assert.ok(r.detail.includes('pollinations-stream'), 'نام تلاش اول در جزئیات نیست');
+});
+
+test('قالب‌های پاسخ Cloudflare Workers AI درست خوانده می‌شوند', () => {
+  assert.equal(extractCloudflareText({ result: { response: 'متن' } }), 'متن');
+  assert.equal(extractCloudflareText({ result: { choices: [{ message: { content: 'دومی' } }] } }), 'دومی');
+  assert.equal(extractCloudflareText({ result: 'رشته‌ای' }), 'رشته‌ای');
+  assert.equal(extractCloudflareText({ result: {} }), null);
+  assert.equal(extractCloudflareText(null), null);
+});
+
+test('خلاصهٔ خطای تلاش‌ها خوانا و بدون کلید است', () => {
+  const d = describeKeylessFailure([
+    { name: 'pollinations-stream', status: 403 },
+    { name: 'pollinations-get', error: 'timeout 15s' },
+    { name: 'cloudflare @cf/openai/gpt-oss-20b', status: 500 },
+  ]);
+  assert.equal(d, 'pollinations-stream: HTTP 403 · pollinations-get: timeout 15s · cloudflare @cf/openai/gpt-oss-20b: HTTP 500');
+  assert.equal(describeKeylessFailure([]), 'بدون تلاش');
 });
 
 test('دستیار ۰٫۶: موتور آنلاین — سهمیهٔ رایگان (402) و قطع شبکه را صادقانه گزارش می‌کند', async () => {

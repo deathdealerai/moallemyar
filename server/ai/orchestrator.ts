@@ -26,7 +26,7 @@ export class HttpError extends Error {
 export type SseEvent =
   | { t: 'delta'; text: string }
   | { t: 'done'; engine: EngineName; model?: string; keyTail?: string; note?: string; ms: number }
-  | { t: 'error'; code: 'limit' | 'network' | 'unknown' | 'key'; message: string; retryAfterSec?: number };
+  | { t: 'error'; code: 'limit' | 'network' | 'unknown' | 'key'; message: string; retryAfterSec?: number; debug?: string };
 
 export type Precheck = { ok: true; input: ChatRequest } | { ok: false; status: number; payload: Record<string, unknown> };
 
@@ -101,8 +101,15 @@ export async function runChat(input: ChatRequest, emit: (ev: SseEvent) => void):
       emit({ t: 'done', engine: res.engine, model: res.modelUsed, keyTail: res.keyTail, note: res.note, ms });
       logMetric({ ok: true, engine: res.engine, model: res.modelUsed ?? null, ms, chars: res.text.length, keyless: !!input.keyless });
     } else {
-      emit({ t: 'error', code: res.code, message: res.message, ...(res.retryAfterSec ? { retryAfterSec: res.retryAfterSec } : {}) });
-      logMetric({ ok: false, code: res.code, ms, keyless: !!input.keyless });
+      emit({
+        t: 'error',
+        code: res.code,
+        message: res.message,
+        ...(res.retryAfterSec ? { retryAfterSec: res.retryAfterSec } : {}),
+        // جزئیات فنی فقط برای ردیابی (کد وضعیت هر تلاش)؛ کاربر همان پیام فارسی را می‌بیند
+        ...(res.detail ? { debug: res.detail } : {}),
+      });
+      logMetric({ ok: false, code: res.code, ms, keyless: !!input.keyless, detail: res.detail ?? null });
     }
   } catch {
     emit({ t: 'error', code: 'unknown', message: 'خطای غیرمنتظرهٔ سرور؛ دوباره تلاش کن.' });

@@ -16,6 +16,8 @@ import { remoteErrorFa } from './aiErrors';
 import type { ChatTurn, RemoteOk, RemoteErr, RemoteResult, EngineName } from './aiErrors';
 import { extraProvider, type ExtraProvider } from './extraProviders';
 import { createUtf8Decoder } from '../utf8';
+import { keylessAttempts, keylessHeaders, describeKeylessFailure, extractCloudflareText, lastUserPrompt } from './keyless';
+import type { KeylessTryRecord } from './keyless';
 /** انواع/پیام‌های مشترک — از ماژول جداگانه بازصادر می‌شوند تا کلاینت هرگز این ماژول (با دامنه‌های خارجی) را نکشد */
 export { remoteErrorFa } from './aiErrors';
 export type { ChatTurn, RemoteOk, RemoteErr, RemoteResult, EngineName } from './aiErrors';
@@ -58,85 +60,175 @@ export function parseSseData(line: string): string | null {
  * با onDelta: پاسخ جریانی (SSE) می‌آید و onDelta با متن تا این لحظه صدا زده می‌شود.
  */
 /** یک تلاش واحد به موتور بدون کلید — خطاها صادقانه برمی‌گردند تا لایهٔ بالاتر تصمیم بگیرد */
-async function askRemoteOnce(
-  turns: ChatTurn[],
-  opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; systemPrompt?: string },
-): Promise<RemoteResult> {
-  const stream = !!opts?.onDelta;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), opts?.timeoutMs ?? 60000);
-  const onAbort = () => controller.abort();
-  opts?.signal?.addEventListener('abort', onAbort);
-  try {
-    const res = await fetch(ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        // نام رسمی مدل از /models؛ alias «openai» گاهی به مسیر کلاسیکِ شکسته می‌رود و 400 می‌دهد
-        model: 'openai-fast',
-        messages: [{ role: 'system', content: opts?.systemPrompt ?? AI_SYSTEM_PROMPT }, ...turns.filter((t) => t.role !== 'system')],
-        referrer: 'moallemyar',
-        stream,
-      }),
-      signal: controller.signal,
-    });
+/**
+ * یک تلاش واحد به موتور بدون کلید — اکنون «سه شکل» را به ترتیب امتحان می‌کند.
+ * رخداد ۱٫۱٫۱۲: از IPهای ابری ورسل، شکل جریانیِ Pollinations خطا می‌داد و کل
+ * زنجیره می‌افتاد. اکنون اگر یک شکل بسته باشد، شکل بعدی (یک‌جا، سپس GET) آزموده
+ * می‌شود و کد وضعیت همهٔ تلاش‌ها در `detail` نگه داشته می‌شود.
+ */
+const KEYLESS_ATTEMPT_TIMEOUT_MS = 15_000;
 
-    if (res.status === 402 || res.status === 429) {
-      const ra = Number(res.headers.get('Retry-After') || 0);
-      return {
-        ok: false,
-        code: 'limit',
-        retryAfterSec: Number.isFinite(ra) && ra > 0 ? ra : undefined,
-        message: remoteErrorFa('limit', ra),
-      };
-    }
-    if (res.status === 413) {
-      return { ok: false, code: 'limit', message: 'درخواست خیلی بلند است؛ کوتاه‌تر بنویس و دوباره تلاش کن.' };
-    }
-    if (!res.ok) {
-      return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
-    }
-
-    if (stream && res.body) {
-      const reader = res.body.getReader();
-      const dec = createUtf8Decoder();
-      let full = '';
-      let buf = '';
-      const feed = (chunk: string) => {
-        for (const line of chunk.split('\n')) {
-          const d = parseSseData(line);
-          if (d) {
-            full += d;
-            opts?.onDelta?.(full);
-          }
-        }
-      };
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const nl = buf.lastIndexOf('\n');
-        if (nl >= 0) {
-          feed(buf.slice(0, nl));
-          buf = buf.slice(nl + 1);
-        }
-      }
-      buf += dec.decode(); // مصرف بایت‌های باقی‌ماندهٔ UTF-8 بعد از آخرین chunk
-      feed(buf);
-      if (full.trim()) return { ok: true, text: full };
-      return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
-    }
-
-    const j = await res.json();
-    const text = j?.choices?.[0]?.message?.content;
-    if (typeof text === 'string' && text.trim()) return { ok: true, text };
-    return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
-  } catch {
-    return { ok: false, code: 'network', message: remoteErrorFa('network') };
-  } finally {
+function withTimeout(ms: number, signal: AbortSignal | undefined, fn: (s: AbortSignal) => Promise<Response>): Promise<Response> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  const onAbort = () => ctl.abort();
+  signal?.addEventListener('abort', onAbort);
+  return fn(ctl.signal).finally(() => {
     clearTimeout(timer);
-    opts?.signal?.removeEventListener('abort', onAbort);
+    signal?.removeEventListener('abort', onAbort);
+  });
+}
+
+/** خواندن جریان SSE و برگرداندن متن کامل */
+async function readSse(res: Response, onDelta?: (full: string) => void): Promise<string> {
+  const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+  const dec = createUtf8Decoder();
+  let full = '';
+  let buf = '';
+  const feed = (chunk: string) => {
+    for (const line of chunk.split('\n')) {
+      const d = parseSseData(line);
+      if (d) {
+        full += d;
+        onDelta?.(full);
+      }
+    }
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const nl = buf.lastIndexOf('\n');
+    if (nl >= 0) {
+      feed(buf.slice(0, nl));
+      buf = buf.slice(nl + 1);
+    }
   }
+  buf += dec.decode();
+  feed(buf);
+  return full;
+}
+
+async function askKeylessOnce(
+  turns: ChatTurn[],
+  opts: { onDelta?: (full: string) => void; signal?: AbortSignal; systemPrompt?: string },
+  records: KeylessTryRecord[],
+): Promise<RemoteResult> {
+  for (const attempt of keylessAttempts(turns, opts.systemPrompt ?? AI_SYSTEM_PROMPT)) {
+    if (opts.signal?.aborted) break;
+    try {
+      if (attempt.name === 'pollinations-get') {
+        const res = await withTimeout(KEYLESS_ATTEMPT_TIMEOUT_MS, opts.signal, (sig) =>
+          fetch(attempt.url, { method: 'GET', headers: { Accept: 'text/plain' }, signal: sig }),
+        );
+        records.push({ name: attempt.name, status: res.status });
+        if (res.status === 402 || res.status === 429) {
+          const ra = Number(res.headers.get('Retry-After') || 0);
+          return { ok: false, code: 'limit', retryAfterSec: Number.isFinite(ra) && ra > 0 ? ra : undefined, message: remoteErrorFa('limit', ra), detail: describeKeylessFailure(records) };
+        }
+        if (!res.ok) continue;
+        const text = (await res.text()).trim();
+        if (text) {
+          opts.onDelta?.(text);
+          return { ok: true, text };
+        }
+        continue;
+      }
+
+      const stream = attempt.name === 'pollinations-stream' && !!opts.onDelta;
+      const res = await withTimeout(KEYLESS_ATTEMPT_TIMEOUT_MS, opts.signal, (sig) =>
+        fetch(attempt.url, {
+          method: 'POST',
+          headers: keylessHeaders(stream ? 'text/event-stream' : 'application/json'),
+          body: JSON.stringify({ ...attempt.body, stream }),
+          signal: sig,
+        }),
+      );
+      records.push({ name: attempt.name, status: res.status });
+      if (res.status === 402 || res.status === 429) {
+        const ra = Number(res.headers.get('Retry-After') || 0);
+        return { ok: false, code: 'limit', retryAfterSec: Number.isFinite(ra) && ra > 0 ? ra : undefined, message: remoteErrorFa('limit', ra), detail: describeKeylessFailure(records) };
+      }
+      if (res.status === 413) {
+        return { ok: false, code: 'limit', message: 'درخواست خیلی بلند است؛ کوتاه‌تر بنویس و دوباره تلاش کن.', detail: describeKeylessFailure(records) };
+      }
+      if (!res.ok) continue;
+
+      if (stream && res.body) {
+        const full = await readSse(res, opts.onDelta);
+        if (full.trim()) return { ok: true, text: full };
+        continue;
+      }
+      const j = await res.json().catch(() => null);
+      const text = j?.choices?.[0]?.message?.content;
+      if (typeof text === 'string' && text.trim()) {
+        opts.onDelta?.(text);
+        return { ok: true, text };
+      }
+    } catch (e: any) {
+      const timedOut = e?.name === 'AbortError';
+      records.push({ name: attempt.name, error: timedOut ? `timeout ${Math.round(KEYLESS_ATTEMPT_TIMEOUT_MS / 1000)}s` : 'network' });
+    }
+  }
+  return { ok: false, code: 'network', message: remoteErrorFa('network'), detail: describeKeylessFailure(records) };
+}
+
+/* ---------------- Cloudflare Workers AI — پلهٔ یدکیِ رایگانِ بدون کلیدِ کاربر ---------------- */
+
+/** حساب Workers AI پروژه (همان حسابی که تصویرسازی روی آن است) */
+const CF_ACCOUNT = '7bf6fe391739a56574b0b0832ab31ff0';
+const CF_CHAT_MODELS = ['@cf/openai/gpt-oss-20b', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/qwen/qwen3.8-27b'];
+
+/** توکن Cloudflare فقط در سرور وجود دارد؛ در مرورگر/اپ رشتهٔ خالی است */
+function cloudflareToken(): string {
+  try {
+    const v = (globalThis as any)?.process?.env?.CLOUDFLARE_API_TOKEN;
+    return typeof v === 'string' ? v.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * پلهٔ یدکی: اگر هیچ‌یک از شکل‌های موتور بدون کلید جواب نداد و توکن پلتفرم
+ * Cloudflare روی سرور هست، همان مدل‌های رایگان Workers AI امتحان می‌شوند.
+ * برای معلم همچنان «بدون کلید» است (کلید مال برنامه است، نه کاربر).
+ */
+export async function askCloudflareChatAI(
+  turns: ChatTurn[],
+  opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; systemPrompt?: string },
+): Promise<RemoteResult & { modelUsed?: string }> {
+  const token = cloudflareToken();
+  if (!token) return { ok: false, code: 'unknown', message: remoteErrorFa('unknown'), detail: 'cloudflare: بدون توکن پلتفرم' };
+  const messages = [
+    { role: 'system', content: opts?.systemPrompt ?? AI_SYSTEM_PROMPT },
+    ...turns.filter((t) => t.role !== 'system'),
+  ];
+  const records: KeylessTryRecord[] = [];
+  for (const model of CF_CHAT_MODELS) {
+    if (opts?.signal?.aborted) break;
+    try {
+      const res = await withTimeout(25_000, opts?.signal, (sig) =>
+        fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${model}`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages, max_tokens: 2048 }),
+          signal: sig,
+        }),
+      );
+      records.push({ name: `cloudflare ${model}`, status: res.status });
+      if (!res.ok) continue;
+      const j = await res.json().catch(() => null);
+      const text = extractCloudflareText(j);
+      if (text) {
+        opts?.onDelta?.(text);
+        return { ok: true, text, modelUsed: model };
+      }
+    } catch (e: any) {
+      records.push({ name: `cloudflare ${model}`, error: e?.name === 'AbortError' ? 'timeout 25s' : 'network' });
+    }
+  }
+  return { ok: false, code: 'network', message: remoteErrorFa('network'), detail: describeKeylessFailure(records) };
 }
 
 const TRANSIENT_RETRY_DELAY_MS = 1200;
@@ -150,18 +242,31 @@ export async function askRemoteAI(
   turns: ChatTurn[],
   opts?: { onDelta?: (full: string) => void; signal?: AbortSignal; timeoutMs?: number; systemPrompt?: string },
 ): Promise<RemoteResult> {
-  let last: RemoteErr = { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (attempt > 0) {
-      if (opts?.signal?.aborted) return last;
-      opts?.onDelta?.(''); // پاک‌کردن متن نیمه‌کارهٔ تلاش قبلی
-      await sleep(TRANSIENT_RETRY_DELAY_MS);
-    }
-    const r = await askRemoteOnce(turns, opts);
-    if (r.ok || r.code === 'limit') return r;
-    last = r;
+  const records: KeylessTryRecord[] = [];
+  // دور اول: هر سه شکلِ موتور بدون کلید (جریانی ← یک‌جا ← GET)
+  const first = await askKeylessOnce(turns, opts ?? {}, records);
+  if (first.ok || first.code === 'limit') return first;
+
+  // دور دوم: پلهٔ یدکی — مدل‌های رایگان Cloudflare با توکن پلتفرم (روی سرور)
+  opts?.onDelta?.(''); // پاک‌کردن متن نیمه‌کارهٔ تلاش قبلی
+  const cf = await askCloudflareChatAI(turns, opts);
+  if (cf.ok) return { ok: true, text: cf.text, engine: 'cloudflare' };
+
+  // یک تلاش تکراری برای خطاهای گذرا، بعد گزارش صادقانه با جزئیات
+  if (!opts?.signal?.aborted) {
+    opts?.onDelta?.('');
+    await sleep(TRANSIENT_RETRY_DELAY_MS);
+    const retry = await askKeylessOnce(turns, opts ?? {}, records);
+    if (retry.ok || retry.code === 'limit') return retry;
   }
-  return last;
+  const detail = [first.detail, cf.detail, records.length ? describeKeylessFailure(records) : ''].filter(Boolean).join(' | ');
+  return {
+    ok: false,
+    code: first.code === 'network' ? 'network' : first.code,
+    retryAfterSec: first.retryAfterSec,
+    message: remoteErrorFa(first.code === 'network' ? 'network' : 'unknown'),
+    detail,
+  };
 }
 
 /* ---------------- Google Gemini (پلن رایگان — با کلید کاربر) ---------------- */
@@ -734,12 +839,14 @@ export async function askTeacherAI(
   // موتور بدون کلید — آخرین پله؛ هرگز به‌خاطر سهمیه کار معلم نمی‌ایستد
   const p = await askKeyless();
   if (p.ok) {
+    const viaFallback = p.engine === 'cloudflare';
+    const label = viaFallback ? 'پلهٔ یدکی Cloudflare' : 'موتور بدون کلید';
     const note = keys.length || groqKeys.length
       ? limitErr?.code === 'limit'
-        ? 'پاسخ از موتور بدون کلید ساخته شد (سهمیهٔ کلیدها موقتاً در دسترس نبود).'
-        : 'پاسخ از موتور بدون کلید ساخته شد.'
+        ? `پاسخ از ${label} ساخته شد (سهمیهٔ کلیدها موقتاً در دسترس نبود).`
+        : `پاسخ از ${label} ساخته شد.`
       : undefined;
-    return { ok: true, text: p.text, engine: 'pollinations', note };
+    return { ok: true, text: p.text, engine: viaFallback ? 'cloudflare' : 'pollinations', note };
   }
   if (limitErr?.code === 'limit') {
     return { ok: false, code: 'limit', retryAfterSec: limitErr.retryAfterSec ?? p.retryAfterSec, message: limitErr.message, engine: 'pollinations' };

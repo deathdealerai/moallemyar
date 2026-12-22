@@ -7,12 +7,14 @@
  */
 import { toFa } from '../persian';
 
-export type RemoteOk = { ok: true; text: string };
+export type RemoteOk = { ok: true; text: string; /** موتور واقعیِ پاسخ‌دهنده (اگر با پلهٔ یدکی آمده باشد) */ engine?: EngineName };
 export type RemoteErr = {
   ok: false;
   code: 'limit' | 'network' | 'unknown' | 'key';
   retryAfterSec?: number;
   message: string;
+  /** جزئیات فنی برای لاگ/ردیابی (کد وضعیت تلاش‌ها) — هرگز به کاربر نشان داده نمی‌شود */
+  detail?: string;
 };
 export type RemoteResult = RemoteOk | RemoteErr;
 /** موتورهای اصلی + ارائه‌دهندههای افزوده (رایگان: Cloudflare/OpenRouter — پولی: OpenAI/DeepSeek/Mistral) */
