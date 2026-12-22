@@ -54,6 +54,7 @@ import { Skeleton } from '../../components/motion';
 import { loadAiChat, saveAiChat, aiChatHistory, type PersistedAiChatMessage } from '../../lib/aiChat';
 import { MAIN_TOOLS, TOOL_CATEGORIES, isToolReady, type ToolItem } from '../../lib/teacher/toolCatalog';
 import { followUpsFor } from '../../lib/teacher/followUps';
+import { RichText } from '../../components/RichText';
 import { buildClassContext } from '../../lib/teacher/context';
 import { detectAiCard, type AiCard, type SectionKind } from '../../lib/teacher/cards';
 import { printCard } from '../../lib/teacher/cardPrint';
@@ -1218,7 +1219,7 @@ export function AiAssistant() {
               const raw = stripActionBlocks(m.text);
               const cardable = m.status === 'done' || m.status === 'offline';
               const card = cardable && !m.infographic && !m.image && !m.kind ? detectAiCard(raw, m.prompt) : null;
-              if (!card) return <T size={13.5} color={theme.text} style={{ lineHeight: 26, textAlign: 'right' }} selectable>{raw}</T>;
+              if (!card) return <RichText text={raw} />;
               const showRaw = !!rawTextFor[m.id];
               return (
                 <View style={{ gap: 7 }}>
