@@ -51,8 +51,9 @@ const BULLET = /^[-•*]\s+/;
 // خط‌های کارت هم باید بدون نشانه‌های مارک‌داون باشند؛ وگرنه ** روی صفحه می‌ماند
 const MD_JUNK = /\*\*|__|`/g;
 const MD_HEAD = /^#{1,6}\s*/;
+const MD_RULE = /^\s*([-*_]\s*){3,}$/;
 const cleanLine = (l: string): string =>
-  l.replace(BULLET, '').replace(MD_HEAD, '').replace(MD_JUNK, '').trim();
+  (MD_RULE.test(l) ? '' : l.replace(BULLET, '').replace(MD_HEAD, '').replace(MD_JUNK, '').trim());
 
 /** خط «الف) متن» یا «A. text»؟ — نشانه باید متنی کوتاه تا متوسط داشته باشد */
 function optionOf(line: string): string | null {

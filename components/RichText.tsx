@@ -54,7 +54,10 @@ export function RichText({
   color?: string;
 }) {
   const theme = useTheme();
-  const lines = tidy(text).split('\n');
+  const lines = tidy(text)
+    .split('\n')
+    // خطوط جداکنندهٔ مارک‌داون (---، ***، ___) چیزی برای کاربر ندارند
+    .filter((l) => !/^\s*([-*_]\s*){3,}$/.test(l));
 
   return (
     <View style={{ gap: 2 }}>
