@@ -4216,6 +4216,35 @@ test('ظاهر جدید: فیروزهٔ ملایم + پسزمینهٔ گرم + �
   assert.ok(app.includes('ابزارهای آموزشی') && app.includes('دستیار هوشمند'), 'برچسب فارسی زیر آیکونها نیست');
 });
 
+test('هیچ ویژگی aria-* با مقدار رشته‌ای به نیتیو داده نمی‌شود', () => {
+  // رخداد واقعی ۱٫۱٫۹: aria-selected:'true' در نیتیو به
+  // UnexpectedNativeTypeException («cannot be cast from String to Boolean»)
+  // و بسته‌شدن برنامه منجر شد. مقدار aria-* باید بولی باشد.
+  const roots = ['App.tsx', 'components', 'screens', 'lib'];
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = `${dir}/${e.name}`;
+      if (e.isDirectory()) walk(p);
+      else if (/\.(tsx?|jsx?)$/.test(e.name)) files.push(p);
+    }
+  };
+  for (const r of roots) {
+    if (!existsSync(r)) continue;
+    if (r.endsWith('.tsx') || r.endsWith('.ts')) files.push(r);
+    else walk(r);
+  }
+
+  const offenders: string[] = [];
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8');
+    // aria-xxx: 'true' | aria-xxx: "false" | aria-xxx={cond ? 'true' : 'false'}
+    const re = /['"]aria-[a-z]+['"]\s*:\s*[^,\n}]*['"](true|false)['"]/g;
+    for (const m of src.matchAll(re)) offenders.push(`${f} → ${m[0].slice(0, 80)}`);
+  }
+  assert.deepEqual(offenders, [], `مقدار رشته‌ای برای aria-* پیدا شد:\n${offenders.join('\n')}`);
+});
+
 void (async () => {
   for (const t of tests) {
     try {

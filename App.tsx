@@ -68,7 +68,9 @@ function TabItem({ index, item, active, theme, onPress, haptics, onTabKey }: { i
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       accessibilityLabel={displayLabel}
-      {...({ 'aria-selected': active ? 'true' : 'false' } as any)}
+      // نکته: مقدار aria-* باید بولی باشد؛ رشتهٔ 'true' در نیتیو باعث
+      // UnexpectedNativeTypeException و بسته‌شدن برنامه می‌شد (رخداد ۱٫۱٫۹).
+      {...({ 'aria-selected': active } as any)}
       {...({ tabIndex: active ? 0 : -1 } as any)}
       onKeyDown={(e: any) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
