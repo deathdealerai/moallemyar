@@ -17,6 +17,7 @@ import type { ChatTurn, RemoteOk, RemoteErr, RemoteResult, EngineName } from './
 import { extraProvider, type ExtraProvider } from './extraProviders';
 import { createUtf8Decoder } from '../utf8';
 import { keylessAttempts, keylessHeaders, describeKeylessFailure, extractCloudflareText, lastUserPrompt } from './keyless';
+import { cloudflareAccount, CF_CHAT_MODELS } from './cloudflareAi';
 import type { KeylessTryRecord } from './keyless';
 /** انواع/پیام‌های مشترک — از ماژول جداگانه بازصادر می‌شوند تا کلاینت هرگز این ماژول (با دامنه‌های خارجی) را نکشد */
 export { remoteErrorFa } from './aiErrors';
@@ -175,9 +176,7 @@ async function askKeylessOnce(
 
 /* ---------------- Cloudflare Workers AI — پلهٔ یدکیِ رایگانِ بدون کلیدِ کاربر ---------------- */
 
-/** حساب Workers AI پروژه (همان حسابی که تصویرسازی روی آن است) */
-const CF_ACCOUNT = '7bf6fe391739a56574b0b0832ab31ff0';
-const CF_CHAT_MODELS = ['@cf/openai/gpt-oss-20b', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/qwen/qwen3.8-27b'];
+/** حساب و مدل‌ها از lib/teacher/cloudflareAi (مشترک با تصویرسازی) */
 
 /** توکن Cloudflare فقط در سرور وجود دارد؛ در مرورگر/اپ رشتهٔ خالی است */
 function cloudflareToken(): string {
@@ -209,7 +208,7 @@ export async function askCloudflareChatAI(
     if (opts?.signal?.aborted) break;
     try {
       const res = await withTimeout(25_000, opts?.signal, (sig) =>
-        fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT}/ai/run/${model}`, {
+        fetch(`https://api.cloudflare.com/client/v4/accounts/${cloudflareAccount()}/ai/run/${model}`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ messages, max_tokens: 2048 }),
@@ -657,13 +656,9 @@ const EXTRA_BASES: Record<string, string> = {
 /** پایهٔ نشانی یک ارائهدهنده — فقط سمت سرور؛ null یعنی پیکربندی ندارد و زنجیره رد میشود */
 export function extraBase(id: string): string | null {
   if (id === 'cloudflare') {
-    let acc = '';
-    try {
-      const v = process.env.CLOUDFLARE_ACCOUNT_ID;
-      acc = typeof v === 'string' ? v.trim() : '';
-    } catch {
-      acc = '';
-    }
+    // حساب از تنظیمات مشترک می‌آید (env یا پیش‌فرض پروژه) — پیش‌تر بدون
+    // CLOUDFLARE_ACCOUNT_ID این پله بی‌صدا رد می‌شد.
+    const acc = cloudflareAccount();
     if (!acc) return null;
     return `https://api.cloudflare.com/client/v4/accounts/${acc}/ai/v1`;
   }
@@ -695,7 +690,13 @@ export async function askOpenAIStyle(
     try {
       const res = await fetch(`${base}/chat/completions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+          ...(provider.id === 'openrouter'
+            ? { 'HTTP-Referer': 'https://moallemyar-three.vercel.app', 'X-Title': 'Moallemyar' }
+            : {}),
+        },
         body: JSON.stringify({ model, messages, stream }),
         signal: controller.signal,
       });

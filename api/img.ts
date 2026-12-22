@@ -20,8 +20,8 @@ function env(name: string): string {
   }
 }
 
-const CF_ACCOUNT = '7bf6fe391739a56574b0b0832ab31ff0';
-const CF_MODEL = '@cf/black-forest-labs/flux-1-schnell';
+import { cloudflareAccount, CF_IMAGE_MODEL } from '../lib/teacher/cloudflareAi';
+const CF_MODEL = CF_IMAGE_MODEL;
 const SF_MODEL = 'black-forest-labs/FLUX.1-schnell';
 
 type ImgResult = { engine: string; mime: string; b64: string };
@@ -35,7 +35,7 @@ function cors(res: ServerResponse) {
 async function viaCloudflare(prompt: string): Promise<ImgResult> {
   const token = env('CLOUDFLARE_API_TOKEN');
   if (!token) throw new Error('cloudflare: no-key');
-  const r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + CF_ACCOUNT + '/ai/run/' + CF_MODEL, {
+  const r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + cloudflareAccount() + '/ai/run/' + CF_MODEL, {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt }),

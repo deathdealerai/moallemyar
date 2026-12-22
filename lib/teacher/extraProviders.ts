@@ -37,7 +37,15 @@ export const EXTRA_PROVIDERS: ExtraProvider[] = [
     id: 'openrouter',
     label: 'OpenRouter',
     env: 'OPENROUTER_API_KEY',
-    models: ['openrouter/free', 'google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-super-vl:free'],
+    // فقط شناسه‌هایی که واقعاً در فهرست OpenRouter وجود دارند (بررسی ۱ دی ۱۴۰۵ با
+    // /api/v1/models). شناسهٔ ساختگی «openrouter/free» پیش‌تر ۴۰۰ می‌داد.
+    models: [
+      'google/gemma-4-31b-it:free',
+      'z-ai/glm-5.3:free',
+      'nvidia/nemotron-3.5-super-vl:free',
+      'google/gemma-4-26b-a4b-it:free',
+      'nvidia/nemotron-3.5-lightning:free',
+    ],
   },
   {
     id: 'openai',

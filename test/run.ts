@@ -57,6 +57,8 @@ import { stageOfGrade, defaultGradeKind, subjectsForGrade, filterResources, SAMP
 import { generateTeacherAI, detectMode, parseRequest, countFrom, normDigits, describeMeta } from '../lib/teacher/aiLocal';
 import { askRemoteAI, askGeminiAI, askGroqAI, askTeacherAI, AI_SYSTEM_PROMPT, parseSseData, GROQ_MODEL_PREFERENCE } from '../lib/teacher/aiRemote';
 import { keylessAttempts, describeKeylessFailure, extractCloudflareText, KEYLESS_MODEL } from '../lib/teacher/keyless';
+import { EXTRA_PROVIDERS } from '../lib/teacher/extraProviders';
+import { cloudflareAccount, CF_CHAT_MODELS } from '../lib/teacher/cloudflareAi';
 import {
   getGeminiKey, setGeminiKey, clearGeminiKey, looksLikeGeminiKey, setGeminiModel, clearGeminiModel,
   addGeminiKey, removeGeminiKey, getGeminiKeys, geminiKeyPool, keyTail,
@@ -1880,6 +1882,30 @@ test('قالب‌های پاسخ Cloudflare Workers AI درست خوانده م�
   assert.equal(extractCloudflareText({ result: 'رشته‌ای' }), 'رشته‌ای');
   assert.equal(extractCloudflareText({ result: {} }), null);
   assert.equal(extractCloudflareText(null), null);
+});
+
+test('ارائه‌دهنده‌های افزوده: شناسهٔ مدل‌ها معتبرند و ترتیب زنجیره درست است', () => {
+  // رخداد: شناسهٔ ساختگی «openrouter/free» در فهرست بود و OpenRouter ۴۰۰ می‌داد.
+  for (const p of EXTRA_PROVIDERS) {
+    assert.ok(p.models.length >= 1, `${p.id} بدون مدل است`);
+    for (const m of p.models) {
+      assert.ok(/^@?[\w.\-]+(\/[\w.\-/]+)?(:free)?$/.test(m), `شناسهٔ مدل نامعتبر در ${p.id}: ${m}`);
+      assert.notEqual(m, 'openrouter/free', 'شناسهٔ ساختگی openrouter/free باید حذف شده باشد');
+    }
+  }
+  // رایگان‌ها باید قبل از پولی‌ها باشند تا هزینه بی‌دلیل تولید نشود
+  const order = EXTRA_PROVIDERS.map((p) => p.id);
+  assert.ok(order.indexOf('cloudflare') < order.indexOf('openai'), 'Cloudflare باید قبل از OpenAI باشد');
+  assert.ok(order.indexOf('openrouter') < order.indexOf('deepseek'), 'OpenRouter باید قبل از DeepSeek باشد');
+  const or = EXTRA_PROVIDERS.find((p) => p.id === 'openrouter')!;
+  assert.equal(or.env, 'OPENROUTER_API_KEY');
+  assert.ok(or.models.some((m) => m.endsWith(':free')), 'مدل رایگان OpenRouter لازم است');
+});
+
+test('حساب Cloudflare از تنظیمات مشترک می‌آید (پلهٔ کلیددار بی‌صدا رد نمی‌شود)', () => {
+  assert.ok(cloudflareAccount().length >= 10, 'حساب Cloudflare خالی است');
+  assert.ok(CF_CHAT_MODELS.length >= 2, 'مدل چت Cloudflare کم است');
+  assert.ok(CF_CHAT_MODELS.every((m) => m.startsWith('@cf/')), 'شناسهٔ مدل Workers AI باید با @cf/ شروع شود');
 });
 
 test('خلاصهٔ خطای تلاش‌ها خوانا و بدون کلید است', () => {
@@ -4215,7 +4241,17 @@ test('زنجیرهٔ رایگان: Cloudflare و OpenRouter — دادهٔ مش�
   // ۳) پایهٔ نشانی فقط سمت سرور (حساب Cloudflare از env)
   const { extraBase } = await import('../lib/teacher/aiRemote');
   assert.equal(extraBase('openrouter'), 'https://openrouter.ai/api/v1');
-  assert.equal(extraBase('cloudflare'), null, 'بدون account_id نباید آدرس ساخته شود');
+  // سیاست تازه: حساب پیش‌فرض پروژه استفاده می‌شود تا پلهٔ Cloudflare بی‌صدا رد نشود
+  // (پیش‌تر بدون CLOUDFLARE_ACCOUNT_ID مقدار null برمی‌گشت و همین یک ردیف از زنجیره
+  //  عملاً وجود نداشت، در حالی که تصویرسازی با همان حساب کار می‌کرد).
+  const cfBase = extraBase('cloudflare');
+  assert.ok(cfBase && cfBase.includes('/accounts/') && cfBase.endsWith('/ai/v1'), 'آدرس Cloudflare ساخته نشد');
+  (process as any).env.CLOUDFLARE_ACCOUNT_ID = 'acc-test-123';
+  try {
+    assert.ok(String(extraBase('cloudflare')).includes('acc-test-123'), 'env باید حساب پیش‌فرض را جایگزین کند');
+  } finally {
+    delete (process as any).env.CLOUDFLARE_ACCOUNT_ID;
+  }
   (process as any).env.CLOUDFLARE_ACCOUNT_ID = 'acc123test';
   try {
     const b = extraBase('cloudflare');
