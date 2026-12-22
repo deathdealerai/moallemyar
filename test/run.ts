@@ -38,6 +38,7 @@ import { sanitizeAiChatForSave, aiChatHistory, AI_CHAT_KEY, AI_CHAT_MAX_MESSAGES
 import { parseTime, formatTime, resolveTime } from '../lib/domain/time';
 import { compareVersions, isNewerVersion, parseUpdateInfo, shouldAnnounce } from '../lib/domain/versions';
 import { readFileSync } from 'node:fs';
+import { decodeUtf8Fallback, createUtf8Decoder } from '../lib/utf8';
 import { isSafeExternalUrl, prepareExternalUrl } from '../lib/security/urlPolicy';
 import { parseBackupText, stripDangerousKeys, MAX_BACKUP_CHARS } from '../lib/security/backup';
 import {
@@ -4243,6 +4244,31 @@ test('هیچ ویژگی aria-* با مقدار رشته‌ای به نیتیو �
     for (const m of src.matchAll(re)) offenders.push(`${f} → ${m[0].slice(0, 80)}`);
   }
   assert.deepEqual(offenders, [], `مقدار رشته‌ای برای aria-* پیدا شد:\n${offenders.join('\n')}`);
+});
+
+test('رمزگشای UTF-8 بدون TextDecoder هم درست کار می‌کند (نیتیو/هرمس)', () => {
+  // رخداد ۱٫۱٫۱۰ روی گوشی: «undefined is not a function» چون TextDecoder در
+  // هرمس وجود ندارد. اینجا همان مسیر جایگزین، با متن فارسی و ایموجی و
+  // شکستن یک نویسه بین دو تکه آزموده می‌شود.
+  const enc = (s: string) => new Uint8Array(Buffer.from(s, 'utf8'));
+  const full = 'سلام معلم‌یار 👋 — نمرهٔ ۲۰';
+  const bytes = enc(full);
+
+  const oneShot = decodeUtf8Fallback(bytes, [], false);
+  assert.equal(oneShot.text, full, 'رمزگشایی یک‌مرحله‌ای درست نیست');
+
+  // ایموجی (۴ بایتی) را از وسط دو تکه می‌کنیم
+  const cut = Buffer.from('👋', 'utf8').length === 4 ? full.indexOf('👋') : -1;
+  assert.ok(cut > 0, 'ایموجی در متن آزمایشی پیدا نشد');
+  const head = enc(full.slice(0, cut + 2)); // دو بایت آخر ایموجی جا می‌ماند
+  const tail = enc(full.slice(cut + 2));
+  const first = decodeUtf8Fallback(head, [], true);
+  const second = decodeUtf8Fallback(tail, first.carry, false);
+  assert.equal(first.text + second.text, full, 'بازسازی نویسهٔ شکسته‌شده ناموفق است');
+
+  // همان رابط عمومی (createUtf8Decoder) هم باید کار کند
+  const dec = createUtf8Decoder();
+  assert.equal(dec.decode(enc('آزمون'), { stream: true }), 'آزمون');
 });
 
 void (async () => {

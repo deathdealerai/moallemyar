@@ -15,6 +15,7 @@ import { isGroqKeyEligible, markGroqKeyLimit, markGroqKeyBad, groqKeyState } fro
 import { remoteErrorFa } from './aiErrors';
 import type { ChatTurn, RemoteOk, RemoteErr, RemoteResult, EngineName } from './aiErrors';
 import { extraProvider, type ExtraProvider } from './extraProviders';
+import { createUtf8Decoder } from '../utf8';
 /** انواع/پیام‌های مشترک — از ماژول جداگانه بازصادر می‌شوند تا کلاینت هرگز این ماژول (با دامنه‌های خارجی) را نکشد */
 export { remoteErrorFa } from './aiErrors';
 export type { ChatTurn, RemoteOk, RemoteErr, RemoteResult, EngineName } from './aiErrors';
@@ -98,7 +99,7 @@ async function askRemoteOnce(
 
     if (stream && res.body) {
       const reader = res.body.getReader();
-      const dec = new TextDecoder();
+      const dec = createUtf8Decoder();
       let full = '';
       let buf = '';
       const feed = (chunk: string) => {
@@ -273,7 +274,7 @@ export async function askGeminiAI(
 
     if (stream && res.body) {
       const reader = res.body.getReader();
-      const dec = new TextDecoder();
+      const dec = createUtf8Decoder();
       let full = '';
       let buf = '';
       const feed = (chunk: string) => {
@@ -431,7 +432,7 @@ export async function askGroqAI(
 
     if (stream && res.body) {
       const reader = res.body.getReader();
-      const dec = new TextDecoder();
+      const dec = createUtf8Decoder();
       let full = '';
       let buf = '';
       const feed = (chunk: string) => {
@@ -600,7 +601,7 @@ export async function askOpenAIStyle(
 
       if (stream && res.body) {
         const reader = res.body.getReader();
-        const dec = new TextDecoder();
+        const dec = createUtf8Decoder();
         let full = '';
         let buf = '';
         const feed = (chunk: string) => {

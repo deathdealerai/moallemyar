@@ -6,6 +6,7 @@ import { parseStudentGrid, rowsToStudents, toEnDigits, ParsedStudent, Mapping } 
 import { isOversizedImportFile } from './security/fileLimits';
 import { isSpreadsheetFile } from './fileTypes';
 import { workbookToTextGrid } from './xlsxWorkbook';
+import { createUtf8Decoder } from './utf8';
 
 export type { ParsedStudent, Mapping };
 export { rowsToStudents, toEnDigits };
@@ -194,7 +195,7 @@ export async function pickStudentsFile(): Promise<PickResult> {
           try {
             const buf = reader.result as ArrayBuffer;
             if (isCsv) {
-              const grid = csvTextToGrid(new TextDecoder('utf-8').decode(new Uint8Array(buf)));
+              const grid = csvTextToGrid(createUtf8Decoder().decode(new Uint8Array(buf)));
               const students = rowsToStudents(grid);
               finish({ students, grid, fileName: f.name, error: students.length ? undefined : 'empty' });
               return;

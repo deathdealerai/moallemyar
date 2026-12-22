@@ -9,18 +9,21 @@
 const FILE = 'last-crash.txt';
 const BOOT = 'boot.log';
 
-async function fs(): Promise<any | null> {
-  try {
-    const mod: any = await import('expo-file-system/legacy');
-    return mod;
-  } catch {
-    return null;
-  }
+import * as FS from 'expo-file-system/legacy';
+
+/**
+ * نکتهٔ مهم (رخداد ۱٫۱٫۱۰): این ماژول باید با import ایستا بیاید.
+ * ایمپورت پویا (await import(...)) در نقطهٔ ورود، یک ماژول ناهمگام به گراف
+ * باندل وب اضافه می‌کرد و شناسهٔ ماژول‌های چانک‌های تنبل را جابه‌جا می‌کرد؛
+ * نتیجه: «Requiring unknown module» هنگام باز کردن صفحه‌های تنبل.
+ */
+function fs(): any | null {
+  return FS as any;
 }
 
 export async function readCrashLog(): Promise<string | null> {
   try {
-    const FS = await fs();
+    const FS = fs();
     const dir: string | undefined = FS?.documentDirectory;
     if (!FS || !dir) return null;
     const info = await FS.getInfoAsync(dir + FILE);
@@ -34,7 +37,7 @@ export async function readCrashLog(): Promise<string | null> {
 
 export async function clearCrashLog(): Promise<void> {
   try {
-    const FS = await fs();
+    const FS = fs();
     const dir: string | undefined = FS?.documentDirectory;
     if (!FS || !dir) return;
     const info = await FS.getInfoAsync(dir + FILE);
@@ -47,7 +50,7 @@ export async function clearCrashLog(): Promise<void> {
 /** نشانگر مرحله از سمت جاوااسکریپت — در boot.log کنار نشانگرهای نیتیو نوشته می‌شود */
 export async function appendBootLog(stage: string): Promise<void> {
   try {
-    const FS = await fs();
+    const FS = fs();
     const dir: string | undefined = FS?.documentDirectory;
     if (!FS || !dir) return;
     const line = `${new Date().toISOString().slice(11, 23)} js:${stage}\n`;
@@ -60,7 +63,7 @@ export async function appendBootLog(stage: string): Promise<void> {
 /** آخرین نشانگرهای مرحله (برای نمایش کنار گزارش خطا) */
 export async function readBootLog(maxLines = 12): Promise<string | null> {
   try {
-    const FS = await fs();
+    const FS = fs();
     const dir: string | undefined = FS?.documentDirectory;
     if (!FS || !dir) return null;
     // اول نشانگرهای اجرای پیشین (همانی که ممکن است مرده باشد)، بعد اجرای جاری
@@ -79,7 +82,7 @@ export async function readBootLog(maxLines = 12): Promise<string | null> {
 
 export async function clearBootLog(): Promise<void> {
   try {
-    const FS = await fs();
+    const FS = fs();
     const dir: string | undefined = FS?.documentDirectory;
     if (!FS || !dir) return;
     for (const name of [BOOT, 'boot.prev.log']) {

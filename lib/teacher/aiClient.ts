@@ -11,6 +11,7 @@
 import { remoteErrorFa, type ChatTurn, type EngineName, type RemoteErr, type RemoteOk } from './aiErrors';
 import { apiUrl } from './apiBase';
 import { getGeminiKey } from './aiKey';
+import { createUtf8Decoder } from '../utf8';
 
 export type AskAiResult =
   | (RemoteOk & { engine?: EngineName; keyTail?: string; note?: string; model?: string; ms?: number })
@@ -61,7 +62,7 @@ async function consumeSse(res: Response, onDelta?: (full: string) => void): Prom
   if (!res.body) return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
 
   const reader = res.body.getReader();
-  const dec = new TextDecoder();
+  const dec = createUtf8Decoder();
   let buf = '';
   let full = '';
   let done: AskAiResult | null = null;
