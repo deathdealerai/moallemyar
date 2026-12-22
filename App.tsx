@@ -15,6 +15,7 @@ import { Ionicons } from './lib/icons';
 import { StoreProvider, useStore } from './lib/store';
 import { NavProvider } from './lib/nav';
 import { parseHash, toHash } from './lib/router';
+import { useKeyboardHeight } from './lib/keyboard';
 import { APP_FONTS } from './lib/fontMap';
 import { SnackbarProvider } from './components/kit/snackbar';
 import { ContactSheetProvider } from './components/ContactSheet';
@@ -102,6 +103,10 @@ function TabItem({ index, item, active, theme, onPress, haptics, onTabKey }: { i
 }
 
 function Shell() {
+  // اندروید ۱۵ با edge-to-edge پنجره را برای کیبورد کوچک نمی‌کند؛ خودمان
+  // ناحیهٔ محتوا را به اندازهٔ کیبورد کوچک می‌کنیم تا هیچ باکس ورودی‌ای زیر
+  // کیبورد پنهان نماند (رخداد: باکس ورودی دستیار هوشمند).
+  const keyboardHeight = useKeyboardHeight();
   const { theme, ready, saveError, clearSaveError } = useStore();
   const insets = useSafeAreaInsets();
   const { barWidth, isDesktop } = useLayout();
@@ -299,6 +304,8 @@ function Shell() {
     <NavProvider value={{ openMenu, navigate, goTab, openSearch: () => setSearchOpen(true), openHelp: (section?: string) => (section ? startGuide(section as TourSectionId) : setHelpOpen(true)) }}>
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <StatusBar style="light" />
+        {/* معادل adjustResize برای اندروید ۱۵ (edge-to-edge) */}
+        <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
         <View role="main" style={{ flex: 1, marginRight: isDesktop && stack.length === 0 ? 252 : 0 }}>
           <Suspense fallback={<ScreenSkeleton />}>
             <FadeSlide trigger={stack.length > 0 ? `d${stack.length}:${stack[stack.length - 1].name}` : `t${tab}`} style={{ flex: 1 }}>
@@ -331,7 +338,8 @@ function Shell() {
             </View>
           </View>
         )}
-        {stack.length === 0 && !isDesktop && (
+        {/* هنگام باز بودن کیبورد نوار تب پنهان می‌شود تا باکس ورودی چسبیده به کیبورد دیده شود */}
+        {stack.length === 0 && !isDesktop && keyboardHeight === 0 && (
           <View role="navigation" aria-label="نوار تب‌ها" style={{ position: 'absolute', left: 0, right: 0, bottom: (insets.bottom || 8) + 2, alignItems: 'center', pointerEvents: 'box-none' }}>
           <View
             ref={tabbarRef as any}
@@ -480,6 +488,7 @@ function Shell() {
             پیش از پاک‌کردن می‌توانی از تنظیمات یک فایل پشتیبان بگیری ({toFa(storeData.classes.length)} کلاس فعلی).
           </T>
         </Sheet>
+        </View>
       </View>
     </NavProvider>
     </ContactSheetProvider>

@@ -9,7 +9,7 @@
  * برای دقیقهٔ دقیق. مقدار ورودی/خروجی: رشتهٔ «HH:MM» با ارقام لاتین.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Pressable, Modal, TextInput } from 'react-native';
+import { View, Pressable, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { Ionicons } from '../lib/icons';
 import { primaryActionColor } from '../lib/theme';
@@ -110,6 +110,12 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      {/* با کیبورد باز، کارت به بالا می‌رود تا کادر ورودی دستی پنهان نماند
+          (اندروید ۱۵ با edge-to-edge پنجره را کوچک نمی‌کند) */}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 18 }} onPress={onClose}>
         <Pressable style={{ backgroundColor: theme.bg, borderRadius: 22, overflow: 'hidden', width: '100%', maxWidth: 380, alignSelf: 'center' }} onPress={() => {}}>
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
@@ -198,6 +204,7 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
           </View>
         </Pressable>
       </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

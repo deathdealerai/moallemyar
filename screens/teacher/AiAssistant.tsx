@@ -13,6 +13,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, TextInput, ActivityIndicator, Image, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardHeight } from '../../lib/keyboard';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Ionicons } from '../../lib/icons';
@@ -94,6 +95,8 @@ const metaFromPrompt = (prompt: string): AiMeta | null => {
 export function AiAssistant() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  // با کیبورد باز، باکس ورودی به کیبورد می‌چسبد (نه به پایین صفحه)
+  const keyboardHeight = useKeyboardHeight();
   const { contentWidth, gutter } = useLayout();
   const { data, update } = useStore();
 
@@ -180,6 +183,15 @@ export function AiAssistant() {
     window.addEventListener('offline', down);
     return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
   }, []);
+
+  /* با باز شدن کیبورد، ناحیه کوچک می‌شود؛ به انتهای گفتگو می‌رویم تا
+     آخرین پیام و باکس ورودی هم‌زمان دیده شوند */
+  useEffect(() => {
+    if (keyboardHeight <= 0) return;
+    atBottomRef.current = true;
+    const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
+    return () => clearTimeout(t);
+  }, [keyboardHeight]);
 
   /* زمان سپری‌شدهٔ تولید برای هدر پیام در حال نوشتن */
   useEffect(() => {
@@ -1589,7 +1601,7 @@ export function AiAssistant() {
           }}
           scrollEventThrottle={16}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: insets.bottom + 210, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}
+          contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: keyboardHeight > 0 ? insets.bottom + 122 : insets.bottom + 210, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}
         >
           <View ref={tGreeting as any} collapsable={false}>
           <Row gap={8} style={{ marginBottom: 14 }}>
@@ -1628,7 +1640,7 @@ export function AiAssistant() {
         <Pressable
           onPress={() => { atBottomRef.current = true; setShowJump(false); scrollRef.current?.scrollToEnd({ animated: true }); }}
           accessibilityLabel="رفتن به جدیدترین ↑"
-          style={{ position: 'absolute', bottom: insets.bottom + 172, alignSelf: 'center', flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, zIndex: 18, elevation: 8, shadowColor: theme.shadow, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}
+          style={{ position: 'absolute', bottom: keyboardHeight > 0 ? insets.bottom + 86 : insets.bottom + 172, alignSelf: 'center', flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, zIndex: 18, elevation: 8, shadowColor: theme.shadow, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}
         >
           <Ionicons name="arrow-up" size={14} color="#fff" />
           <T size={11.5} weight="800" color="#fff">رفتن به جدیدترین ↑</T>
@@ -1636,7 +1648,7 @@ export function AiAssistant() {
       )}
 
       {/* باکس ورودی چت — پایین صفحه، بالای نوار آیکون‌ها، وسط‌چین */}
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 96, paddingHorizontal: gutter }}>
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: keyboardHeight > 0 ? insets.bottom + 6 : insets.bottom + 96, paddingHorizontal: gutter }}>
         <View ref={tInput as any} collapsable={false}
           style={{ width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: theme.card, borderRadius: 28, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 8, paddingVertical: 7,
             shadowColor: theme.shadow, shadowOpacity: theme.dark ? 0.5 : 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 14 }}>

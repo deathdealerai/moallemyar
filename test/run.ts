@@ -9,6 +9,7 @@ import { toJalali, toGregorian, toEn, jalaliKey, todayKeyJ } from '../lib/persia
 import { alarmDate, upcomingAlarms } from '../lib/alarmMath';
 import { filterYear, inYear } from '../lib/yearFilter';
 import { parseHash, toHash, TAB_COUNT } from '../lib/router';
+import { heightFromKeyboardEvent } from '../lib/keyboardMath';
 import { matchPages, matchFields, normalizeFa, PAGES } from '../lib/searchIndex';
 import { TOUR_STEPS, GUIDES, TOUR_SECTIONS } from '../lib/tour';
 import { studentAttendanceHistory } from '../lib/domain/attendance';
@@ -4299,6 +4300,21 @@ test('هیچ addEventListener روی window/document بدون نگهبان وب 
     if (!guarded && !usesFunctionCheck) offenders.push(f);
   }
   assert.deepEqual(offenders, [], `فایل بدون نگهبان وب: ${offenders.join(' · ')}`);
+});
+
+test('ارتفاع کیبورد از رخدادهای ناقص/نامعتبر درست استخراج می‌شود', () => {
+  // رخداد ۱٫۱٫۱۲: باکس ورودی دستیار زیر کیبورد می‌رفت. ارتفاع باید عددی،
+  // صحیح و نامنفی باشد؛ هر شکل دیگری (undefined، NaN، منفی) یعنی «بسته».
+  assert.equal(heightFromKeyboardEvent({ endCoordinates: { height: 312.4 } }), 312);
+  assert.equal(heightFromKeyboardEvent({ endCoordinates: { height: 0 } }), 0);
+  assert.equal(heightFromKeyboardEvent({ endCoordinates: { height: -5 } }), 0);
+  assert.equal(heightFromKeyboardEvent({ endCoordinates: { height: NaN } }), 0);
+  assert.equal(heightFromKeyboardEvent({ endCoordinates: {} }), 0);
+  assert.equal(heightFromKeyboardEvent({}), 0);
+  assert.equal(heightFromKeyboardEvent(null), 0);
+  assert.equal(heightFromKeyboardEvent(undefined), 0);
+  // رخداد «بازگشت از پس‌زمینه» ممکن است بدون endCoordinates باشد
+  assert.equal(heightFromKeyboardEvent({ duration: 250 }), 0);
 });
 
 void (async () => {
