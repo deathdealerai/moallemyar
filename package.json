@@ -70,7 +70,10 @@
     "android:prebuild": "expo prebuild --platform android --clean --no-install && node scripts/ci/patch-android-signing.mjs && node scripts/ci/check-kotlin.mjs",
     "android:check": "node scripts/ci/check-kotlin.mjs",
     "audit": "node tools/audit-native.mjs && node tools/audit-web-apis.mjs && node tools/audit-imports.mjs",
-    "verify": "npm run typecheck && npm run audit && npm test"
+    "verify": "npm run typecheck && npm run audit && npm test",
+    "e2e:web:routes": "node tools/e2e/routes.mjs",
+    "e2e:web:clicks": "node tools/e2e/clicks.mjs",
+    "e2e:web:flows": "node tools/e2e/flows.mjs"
   },
   "overrides": {
     "@expo/fingerprint": {
