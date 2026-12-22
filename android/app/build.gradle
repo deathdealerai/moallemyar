@@ -104,24 +104,27 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+
+        // کلید امضای بازار — از متغیرهای محیطی (GitHub Secrets)
         release {
-            // کلید امضای بازار — از متغیرهای محیطی (.deploy.env)
-            def ks = System.getenv("MOALLEMYAR_STORE_FILE")
-            if (ks != null && !ks.isEmpty()) {
-                storeFile file(ks)
+            def storePath = System.getenv("MOALLEMYAR_STORE_FILE")
+            if (storePath != null && !storePath.isEmpty()) {
+                storeFile file(storePath)
                 storePassword System.getenv("MOALLEMYAR_STORE_PASSWORD")
-                keyAlias System.getenv("MOALLEMYAR_KEY_ALIAS") ?: "moallemyar"
+                keyAlias System.getenv("MOALLEMYAR_KEY_ALIAS")
                 keyPassword System.getenv("MOALLEMYAR_KEY_PASSWORD")
             }
         }
-    }
+}
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // امضای release با کلید بازار (moallemyar-release.keystore)
-            signingConfig System.getenv("MOALLEMYAR_STORE_FILE") ? signingConfigs.release : signingConfigs.debug
+            // Caution! In production, you need to generate your own keystore file.
+            // see https://reactnative.dev/docs/signed-apk-android.
+            // امضا با کلید بازار در صورت وجود متغیرهای محیطی
+            signingConfig System.getenv("MOALLEMYAR_STORE_FILE") != null ? signingConfigs.release : signingConfigs.debug
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds

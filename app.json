@@ -8,7 +8,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "ir.moallemaneha.moallemyar",
@@ -71,10 +70,14 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash.png",
-          "imageWidth": 360,
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#4F7B7E"
+          "backgroundColor": "#4F7B7E",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#173F43"
+          }
         }
       ],
       [

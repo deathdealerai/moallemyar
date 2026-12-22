@@ -102,6 +102,9 @@ jobs:
           sed -i -E "s/versionName \"[^\"]*\"/versionName \"$NAME\"/" android/app/build.gradle
           grep -nE 'versionCode|versionName' android/app/build.gradle | head -3
 
+      - name: اطمینان از امضای release با کلید بازار
+        run: node scripts/ci/patch-android-signing.mjs
+
       - name: حافظهٔ Gradle برای رانر (جلوگیری از OOM)
         run: |
           sed -i -E 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/' android/gradle.properties
