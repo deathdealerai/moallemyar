@@ -105,6 +105,9 @@ jobs:
       - name: اطمینان از امضای release با کلید بازار
         run: node scripts/ci/patch-android-signing.mjs
 
+      - name: بررسی سلامت منابع Kotlin
+        run: node scripts/ci/check-kotlin.mjs
+
       - name: حافظهٔ Gradle برای رانر (جلوگیری از OOM)
         run: |
           sed -i -E 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/' android/gradle.properties

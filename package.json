@@ -67,7 +67,8 @@
     "test:web:smoke": "node test/webSmoke.mjs",
     "test:e2e": "playwright test",
     "android:signing": "node scripts/ci/patch-android-signing.mjs",
-    "android:prebuild": "expo prebuild --platform android --clean --no-install && node scripts/ci/patch-android-signing.mjs"
+    "android:prebuild": "expo prebuild --platform android --clean --no-install && node scripts/ci/patch-android-signing.mjs && node scripts/ci/check-kotlin.mjs",
+    "android:check": "node scripts/ci/check-kotlin.mjs"
   },
   "overrides": {
     "@expo/fingerprint": {

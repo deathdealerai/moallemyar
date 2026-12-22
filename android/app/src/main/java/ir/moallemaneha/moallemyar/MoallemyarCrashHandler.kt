@@ -26,11 +26,9 @@ object MoallemyarCrashHandler {
             // اجرای قبلی به boot.prev.log منتقل می‌شود تا اگر همان اجرا مرده باشد،
             // نشانگرهایش برای بررسی بماند
             if (current.exists()) current.copyTo(File(dir, "boot.prev.log"), overwrite = true)
-            current.writeText(stamp + " " + stage + "
-")
+            current.writeText(stamp + " " + stage + System.lineSeparator())
           } else {
-            current.appendText(stamp + " " + stage + "
-")
+            current.appendText(stamp + " " + stage + System.lineSeparator())
           }
         }
       }
@@ -57,8 +55,7 @@ object MoallemyarCrashHandler {
         }
         val dirs = listOfNotNull(appContext.filesDir, appContext.getExternalFilesDir(null))
         for (dir in dirs) {
-          runCatching { File(dir, "boot.log").appendText("!!! CRASH " + thread.name + "
-") }
+          runCatching { File(dir, "boot.log").appendText("!!! CRASH " + thread.name + System.lineSeparator()) }
           runCatching {
             File(dir, "last-crash.txt").writeText(text)
             File(dir, "crash-" + System.currentTimeMillis() + ".txt").writeText(text)
