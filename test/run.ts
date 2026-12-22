@@ -1885,12 +1885,14 @@ test('قالب‌های پاسخ Cloudflare Workers AI درست خوانده م�
 });
 
 test('ارائه‌دهنده‌های افزوده: شناسهٔ مدل‌ها معتبرند و ترتیب زنجیره درست است', () => {
-  // رخداد: شناسهٔ ساختگی «openrouter/free» در فهرست بود و OpenRouter ۴۰۰ می‌داد.
+  // رخداد: مدل‌های OpenRouter با /api/v1/models بازبینی شدند؛ «openrouter/free» مسیریاب
+  // مدل‌های رایگان است (طبق مستندات) و باید اول فهرست بماند.
   for (const p of EXTRA_PROVIDERS) {
     assert.ok(p.models.length >= 1, `${p.id} بدون مدل است`);
     for (const m of p.models) {
       assert.ok(/^@?[\w.\-]+(\/[\w.\-/]+)?(:free)?$/.test(m), `شناسهٔ مدل نامعتبر در ${p.id}: ${m}`);
-      assert.notEqual(m, 'openrouter/free', 'شناسهٔ ساختگی openrouter/free باید حذف شده باشد');
+      // openrouter/free مسیریاب مدل‌های رایگان است، نه مدل — شناسهٔ معتبری است
+      if (m === 'openrouter/free') assert.equal(p.id, 'openrouter', 'مسیریاب رایگان فقط برای OpenRouter');
     }
   }
   // رایگان‌ها باید قبل از پولی‌ها باشند تا هزینه بی‌دلیل تولید نشود
