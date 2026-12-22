@@ -103,6 +103,22 @@ jobs:
           # فایل gradle نسخهٔ خودش را دارد؛ هم‌تراز می‌کنیم
           sed -i -E "s/versionCode [0-9]+/versionCode $CODE/" android/app/build.gradle
           sed -i -E "s/versionName \"[^\"]*\"/versionName \"$NAME\"/" android/app/build.gradle
+          # مرجع نسخه در کد (تنظیمات/درباره) و فید به‌روزرسانی سایت هم باید هم‌تراز شوند؛
+          # بی این، APK نسخهٔ جدید بود ولی در «تنظیمات» نسخهٔ قدیمی را نشان می‌داد
+          # (رخداد واقعی نسخه‌های ۱٫۱٫۸ تا ۱٫۱٫۱۳ که «۱٫۱٫۷» نمایش می‌دادند).
+          sed -i -E "s/export const APP_VERSION = '[^']*';/export const APP_VERSION = '$NAME';/" lib/updates.ts
+          node - "$NAME" "$CODE" <<'NODE2'
+          const fs = require('fs');
+          const [name, code] = process.argv.slice(2);
+          const f = 'web/version.json';
+          const v = JSON.parse(fs.readFileSync(f, 'utf8'));
+          v.version = name;
+          v.versionCode = Number(code);
+          fs.writeFileSync(f, JSON.stringify(v, null, 2) + '\n');
+          NODE2
+          echo '— نسخه‌های هم‌ترازشده —'
+          grep -n "APP_VERSION = " lib/updates.ts
+          node -p "require('./web/version.json').version + ' / ' + require('./web/version.json').versionCode"
           grep -nE 'versionCode|versionName' android/app/build.gradle | head -3
 
       - name: اطمینان از امضای release با کلید بازار
