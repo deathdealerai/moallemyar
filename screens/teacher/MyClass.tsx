@@ -64,7 +64,7 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
 
         <View ref={tList as any} collapsable={false}>
         <SectionHeader icon="school-outline" title="کلاس‌های من" subtitle={`${toFa(summaries.length)} کلاس • ${toFa(summaries.reduce((s, c) => s + c.studentCount, 0))} دانش‌آموز`}
-          actionLabel="افزودن کلاس/دانش‌آموز" onAction={() => navigate('People')} />
+          actionLabel="افزودن کلاس/دانش‌آموز" onAction={() => navigate('People', { add: true })} />
         {filtered.length === 0 ? (
           <EmptyState icon="school-outline" title={q ? 'کلاسی پیدا نشد' : 'هنوز کلاسی نداری'} subtitle={q ? 'عبارت دیگری را امتحان کنید' : 'از «افزودن کلاس/دانش‌آموز» اولین کلاست را بساز'} />
         ) : filtered.map((c) => {

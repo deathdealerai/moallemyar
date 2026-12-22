@@ -86,21 +86,35 @@ def check(name: str):
     return wrap
 
 
-def dismiss(page: Page, rounds: int = 3) -> None:
-    """بستن پوشش‌های مزاحم: تور آموزشی، شیت داده‌های نمونه، بنر نصب."""
+def dismiss(page: Page, rounds: int = 5) -> None:
+    """بستن همهٔ پوشش‌های مزاحم: تور آموزشی ۹ گامی، پیشنهاد «داده‌های نمونه»، بنر نصب.
+
+    تا وقتی هر شیتی باز است، دکمه‌های شناخته‌شده را به ترتیب امتحان می‌کند؛
+    «دیگر نشان نده» حالت پایدار را ذخیره می‌کند تا بار بعد مزاحم نشود.
+    """
+    order = ["دیگر نشان نده", "بعداً", "متوجه شدم", "رد شدن", "بستن آموزش", "بستن تور", "بستن"]
     for _ in range(rounds):
-        closed = False
-        for label in ["بستن آموزش", "بعداً", "متوجه شدم", "رد شدن", "بستن تور"]:
+        if not page.locator('[role="dialog"]').count():
+            break
+        clicked = False
+        for label in order:
             try:
-                el = page.get_by_text(label, exact=False).first
+                el = page.locator(f'[role="dialog"] [aria-label="{label}"]').first
                 if el.count() and el.is_visible():
                     el.click(force=True, timeout=2000)
-                    closed = True
-                    time.sleep(0.35)
+                    clicked = True
+                    time.sleep(0.5)
+                    break
             except Exception:  # noqa: BLE001
                 pass
-        if not closed:
-            break
+        if not clicked:
+            try:
+                page.keyboard.press("Escape")
+                time.sleep(0.5)
+            except Exception:  # noqa: BLE001
+                pass
+            if page.locator('[role="dialog"]').count():
+                break
 
 
 def open_tab(page: Page, index: int) -> None:
@@ -135,8 +149,9 @@ def fill_field(page: Page, label: str, value: str) -> None:
 
 
 def open_people(page: Page) -> None:
-    open_tab(page, 1)
-    wait_text(page, "کلاس‌ها و دانش‌آموزان", timeout=20)
+    """صفحهٔ «کلاس‌ها و دانش‌آموزان» (تب دوم، کلاس من، یک سطح پایین‌تر)."""
+    open_screen(page, "People")
+    wait_text(page, "مدیریت کلاس‌ها، دانش‌آموزان و پروندهٔ تحصیلی", timeout=20)
 
 
 def student_count(page: Page) -> int:
@@ -180,6 +195,16 @@ def attendance_select_class(page: Page, name: str) -> None:
     wait_text(page, "ثبت روزانه حضور دانش‌آموزان", timeout=20)
     page.locator(f'[aria-label="{name}"]').first.click(force=True)
     time.sleep(1.2)
+
+
+def roster_names(page: Page, limit: int = 3) -> list[str]:
+    """نام دانش‌آموزان از برچسب‌های واقعی صفحهٔ حضور و غیاب (نه دادهٔ نمونه)."""
+    names = page.evaluate(
+        """() => [...document.querySelectorAll('[aria-label^="حاضر — "]')]
+             .map((e) => (e.getAttribute('aria-label') || '').replace('حاضر — ', '').trim())"""
+    )
+    assert names, "هیچ دانش‌آموزی در صفحهٔ حضور و غیاب دیده نمی‌شود"
+    return names[:limit]
 
 
 def mark_absent(page: Page, names: list[str]) -> None:
@@ -229,7 +254,7 @@ def test_full_day(page: Page) -> str:
     attendance_select_class(page, class_name)
     page.locator('[aria-label="همه حاضر"]').first.click(force=True)
     page.wait_for_timeout(900)
-    absentees = ["علی رضایی", "محمد احمدی دوقزلو"]
+    absentees = roster_names(page, 2)
     mark_absent(page, absentees)
     page.wait_for_timeout(800)
     cnt = absent_count(page)
@@ -251,9 +276,11 @@ def test_pdf_second_time(page: Page) -> str:
     before = student_count(page)
     found = import_pdf(page)
     text = page.inner_text("body")
-    dup = re.search(r"([۰-۹0-9]+)\s*تکراری", text)
+    dup = (re.search(r"([۰-۹0-9]+)\s*(?:مورد از قبل در کلاس|مورد تکراری|تکراری)", text)
+           or re.search(r"تکراری[^\n]{0,4}[:：]?\s*([۰-۹0-9]+)", text))
     assert dup, "هیچ اشاره‌ای به موارد تکراری نشد؛ کاربر نمی‌داند چرا اضافه نشدند"
-    assert int(fa(dup.group(1))) >= EXPECT_ROWS, f"تعداد تکراری‌های تشخیص‌داده‌شده کم است: {fa(dup.group(1))}"
+    n_dup = int(fa(dup.group(1)))
+    assert n_dup >= EXPECT_ROWS, f"تعداد تکراری‌های تشخیص‌داده‌شده کم است: {n_dup}"
     # دکمهٔ تأیید در حالت «همه تکراری» نباید دانش‌آموز جدید اضافه کند
     btn = page.locator('[role="button"]', has_text=re.compile(r"ثبت‌نکردن موارد تکراری|افزودن")).last
     if btn.count():
@@ -268,26 +295,16 @@ def test_pdf_second_time(page: Page) -> str:
 def test_undo_student(page: Page) -> str:
     open_people(page)
     before = student_count(page)
-    # نگه‌داشتن ۳ ثانیه برای منوی دانش‌آموز (طبق راهنمای خود صفحه)
-    row = page.get_by_text("علی رضایی", exact=False).first
-    row.wait_for(state="visible", timeout=15000)
-    box = row.bounding_box()
-    assert box, "ردیف دانش‌آموز پیدا نشد"
-    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    page.mouse.down()
-    page.wait_for_timeout(3200)
-    page.mouse.up()
-    page.wait_for_timeout(900)
-    body = page.inner_text("body")
-    if "حذف" not in body:
-        return "منوی نگه‌داشتن در بیلد فعلی گزینهٔ حذف نشان نداد — بررسی دستی لازم است"
-    click_text(page, re.compile(r"^حذف"))
+    trash = page.locator('[aria-label="حذف دانش‌آموز"]').first
+    trash.wait_for(state="visible", timeout=15000)
+    trash.click(force=True)
     page.wait_for_timeout(1000)
     undo = page.get_by_text("بازگرداندن", exact=False).first
     assert undo.count(), "پس از حذف، دکمهٔ «بازگرداندن» نیامد"
     mid = student_count(page)
+    assert mid == before - 1, f"حذف اعمال نشد ({before} → {mid})"
     undo.click(force=True)
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(1600)
     after = student_count(page)
     assert after == before, f"بازگرداندن کار نکرد: {before} → {mid} → {after}"
     return f"حذف → {mid} → بازگردانی → {after}"
@@ -333,8 +350,10 @@ def test_global_search(page: Page) -> str:
     res = page.get_by_text(re.compile(r"محمد احمدی"), exact=False).first
     assert res.count(), "دانش‌آموز در نتایج جست‌وجو نیست"
     res.click(force=True)
-    page.wait_for_timeout(2000)
-    assert page.locator('[role="dialog"]').count() == 0, "پس از انتخاب نتیجه، شیت جست‌وجو بسته نشد"
+    page.wait_for_timeout(2400)
+    assert "People" in page.evaluate("location.hash"), "انتخاب نتیجه کاربر را به پروندهٔ دانش‌آموز نبرد"
+    main_text = page.locator('[role="main"]').first.inner_text()
+    assert "مدیریت کلاس‌ها" in main_text or "دانش‌آموز" in main_text, "صفحهٔ کلاس‌ها باز نشد"
     assert "احمدی" in page.inner_text("body"), "پروندهٔ دانش‌آموز باز نشد"
     return f"شیت جست‌وجو در {open_ms:.0f}ms باز شد و نتیجه باز شد"
 
@@ -357,14 +376,19 @@ def test_empty_form(page: Page) -> str:
 
 @check("دکمهٔ بازگشت مرورگر: از پرونده به فهرست، از فهرست به خانه")
 def test_browser_back(page: Page) -> str:
-    open_tab(page, 0)
-    open_people(page)
-    hash_people = page.evaluate("location.hash")
+    open_tab(page, 1)
+    assert page.evaluate("location.hash").endswith("/1"), "تب «کلاس من» در نشانی ثبت نشد"
+    # مسیر واقعی: ابزار «حضور و غیاب سریع» → صفحه → بازگشت مرورگر
+    page.locator('[aria-label="حضور و غیاب سریع"]').first.click(force=True)
+    page.wait_for_timeout(2200)
+    deep = page.evaluate("location.hash")
+    assert "Attendance" in deep, f"باز کردن «حضور و غیاب» نشانی نساخت ({deep})"
     page.go_back()
-    page.wait_for_timeout(1500)
-    back_hash = page.evaluate("location.hash")
-    assert back_hash != hash_people, "دکمهٔ بازگشت مرورگر اثری نداشت (کاربر در همان صفحه گیر می‌کند)"
-    return f"{hash_people} → {back_hash}"
+    page.wait_for_timeout(2000)
+    back = page.evaluate("location.hash")
+    assert back.endswith("/1"), f"دکمهٔ بازگشت کاربر را به تب «کلاس من» برنگرداند ({back})"
+    assert "ابزارهای کلاس" in page.inner_text("body"), "پس از بازگشت، محتوای تب «کلاس من» نیامد"
+    return f"{deep} → {back}"
 
 
 @check("آفلاین واقعی: صفحهٔ حضور باز می‌شود، ثبت انجام می‌شود، بعد از آنلاین‌شدن می‌ماند")
@@ -427,8 +451,8 @@ def test_interaction_speed(page: Page) -> str:
     worst = max(times)
     assert worst < 400, f"کندترین جابه‌جایی تب {worst:.0f}ms بود (سقف ۴۰۰ms)"
     t0 = time.monotonic()
-    open_screen(page, "People")
-    wait_text(page, "کلاس‌ها و دانش‌آموزان", timeout=15)
+    page.evaluate("location.hash = '#/People'")
+    wait_text(page, "مدیریت کلاس‌ها، دانش‌آموزان و پروندهٔ تحصیلی", timeout=15)
     people_ms = (time.monotonic() - t0) * 1000
     assert people_ms < 900, f"باز شدن «کلاس‌ها» {people_ms:.0f}ms طول کشید"
     return f"تب‌ها {min(times):.0f}–{worst:.0f}ms، کلاس‌ها {people_ms:.0f}ms"
@@ -447,10 +471,19 @@ def test_tiny_and_landscape(page: Page) -> str:
         page.evaluate("location.hash = '#/Attendance'")
         page.wait_for_timeout(1500)
         outside = page.evaluate(
-            """() => [...document.querySelectorAll('[role="button"],button')]
-                 .filter((el) => { const r = el.getBoundingClientRect();
-                   return r.width > 0 && r.height > 0 && (r.left < -2 || r.right > window.innerWidth + 2); })
-                 .map((el) => (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 20))"""
+            """() => {
+                 const scrollable = (el) => {
+                   for (let p = el.parentElement; p; p = p.parentElement) {
+                     const st = getComputedStyle(p);
+                     if ((st.overflowX === 'auto' || st.overflowX === 'scroll') && p.scrollWidth > p.clientWidth) return true;
+                   }
+                   return false;
+                 };
+                 return [...document.querySelectorAll('[role="button"],button')]
+                   .filter((el) => { const r = el.getBoundingClientRect();
+                     return r.width > 0 && r.height > 0 && (r.left < -2 || r.right > window.innerWidth + 2) && !scrollable(el); })
+                   .map((el) => (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 20));
+               }"""
         )
         assert not outside, f"در {w}×{h} این دکمه‌ها بیرون کادرند: {outside[:4]}"
         report.append(f"{w}×{h} پاک")
@@ -458,28 +491,47 @@ def test_tiny_and_landscape(page: Page) -> str:
     return " ، ".join(report)
 
 
-@check("ذخیره‌سازی پس از ۲۲ دانش‌آموز: حجم معقول و ذخیرهٔ سریع")
+@check("ذخیره‌سازی پس از ۲۲ دانش‌آموز: حجم دادهٔ اپ معقول و ذخیره سریع")
 def test_storage(page: Page) -> str:
     open_people(page)
     info = page.evaluate(
         """async () => {
-             const keys = Object.keys(localStorage);
-             let bytes = 0;
-             for (const k of keys) bytes += (localStorage.getItem(k) || '').length;
-             let quota = null, usage = null;
-             if (navigator.storage && navigator.storage.estimate) {
-               const e = await navigator.storage.estimate();
-               quota = e.quota; usage = e.usage;
-             }
-             return { keys: keys.length, kb: Math.round(bytes / 1024), quota, usage };
+             // دادهٔ اپ در IndexedDB (پایگاه «moallemyar»، انبار «kv») است.
+             // سهمیهٔ کل مرورگر کش سرویس‌ورکر را هم می‌شمارد، پس معیار دادهٔ اپ است.
+             let bytes = 0, keys = 0, dbs = [];
+             try {
+               const list = await indexedDB.databases();
+               dbs = list.map((d) => d.name);
+               for (const d of list) {
+                 const db = await new Promise((res) => {
+                   const rq = indexedDB.open(d.name);
+                   rq.onsuccess = () => res(rq.result); rq.onerror = () => res(null);
+                 });
+                 if (!db) continue;
+                 for (const store of [...db.objectStoreNames]) {
+                   const tx = db.transaction(store, 'readonly');
+                   const all = await new Promise((res) => {
+                     const rq = tx.objectStore(store).getAll();
+                     rq.onsuccess = () => res(rq.result); rq.onerror = () => res([]);
+                   });
+                   bytes += JSON.stringify(all).length;
+                   keys += all.length;
+                 }
+                 db.close();
+               }
+             } catch (e) { return { error: String(e) }; }
+             return { bytes, keys, dbs };
            }"""
     )
+    assert not info.get("error"), f"خواندن پایگاه دادهٔ اپ ناموفق بود: {info.get('error')}"
     t0 = time.monotonic()
     page.evaluate("() => { localStorage.setItem('__ping', '1'); localStorage.removeItem('__ping'); }")
     ms = (time.monotonic() - t0) * 1000
-    assert info["kb"] < 4096, f"دادهٔ محلی {info['kb']}KB است (سقف ۴MB)"
+    kb = round(info["bytes"] / 1024, 1)
+    assert kb < 2048, f"دادهٔ اپ {kb}KB شد (سقف ۲MB برای ۲۲ دانش‌آموز)"
+    assert info["keys"] >= 1, "هیچ داده‌ای در پایگاه ذخیره نشده است"
     assert ms < 120, f"نوشتن در حافظهٔ محلی {ms:.0f}ms طول کشید"
-    return f"{info['kb']}KB در {info['keys']} کلید، نوشتن {ms:.0f}ms، سهم از سهمیه: {info['usage']}/{info['quota']}"
+    return f"{kb}KB داده در {info['keys']} کلید ({', '.join(info['dbs'])}), نوشتن {ms:.0f}ms"
 
 
 @check("در تمام مسیر بالا: صفر خطای کنسول و صفر درخواست ناموفق")

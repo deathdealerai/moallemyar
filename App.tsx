@@ -132,6 +132,18 @@ function Shell() {
     if (!isWeb || typeof window === 'undefined') return;
     const hash = toHash({ tab, stack });
     if (window.location.hash === hash) return;
+    // نشانی‌های هم‌معنی (مثل #/People و #/tab/0/People) نباید ورودی تاریخچهٔ
+    // تازه بسازند؛ وگرنه دکمهٔ «بازگشت» مرورگر بی‌اثر می‌شود و کاربر گیر می‌افتد.
+    try {
+      const cur = parseHash(window.location.hash);
+      if (cur && cur.tab === tab && JSON.stringify(cur.stack) === JSON.stringify(stack)) {
+        window.history.replaceState({ hash }, '', hash);
+        firstRoute.current = false;
+        return;
+      }
+    } catch {
+      // نشانی نامعتبر — مسیر عادی ادامه می‌یابد
+    }
     try {
       if (firstRoute.current) window.history.replaceState({ hash }, '', hash);
       else window.history.pushState({ hash }, '', hash);
@@ -249,7 +261,7 @@ function Shell() {
       case 'TeacherSchedule': return <TeacherSchedule onBack={goBack} />;
       case 'Meetings': return <Meetings onBack={goBack} />;
       case 'Sms': return <Sms onBack={goBack} />;
-      case 'People': return <People onBack={goBack} navigate={navigate} initialClassId={top.params?.classId} focusStudentId={top.params?.studentId} />;
+      case 'People': return <People onBack={goBack} navigate={navigate} initialClassId={top.params?.classId} focusStudentId={top.params?.studentId} openAdd={!!top.params?.add} />;
       case 'Settings': return <Settings onBack={goBack} onStartTour={() => startGuide('intro')} />;
       case 'Attendance': return <Attendance onBack={goBack} />;
       case 'Planner': return <Planner onBack={goBack} />;

@@ -21,7 +21,7 @@ import { homeworkDeliveredCount } from '../lib/domain/teacher';
 import { shareText } from '../lib/share';
 
 import { useTourTarget } from '../components/tour/registry';
-export function People({ onBack, navigate, embedded = false, initialClassId, focusStudentId }: { onBack?: () => void; navigate: (s: string) => void; embedded?: boolean; initialClassId?: string; focusStudentId?: string }) {
+export function People({ onBack, navigate, embedded = false, initialClassId, focusStudentId, openAdd = false }: { onBack?: () => void; navigate: (s: string) => void; embedded?: boolean; initialClassId?: string; focusStudentId?: string; openAdd?: boolean }) {
   const theme = useTheme();
   const tToolbar = useTourTarget('people-toolbar');
   const tList = useTourTarget('people-list');
@@ -31,6 +31,14 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
   const undo = useUndo();
   const contact = useContact();
   const [classId, setClassId] = useState(initialClassId || data.classes[0]?.id || '');
+  // از «افزودن کلاس/دانش‌آموز» در تب «کلاس من» مستقیم به فرم می‌رسیم،
+  // نه به فهرستی که کاربر باید دوباره دکمه‌اش را پیدا کند.
+  const autoOpened = React.useRef(false);
+  React.useEffect(() => {
+    if (!openAdd || autoOpened.current) return;
+    autoOpened.current = true;
+    setCEditId(null); setCName(''); setCGrade(''); setCOpen(true);
+  }, [openAdd]);
   // آمدن از جست‌وجوی سراسری: همان کلاس انتخاب و پروندهٔ همان دانش‌آموز باز می‌شود
   const focused = React.useRef(false);
   React.useEffect(() => {
@@ -423,7 +431,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
               <Row gap={8}><Ionicons name="document-text-outline" size={18} color={theme.primary} /><T size={13} weight="800" face="body" color={theme.primary}>{toFa(importCount)} دانش‌آموز شناسایی شدند</T></Row>
               <T size={11.5} color={importPreview.duplicates || importPreview.ambiguous ? theme.warning : theme.subtext} style={{ marginTop: 4, lineHeight: 20 }}>
                 {importPreview.duplicates || importPreview.ambiguous
-                  ? `خطای دانش‌آموز تکراری: ${toFa(importPreview.duplicates)} مورد با کد ملی یا نام و نام پدر تکراری تشخیص داده شد؛ افزوده نمی‌شود و فقط مشخصات خالی تکمیل می‌شود.${importPreview.ambiguous ? ` ${toFa(importPreview.ambiguous)} مورد هم‌نام به‌دلیل ابهام تا بررسی نام پدر/کد ملی افزوده نمی‌شود.` : ''}`
+                  ? `${toFa(importPreview.duplicates)} مورد از قبل در کلاس هست (کد ملی یا نام و نام پدر یکسان)؛ دوباره اضافه نمی‌شود و فقط مشخصات خالی‌اش تکمیل می‌شود.${importPreview.ambiguous ? ` ${toFa(importPreview.ambiguous)} مورد هم‌نام به‌دلیل ابهام تا بررسی نام پدر/کد ملی افزوده نمی‌شود.` : ''}`
                   : `به کلاس «${cls?.name || '—'}» افزوده می‌شوند.`}
               </T>
             </Card>
