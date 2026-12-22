@@ -30,12 +30,14 @@ class MainApplication : Application(), ReactApplication {
   override fun onCreate() {
     super.onCreate()
     MoallemyarCrashHandler.install(this)
+    MoallemyarCrashHandler.mark(this, "app.onCreate")
     DefaultNewArchitectureEntryPoint.releaseLevel = try {
       ReleaseLevel.valueOf(BuildConfig.REACT_NATIVE_RELEASE_LEVEL.uppercase())
     } catch (e: IllegalArgumentException) {
       ReleaseLevel.STABLE
     }
     loadReactNative(this)
+    MoallemyarCrashHandler.mark(this, "rn.loaded")
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
   }
 

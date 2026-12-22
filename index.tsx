@@ -15,7 +15,7 @@ import { registerRootComponent } from 'expo';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { clearCrashLog, readCrashLog } from './lib/crashLog';
+import { appendBootLog, clearBootLog, clearCrashLog, readBootLog, readCrashLog } from './lib/crashLog';
 
 type BootError = { message: string; stack?: string };
 type BootState = { App?: React.ComponentType<any>; error?: BootError };
@@ -81,11 +81,13 @@ function FatalScreen({
   title,
   message,
   details,
+  bootTrace,
   actions,
 }: {
   title: string;
   message: string;
   details?: string;
+  bootTrace?: string | null;
   actions: Action[];
 }) {
   return (
@@ -102,6 +104,15 @@ function FatalScreen({
             <Text style={s.cardLabel}>متن فنی خطا (برای پشتیبانی نگه دارید)</Text>
             <Text selectable style={s.errorText}>
               {details.length > 4000 ? details.slice(0, 4000) + '\n…' : details}
+            </Text>
+          </View>
+        )}
+
+        {!!bootTrace && (
+          <View style={s.card}>
+            <Text style={s.cardLabel}>مرحله‌های راه‌اندازی (boot.log)</Text>
+            <Text selectable style={s.bootText}>
+              {bootTrace}
             </Text>
           </View>
         )}
@@ -162,14 +173,19 @@ function Root() {
   const [boot, setBoot] = useState<BootState>(() => resolveApp());
   const [fatal, setFatal] = useState<BootError | null>(pendingFatal);
   const [prevCrash, setPrevCrash] = useState<string | null>(null);
+  const [bootTrace, setBootTrace] = useState<string | null>(null);
   const [crashChecked, setCrashChecked] = useState(false);
 
   useEffect(() => {
     pushFatal = (e) => setFatal(e);
     let alive = true;
-    readCrashLog().then((text) => {
+    void appendBootLog('root');
+    // اول گزارش اجرای قبلی را بخوان، بعد برنامه را بساز: اگر همان خطا تکرار شود،
+    // نباید پیش از دیده‌شدن گزارش، دوباره بسته شود.
+    void Promise.all([readCrashLog(), readBootLog()]).then(([text, trace]) => {
       if (!alive) return;
       if (text) setPrevCrash(text);
+      if (trace) setBootTrace(trace);
       setCrashChecked(true);
     });
     return () => {
@@ -181,6 +197,8 @@ function Root() {
   const dismissCrash = useCallback(() => {
     setPrevCrash(null);
     void clearCrashLog();
+    void clearBootLog();
+    void appendBootLog('continuing-after-crash');
   }, []);
 
   const retryBoot = useCallback(() => {
@@ -206,6 +224,7 @@ function Root() {
         title="اجرای قبلی بسته شد"
         message="برنامه در اجرای پیشین از کار افتاد. گزارش زیر علت را نشان می‌دهد؛ لطفاً اسکرین‌شات بگیرید و بفرستید."
         details={prevCrash}
+        bootTrace={bootTrace}
         actions={[
           { label: 'ادامه به برنامه', primary: true, onPress: dismissCrash },
           { label: 'پاک کردن گزارش', onPress: dismissCrash },
@@ -225,7 +244,13 @@ function Root() {
     );
   }
 
+  if (!crashChecked) {
+    // چند میلی‌ثانیه صبر برای خواندن گزارش اجرای قبلی؛ به‌جای شروع فوری برنامه
+    return <View style={s.wrap} />;
+  }
+
   const App = boot.App!;
+  void appendBootLog('render-app');
   return (
     <BootBoundary>
       <App />
@@ -263,6 +288,7 @@ const s = StyleSheet.create({
   },
   cardLabel: { color: 'rgba(255,255,255,0.6)', fontSize: 12, marginBottom: 6 },
   errorText: { color: '#FFD9D9', fontSize: 12, lineHeight: 20 },
+  bootText: { color: 'rgba(255,255,255,0.55)', fontSize: 11, lineHeight: 18 },
   btn: {
     backgroundColor: '#4F7B7E',
     borderRadius: 14,

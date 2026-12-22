@@ -35,6 +35,27 @@ import java.util.Locale
  * scripts/plugins/withCrashLogger.js (دست نزنید؛ در prebuild بازنویسی می‌شود).
  */
 object MoallemyarCrashHandler {
+  /** نشانگر مرحله — برای اینکه بدانیم برنامه تا کجا پیش رفت (حتی اگر کرش نیتیو باشد) */
+  fun mark(context: Context, stage: String) {
+    runCatching {
+      val stamp = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date())
+      val dirs = listOfNotNull(context.applicationContext.filesDir, context.applicationContext.getExternalFilesDir(null))
+      for (dir in dirs) {
+        runCatching {
+          val current = File(dir, "boot.log")
+          if (stage == "app.onCreate") {
+            // اجرای قبلی به boot.prev.log منتقل می‌شود تا اگر همان اجرا مرده باشد،
+            // نشانگرهایش برای بررسی بماند
+            if (current.exists()) current.copyTo(File(dir, "boot.prev.log"), overwrite = true)
+            current.writeText(stamp + " " + stage + "\n")
+          } else {
+            current.appendText(stamp + " " + stage + "\n")
+          }
+        }
+      }
+    }
+  }
+
   fun install(context: Context) {
     val appContext = context.applicationContext
     val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -55,6 +76,7 @@ object MoallemyarCrashHandler {
         }
         val dirs = listOfNotNull(appContext.filesDir, appContext.getExternalFilesDir(null))
         for (dir in dirs) {
+          runCatching { File(dir, "boot.log").appendText("!!! CRASH " + thread.name + "\n") }
           runCatching {
             File(dir, "last-crash.txt").writeText(text)
             File(dir, "crash-" + System.currentTimeMillis() + ".txt").writeText(text)
@@ -73,7 +95,13 @@ function patchMainApplication(contents) {
   // بعد از super.onCreate() در onCreate
   const marker = 'override fun onCreate() {\n    super.onCreate()';
   if (contents.includes(marker)) {
-    return contents.replace(marker, `${marker}\n    ${INSTALL_LINE}`);
+    let out = contents.replace(marker, `${marker}\n    ${INSTALL_LINE}\n    MoallemyarCrashHandler.mark(this, "app.onCreate")`);
+    // نشانگر بعد از بارگذاری React Native (اگر کرش نیتیو باشد، نبودنِ این خط معنا دارد)
+    const afterLoad = '    loadReactNative(this)';
+    if (out.includes(afterLoad)) {
+      out = out.replace(afterLoad, `${afterLoad}\n    MoallemyarCrashHandler.mark(this, "rn.loaded")`);
+    }
+    return out;
   }
   // اگر امضای دیگری بود، قبل از loadReactNative درج کن
   const alt = '    loadReactNative(this)';
