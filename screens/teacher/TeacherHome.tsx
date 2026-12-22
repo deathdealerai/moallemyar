@@ -374,7 +374,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
                   <T weight="700">هنوز زنگی برای امروز ثبت نشده</T>
                   <T size={11.5} color={theme.muted} style={{ marginTop: 3, lineHeight: 18 }}>برنامه را تکمیل کن تا این‌جا خلاصهٔ روزت را ببینی.</T>
                 </View>
-                <Pressable onPress={() => navigate('TeacherSchedule')} hitSlop={8} accessibilityRole="button" accessibilityLabel="تکمیل برنامهٔ هفتگی معلم">
+                <Pressable onPress={() => navigate('TeacherSchedule')} hitSlop={8} accessibilityRole="button" accessibilityLabel="تکمیل برنامهٔ هفتگی معلم" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name="chevron-back" size={18} color={theme.primary} />
                 </Pressable>
               </Row>

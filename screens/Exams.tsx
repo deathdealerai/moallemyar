@@ -10,11 +10,13 @@ import { useStore, uid, Exam, filterYear } from '../lib/store';
 import { toFa, weekDayNameOfKey, shortDateLabel, todayKeyJ } from '../lib/persian';
 import { shareText } from '../lib/share';
 import { EducationalImportSheet } from './teacher/EducationalImportSheet';
+import { useUndo } from '../components/kit/snackbar';
 
 const EXAM_TYPES = ['میان‌ترم', 'پایان‌ترم', 'کوئیز', 'مستمر'];
 
 export function Exams({ onBack, embedded = false }: { onBack?: () => void; embedded?: boolean }) {
   const theme = useTheme();
+  const undo = useUndo();
   const insets = useSafeAreaInsets();
   const { data, update } = useStore();
   const { contentWidth, gutter } = useLayout();
@@ -38,7 +40,10 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
   const doneList = filtered.filter((e) => e.done);
 
   const save = () => {
-    if (!form.subject.trim()) return;
+    if (!form.subject.trim()) {
+      undo.show('نام درس یا آزمون را وارد کن.', undefined, { icon: 'alert-circle-outline', ms: 3000 });
+      return;
+    }
     update((d) => {
       const exists = d.exams.some((e) => e.id === form.id);
       return { ...d, exams: exists ? d.exams.map((e) => (e.id === form.id ? { ...form, year: form.year || d.academicYear } : e)) : [...d.exams, { ...form, id: uid(), year: form.year || d.academicYear }] };

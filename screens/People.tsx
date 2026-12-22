@@ -109,7 +109,10 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
 
   // ---- students ----
   const saveStudent = () => {
-    if (!sForm.name.trim()) return;
+    if (!sForm.name.trim()) {
+      undo.show('نام دانش‌آموز را وارد کن.', undefined, { icon: 'alert-circle-outline', ms: 3200 });
+      return;
+    }
     update((d) => ({ ...d, classes: d.classes.map((c) => c.id !== classId ? c : { ...c, students: sForm.id ? c.students.map((s) => s.id === sForm.id ? { ...s, ...sForm } : s) : [...c.students, { ...sForm, id: uid() }] }) }));
     setSOpen(false);
   };
@@ -163,7 +166,10 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
    */
   const saveClass = () => {
     const name = cName.trim();
-    if (!name) return;
+    if (!name) {
+      undo.show('نام کلاس را وارد کن؛ مثلاً «۷ٰ۱ الف».', undefined, { icon: 'alert-circle-outline', ms: 3200 });
+      return;
+    }
     if (cEditId) {
       const old = data.classes.find((c) => c.id === cEditId);
       const oldName = old?.name || '';

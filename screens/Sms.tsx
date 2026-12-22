@@ -30,7 +30,7 @@ export function Sms({ onBack }: { onBack: () => void }) {
   const chosen = useMemo(() => (cls ? cls.students.filter((s) => selected[s.id]) : []), [cls, selected]);
   const allSelected = !!cls && cls.students.length > 0 && cls.students.every((s) => selected[s.id]);
 
-  const save = () => { if (!form.title.trim()) return; update((d) => { const exists = d.sms.some((e) => e.id === form.id); return { ...d, sms: exists ? d.sms.map((e) => (e.id === form.id ? form : e)) : [...d.sms, { ...form, id: uid() }] }; }); setOpen(false); };
+  const save = () => { if (!form.title.trim()) { snack.show('عنوان پیام را وارد کن.', undefined, { icon: 'alert-circle-outline', ms: 3000 }); return; } update((d) => { const exists = d.sms.some((e) => e.id === form.id); return { ...d, sms: exists ? d.sms.map((e) => (e.id === form.id ? form : e)) : [...d.sms, { ...form, id: uid() }] }; }); setOpen(false); };
   const remove = (id: string) => update((d) => ({ ...d, sms: d.sms.filter((e) => e.id !== id) }));
 
   const openSend = (s: SmsTemplate) => { setSend(s); setSelected({}); setClassId(data.classes[0]?.id ?? ''); };

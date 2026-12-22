@@ -10,6 +10,7 @@ import { useStore, uid, CalEvent } from '../lib/store';
 import { todayJalali, jMonths, jWeekShort, jMonthLength, toGregorian, toJalali, jalaliWeekDay, jalaliKey, toFa, formatJalali, jWeekDays } from '../lib/persian';
 import { syncAlarms, alarmsSupported } from '../lib/alarms';
 import { schoolDaySummary } from '../lib/domain/attendance';
+import { useUndo } from '../components/kit/snackbar';
 
 const HOLIDAYS: Record<string, string> = {
   '01-01': 'عید نوروز', '01-02': 'عید نوروز', '01-03': 'عید نوروز', '01-04': 'عید نوروز',
@@ -47,6 +48,7 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
   /** کلید روزی که پاپ‌آپ «گزارش روز» برایش باز است */
   const [reportKey, setReportKey] = useState<string | null>(null);
   const theme = useTheme();
+  const undo = useUndo();
   const insets = useSafeAreaInsets();
   const { data, update } = useStore();
   const { contentWidth } = useLayout();
@@ -77,7 +79,10 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
   const selHoliday = monthHoliday(selected);
 
   const save = async () => {
-    if (!form.title.trim()) return;
+    if (!form.title.trim()) {
+      undo.show('عنوان مناسبت را وارد کن.', undefined, { icon: 'alert-circle-outline', ms: 3000 });
+      return;
+    }
     const id = uid();
     const nextEvents = [...data.events, { ...form, id, dateKey: selKey }];
     update((d) => ({ ...d, events: nextEvents }));

@@ -54,7 +54,7 @@ const TABS = [
 type StackEntry = { name: string; params?: any };
 
 /** دکمهٔ تب پایین — هر تب هدف نورافکن آموزش بخشی خودش را دارد (tab-0 … tab-4) */
-function TabItem({ index, item, active, theme, onPress, haptics }: { index: number; item: (typeof TABS)[number]; active: boolean; theme: any; onPress: () => void; haptics: (k: any) => void }) {
+function TabItem({ index, item, active, theme, onPress, haptics, onTabKey }: { index: number; item: (typeof TABS)[number]; active: boolean; theme: any; onPress: () => void; haptics: (k: any) => void; onTabKey?: (i: number) => void }) {
   const targetRef = useTourTarget(`tab-${index}`);
   const { width } = useWindowDimensions();
   const compact = width < 390;
@@ -68,6 +68,15 @@ function TabItem({ index, item, active, theme, onPress, haptics }: { index: numb
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       accessibilityLabel={displayLabel}
+      {...({ 'aria-selected': active ? 'true' : 'false' } as any)}
+      {...({ tabIndex: active ? 0 : -1 } as any)}
+      onKeyDown={(e: any) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        // چیدمان راست‌به‌چپ است: ArrowLeft یعنی تب بعدی، ArrowRight یعنی تب قبلی
+        const next = e.key === 'ArrowLeft' ? Math.min(TABS.length - 1, index + 1) : Math.max(0, index - 1);
+        if (next !== index) onTabKey?.(next);
+      }}
       style={{ flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', paddingVertical: 4, minHeight: 48 }}
     >
       <Animated.View
@@ -338,6 +347,7 @@ function Shell() {
                 active={tab === i}
                 theme={theme}
                 haptics={haptics}
+                onTabKey={(next) => { goTab(next); setTimeout(() => { const el = document.querySelectorAll('[role="tab"]')[next] as HTMLElement | null; el?.focus?.(); }, 30); }}
                 onPress={() => { haptics('light'); goTab(i); }}
               />
             ))}

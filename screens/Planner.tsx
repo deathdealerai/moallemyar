@@ -77,7 +77,10 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
   };
 
   const saveForm = () => {
-    if (!form.title.trim()) return;
+    if (!form.title.trim()) {
+      undo.show('عنوان را وارد کن.', undefined, { icon: 'alert-circle-outline', ms: 3000 });
+      return;
+    }
     const assignee = form.assigneeId === 'self' ? { label: myName } : null;
     const done = form.status === 'done';
     upsert({ ...form, assigneeName: assignee ? assignee.label : '', doneAt: done ? (form.doneAt || Date.now()) : undefined });

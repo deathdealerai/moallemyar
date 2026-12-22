@@ -12,6 +12,7 @@ import { T, Card, Row, FAB, Sheet, Field, Button, EmptyState, SelectRow, useThem
 import { useStore, uid, PORTFOLIO_CATEGORIES, type PortfolioCategory, type PortfolioItem } from '../../lib/store';
 import { toFa, todayKeyJ, shortDateLabel } from '../../lib/persian';
 import { shareText } from '../../lib/share';
+import { useUndo } from '../../components/kit/snackbar';
 
 const CAT_ICON: Record<string, string> = {
   'رزومه حرفه‌ای': 'person-outline', 'مستندات عملکرد': 'folder-outline', 'سوابق تدریس': 'school-outline',
@@ -22,6 +23,7 @@ const CAT_ICON: Record<string, string> = {
 /** ۶) پروندهٔ حرفه‌ای و مسیر رشد شغلی معلم + دستیار هوشمند رتبه‌بندی (آمادگی پرونده، غیررسمی) */
 export function Growth({ onBack }: { onBack?: () => void } = {}) {
   const theme = useTheme();
+  const undo = useUndo();
   const insets = useSafeAreaInsets();
   const { contentWidth, gutter } = useLayout();
   const { data, update } = useStore();
@@ -41,7 +43,10 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
   const visible = filter === 'همه' ? items : items.filter((i) => i.category === filter);
 
   const save = () => {
-    if (!form.title.trim()) return;
+    if (!form.title.trim()) {
+      undo.show('عنوان را وارد کن.', undefined, { icon: 'alert-circle-outline', ms: 3000 });
+      return;
+    }
     update((d) => ({
       ...d,
       portfolio: form.id
