@@ -67,6 +67,7 @@
       "backgroundColor": "#F5F4FB"
     },
     "plugins": [
+      "./scripts/plugins/withCrashLogger.js",
       [
         "expo-splash-screen",
         {
