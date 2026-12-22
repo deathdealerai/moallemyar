@@ -245,26 +245,35 @@ export async function askRemoteAI(
   const records: KeylessTryRecord[] = [];
   // دور اول: هر سه شکلِ موتور بدون کلید (جریانی ← یک‌جا ← GET)
   const first = await askKeylessOnce(turns, opts ?? {}, records);
-  if (first.ok || first.code === 'limit') return first;
+  if (first.ok) return first;
 
-  // دور دوم: پلهٔ یدکی — مدل‌های رایگان Cloudflare با توکن پلتفرم (روی سرور)
+  // دور دوم: پلهٔ یدکی — مدل‌های رایگان Cloudflare با توکن پلتفرم (روی سرور).
+  // حتی وقتی سهمیهٔ پلهٔ اول پر است (limit) هم امتحان می‌شود: سهمیهٔ هر
+  // ارائه‌دهنده جداست و معلم نباید دست‌خالی بماند. اگر این هم نشد، همان
+  // پیام صادقانهٔ «سهمیه پر است + زمان انتظار» برگردانده می‌شود.
   opts?.onDelta?.(''); // پاک‌کردن متن نیمه‌کارهٔ تلاش قبلی
   const cf = await askCloudflareChatAI(turns, opts);
   if (cf.ok) return { ok: true, text: cf.text, engine: 'cloudflare' };
 
-  // یک تلاش تکراری برای خطاهای گذرا، بعد گزارش صادقانه با جزئیات
-  if (!opts?.signal?.aborted) {
+  // تلاش تکراری فقط برای خطاهای گذرا (نه سهمیهٔ پر — انتظار بی‌فایده است)
+  let retry: RemoteResult | null = null;
+  if (first.code !== 'limit' && !opts?.signal?.aborted) {
     opts?.onDelta?.('');
     await sleep(TRANSIENT_RETRY_DELAY_MS);
-    const retry = await askKeylessOnce(turns, opts ?? {}, records);
-    if (retry.ok || retry.code === 'limit') return retry;
+    retry = await askKeylessOnce(turns, opts ?? {}, records);
+    if (retry.ok) return retry;
   }
+
   const detail = [first.detail, cf.detail, records.length ? describeKeylessFailure(records) : ''].filter(Boolean).join(' | ');
+  if (first.code === 'limit') {
+    return { ok: false, code: 'limit', retryAfterSec: first.retryAfterSec, message: first.message, detail };
+  }
+  const net = retry && retry.code === 'network';
   return {
     ok: false,
-    code: first.code === 'network' ? 'network' : first.code,
+    code: net ? 'network' : first.code,
     retryAfterSec: first.retryAfterSec,
-    message: remoteErrorFa(first.code === 'network' ? 'network' : 'unknown'),
+    message: remoteErrorFa(net ? 'network' : 'unknown'),
     detail,
   };
 }

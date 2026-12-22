@@ -1847,6 +1847,22 @@ test('پلهٔ بدون کلید: اگر شکل اول ۴۰۳ بدهد، شکل 
   assert.ok(r.ok && r.text === 'پاسخ یدکی', `شکل یدکی جواب نداد: ${JSON.stringify(r)}`);
 });
 
+test('پلهٔ بدون کلید: «سهمیه پر» هم پلهٔ یدکی را امتحان می‌کند و اگر آن هم نبود زمان انتظار می‌دهد', async () => {
+  const orig = (globalThis as any).fetch;
+  let calls = 0;
+  (globalThis as any).fetch = async () => {
+    calls += 1;
+    return new Response('pay', { status: 429, headers: { 'Retry-After': '17' } });
+  };
+  const r: any = await askRemoteAI([{ role: 'user', content: 'سلام' }]);
+  (globalThis as any).fetch = orig;
+  assert.ok(!r.ok && r.code === 'limit', 'سهمیه باید صادقانه اعلام شود');
+  assert.equal(r.retryAfterSec, 17, 'زمان انتظار سرویس منتقل نشد');
+  // در تست، توکن Cloudflare وجود ندارد؛ پس پلهٔ یدکی سریع رد می‌شود و
+  // نباید برای سهمیهٔ پر، تلاش تکراری بی‌فایده انجام شود.
+  assert.equal(calls, 1, `برای سهمیهٔ پر نباید درخواست تکراری بزند (${calls} بار)`);
+});
+
 test('پلهٔ بدون کلید: وقتی همهٔ شکل‌ها بسته‌اند، جزئیات فنی (کد وضعیت) برگردانده می‌شود', async () => {
   const orig = (globalThis as any).fetch;
   (globalThis as any).fetch = async () => new Response('forbidden', { status: 403 });
