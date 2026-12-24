@@ -1,0 +1,40 @@
+# بررسی خودکار کد در هر پوش: تایپ‌چک و تست‌های اصلی و آزمون فشار هوش مصنوعی
+# بدون کلید یا Secret خاصی اجرا می‌شود؛ تست‌ها شبیه‌سازی‌شده‌اند و به شبکه نیاز ندارند.
+name: بررسی کد (تایپ‌چک و تست)
+
+on:
+  push:
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: تایپ‌چک و تست‌ها
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: دریافت کد
+        uses: actions/checkout@v4
+
+      - name: نصب Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: نصب وابستگی‌ها
+        run: npm ci --no-audit --no-fund
+
+      - name: تایپ‌چک
+        run: npm run typecheck
+
+      - name: تست‌های اصلی (test/run.ts)
+        run: npm test
+
+      - name: آزمون فشار هوش مصنوعی (test/aiHardening.ts)
+        run: npm run test:ai:hardening
