@@ -10,10 +10,9 @@
  * خطاها صادقانه به فارسی گزارش می‌شوند؛ هیچ پاسخ ساختگی تولید نمی‌شود.
  */
 import { toFa } from '../persian';
-import { getGeminiModel, setGeminiModel, geminiKeyPool, keyTail, isGeminiKeyEligible, markGeminiKeyLimit, markGeminiKeyBad, geminiKeyState } from './aiKey';
+import { getGeminiModel, setGeminiModel, geminiKeyPool, keyTail, isGeminiKeyEligible, markGeminiKeyLimit, markGeminiKeyBad, geminiKeyState, isExtraKeyEligible, markExtraKeyLimit, markExtraKeyBad, type KeyHealthUpdate } from './aiKey';
 import { isGroqKeyEligible, markGroqKeyLimit, markGroqKeyBad, groqKeyState } from './groqKey';
 import { remoteErrorFa } from './aiErrors';
-import { isExtraKeyEligible, markExtraKeyLimit, markExtraKeyBad } from './extraKeyState';
 import type { ChatTurn, RemoteOk, RemoteErr, RemoteResult, EngineName } from './aiErrors';
 import { extraProvider, type ExtraProvider } from './extraProviders';
 import { createUtf8Decoder } from '../utf8';
@@ -468,7 +467,7 @@ export async function askGeminiAI(
 
 /* ---------------- چرخش خودکار کلیدها (شارژ شونده) ---------------- */
 
-export type GeminiPoolResult = RemoteResult & { modelUsed?: string; keyTail?: string };
+export type GeminiPoolResult = RemoteResult & { modelUsed?: string; keyTail?: string; keyHealth?: KeyHealthUpdate[] };
 
 /**
  * با فهرست کلیدها گفت‌وگو می‌کند و خودکار می‌چرخد:
@@ -497,20 +496,24 @@ export async function askGeminiWithKeys(
   let sawBad = false;
   let lastErr: RemoteErr | null = null;
   let first = true;
+  const health: KeyHealthUpdate[] = [];
+  const withHealth = (r: GeminiPoolResult): GeminiPoolResult => (health.length ? { ...r, keyHealth: [...health] } : r);
 
   for (const key of eligible) {
     if (!first) opts?.onDelta?.(''); // پاک‌کردن متن نیمه‌کارهٔ تلاش قبلی
     first = false;
     const r = await askGeminiAI(turns, { apiKey: key, onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs, systemPrompt: opts?.systemPrompt });
-    if (r.ok) return { ok: true, text: r.text, modelUsed: r.modelUsed, keyTail: keyTail(key) };
+    if (r.ok) return withHealth({ ok: true, text: r.text, modelUsed: r.modelUsed, keyTail: keyTail(key) });
     if (r.code === 'key') {
       markGeminiKeyBad(key);
+      health.push({ provider: 'gemini', tail: keyTail(key), status: 'bad' });
       sawBad = true;
       lastErr = r;
       continue;
     }
     if (r.code === 'limit') {
       markGeminiKeyLimit(key, r.retryAfterSec);
+      health.push({ provider: 'gemini', tail: keyTail(key), status: 'limit', ...(r.retryAfterSec ? { retryAfterSec: r.retryAfterSec } : {}) });
       sawLimit = true;
       lastErr = r;
       continue;
@@ -518,9 +521,9 @@ export async function askGeminiWithKeys(
     lastErr = r; // خطای شبکه/ناشناخته — کلید بعدی را امتحان کن
   }
 
-  if (sawLimit) return { ok: false, code: 'limit', retryAfterSec: lastErr?.retryAfterSec, message: 'سهمیهٔ کلیدها موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' };
-  if (sawBad && (!lastErr || lastErr.code === 'key')) return { ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای Gemini معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' };
-  return lastErr || { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+  if (sawLimit) return withHealth({ ok: false, code: 'limit', retryAfterSec: lastErr?.retryAfterSec, message: 'سهمیهٔ کلیدها موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' });
+  if (sawBad && (!lastErr || lastErr.code === 'key')) return withHealth({ ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای Gemini معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' });
+  return withHealth(lastErr || { ok: false, code: 'unknown', message: remoteErrorFa('unknown') });
 }
 
 /* ---------------- Groq (پلن رایگان — موتور پشتیبان با کلید) ---------------- */
@@ -623,7 +626,7 @@ export async function askGroqAI(
   }
 }
 
-export type GroqPoolResult = RemoteResult & { modelUsed?: string; keyTail?: string };
+export type GroqPoolResult = RemoteResult & { modelUsed?: string; keyTail?: string; keyHealth?: KeyHealthUpdate[] };
 
 /**
  * گفت‌وگو با فهرست کلیدهای Groq و چرخش خودکار — مانند استخر Gemini:
@@ -649,20 +652,24 @@ export async function askGroqWithKeys(
   let sawBad = false;
   let lastErr: RemoteErr | null = null;
   let first = true;
+  const health: KeyHealthUpdate[] = [];
+  const withHealth = (r: GroqPoolResult): GroqPoolResult => (health.length ? { ...r, keyHealth: [...health] } : r);
 
   for (const key of eligible) {
     if (!first) opts?.onDelta?.('');
     first = false;
     const r = await askGroqAI(turns, { apiKey: key, onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs, systemPrompt: opts?.systemPrompt });
-    if (r.ok) return { ok: true, text: r.text, modelUsed: r.modelUsed, keyTail: keyTail(key) };
+    if (r.ok) return withHealth({ ok: true, text: r.text, modelUsed: r.modelUsed, keyTail: keyTail(key) });
     if (r.code === 'key') {
       markGroqKeyBad(key);
+      health.push({ provider: 'groq', tail: keyTail(key), status: 'bad' });
       sawBad = true;
       lastErr = r;
       continue;
     }
     if (r.code === 'limit') {
       markGroqKeyLimit(key, r.retryAfterSec);
+      health.push({ provider: 'groq', tail: keyTail(key), status: 'limit', ...(r.retryAfterSec ? { retryAfterSec: r.retryAfterSec } : {}) });
       sawLimit = true;
       lastErr = r;
       continue;
@@ -670,9 +677,9 @@ export async function askGroqWithKeys(
     lastErr = r;
   }
 
-  if (sawLimit) return { ok: false, code: 'limit', retryAfterSec: lastErr?.retryAfterSec, message: 'سهمیهٔ کلیدهای Groq موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' };
-  if (sawBad && (!lastErr || lastErr.code === 'key')) return { ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای Groq معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' };
-  return lastErr || { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+  if (sawLimit) return withHealth({ ok: false, code: 'limit', retryAfterSec: lastErr?.retryAfterSec, message: 'سهمیهٔ کلیدهای Groq موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' });
+  if (sawBad && (!lastErr || lastErr.code === 'key')) return withHealth({ ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای Groq معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' });
+  return withHealth(lastErr || { ok: false, code: 'unknown', message: remoteErrorFa('unknown') });
 }
 
 /* ---------------- هماهنگ‌کننده: زنجیرهٔ چندموتوره — کار معلم هرگز متوقف نمی‌شود ---------------- */
@@ -722,7 +729,14 @@ export async function askOpenAIStyle(
   const base = extraBase(provider.id);
   if (!base) return { ok: false, code: 'unknown', message: 'ارائه‌دهندهٔ پیکربندی نشده است؛ کلید یا تنظیمات سرور را بررسی کن.' };
 
+  // هر مدل سهمیهٔ جدا دارد (مثلاً gpt-oss-120b و gemma-4-31B-it در SambaNova)؛
+  // اگر مدلی ۴۲۹ داد، مدل بعدی همین ارائه‌دهنده امتحان می‌شود و در نهایت
+  // زنجیره به ارائه‌دهندهٔ بعدی می‌رود.
+  let limitErr: RemoteErr | null = null;
+  let triedModel = false;
   for (const model of provider.models) {
+    if (triedModel) opts.onDelta?.(''); // پاک‌کردن متن نیمه‌کارهٔ تلاش قبلی
+    triedModel = true;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 60_000);
     const onAbort = () => controller.abort();
@@ -754,12 +768,13 @@ export async function askOpenAIStyle(
       }
       if (res.status === 429) {
         const ra = Number(res.headers.get('Retry-After') || 0);
-        return {
+        limitErr = {
           ok: false,
           code: 'limit',
           retryAfterSec: Number.isFinite(ra) && ra > 0 ? ra : undefined,
           message: remoteErrorFa('limit', ra),
         };
+        continue; // مدل بعدی همین ارائه‌دهنده
       }
       if (!res.ok) continue; // مدل/سرویس در دسترس نبود → مدل بعدی فهرست
 
@@ -802,10 +817,11 @@ export async function askOpenAIStyle(
       opts.signal?.removeEventListener('abort', onAbort);
     }
   }
+  if (limitErr) return limitErr;
   return { ok: false, code: 'network', message: `${provider.label} در دسترس نشد؛ اینترنت را بررسی کن و دوباره تلاش کن.` };
 }
 
-export type TeacherAiResult = (RemoteOk & { engine: EngineName; note?: string; keyTail?: string; modelUsed?: string }) | (RemoteErr & { engine?: EngineName });
+export type TeacherAiResult = (RemoteOk & { engine: EngineName; note?: string; keyTail?: string; modelUsed?: string; keyHealth?: KeyHealthUpdate[] }) | (RemoteErr & { engine?: EngineName; keyHealth?: KeyHealthUpdate[] });
 
 /**
  * زنجیرهٔ چندموتوره: Gemini (سهمیهٔ بالا) ← Groq (موتور پشتیبان) ← موتور بدون کلید.
@@ -834,10 +850,13 @@ export async function askTeacherAI(
   let keyErr: RemoteErr | null = null;
   let keyErrEngine: EngineName | undefined;
   let limitErr: RemoteErr | null = null;
+  const health: KeyHealthUpdate[] = [];
+  const withHealth = (r: TeacherAiResult): TeacherAiResult => (health.length ? { ...r, keyHealth: [...health] } : r);
 
   if (keys.length) {
     const g = await askGeminiWithKeys(turns, keys, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs, systemPrompt: opts?.systemPrompt });
-    if (g.ok) return { ok: true, text: g.text, engine: 'gemini', keyTail: g.keyTail, modelUsed: g.modelUsed };
+    if (g.keyHealth?.length) health.push(...g.keyHealth);
+    if (g.ok) return withHealth({ ok: true, text: g.text, engine: 'gemini', keyTail: g.keyTail, modelUsed: g.modelUsed });
     if (g.code === 'key') { keyErr = g; keyErrEngine = 'gemini'; }
     else limitErr = g;
     opts?.onDelta?.(''); // پاک‌کردن متن نیمه‌کارهٔ تلاش قبلی
@@ -845,29 +864,29 @@ export async function askTeacherAI(
 
   if (groqKeys.length) {
     const q = await askGroqWithKeys(turns, groqKeys, { onDelta: opts?.onDelta, signal: opts?.signal, timeoutMs: opts?.timeoutMs, systemPrompt: opts?.systemPrompt });
+    if (q.keyHealth?.length) health.push(...q.keyHealth);
     if (q.ok) {
-      return {
+      return withHealth({
         ok: true,
         text: q.text,
         engine: 'groq',
         keyTail: q.keyTail,
         modelUsed: q.modelUsed,
         note: keys.length ? 'پاسخ از موتور پشتیبان Groq ساخته شد (موتور قبلی در دسترس نبود).' : undefined,
-      };
+      });
     }
     if (q.code === 'key') { keyErr = keyErr || q; keyErrEngine = keyErrEngine || 'groq'; }
     else limitErr = q;
     opts?.onDelta?.('');
   }
 
-  // هوش‌های افزودهٔ کاربر (OpenAI/DeepSeek/Mistral از پنل کلیدها) — بعد از Gemini/Groq
+  // هوش‌های افزودهٔ کاربر (SambaNova/OpenRouter/… از پنل کلیدها) — بعد از Gemini/Groq
   for (const ek of opts?.extraKeys || []) {
     const prov = extraProvider(ek.p);
     if (!prov || !ek.k) continue;
     if (opts?.signal?.aborted) break;
-    // کلیدی که همین چند لحظه پیش سهمیه داد یا نامعتبر بود، دوباره زده نمی‌شود؛
-    // کلید بعدی همان ارائه‌دهنده جلو می‌افتد (با سه کلید Requesty مهم است).
-    if (!isExtraKeyEligible(ek.k)) continue;
+    // کلید نامعتبر یا پرشده کنار گذاشته می‌شود و کلید سالم بعدی امتحان می‌شود
+    if (!isExtraKeyEligible(prov.id, ek.k)) continue;
     const r = await askOpenAIStyle(prov, ek.k, turns, {
       onDelta: opts?.onDelta,
       signal: opts?.signal,
@@ -875,29 +894,31 @@ export async function askTeacherAI(
       systemPrompt: opts?.systemPrompt,
     });
     if (r.ok) {
-      return {
+      return withHealth({
         ok: true,
         text: r.text,
         engine: prov.id,
         keyTail: r.keyTail,
         modelUsed: r.modelUsed,
         note: keys.length || groqKeys.length ? `پاسخ از ${prov.label} ساخته شد.` : undefined,
-      };
+      });
     }
     if (r.code === 'key') {
+      markExtraKeyBad(prov.id, ek.k);
+      health.push({ provider: 'extra', id: prov.id, tail: keyTail(ek.k), status: 'bad' });
       keyErr = keyErr || r;
       keyErrEngine = keyErrEngine || prov.id;
-      markExtraKeyBad(ek.k);
     } else if (r.code === 'limit') {
+      markExtraKeyLimit(prov.id, ek.k, r.retryAfterSec);
+      health.push({ provider: 'extra', id: prov.id, tail: keyTail(ek.k), status: 'limit', ...(r.retryAfterSec ? { retryAfterSec: r.retryAfterSec } : {}) });
       limitErr = r;
-      markExtraKeyLimit(ek.k, r.retryAfterSec);
     }
     opts?.onDelta?.('');
   }
 
   // اگر همهٔ موتورهای کلیددار فقط «کلید نامعتبر» داشتند، خطای کلید را صادقانه برگردان
   if (keyErr && !limitErr) {
-    return { ok: false, code: 'key', message: keyErr.message, engine: keyErrEngine };
+    return withHealth({ ok: false, code: 'key', message: keyErr.message, engine: keyErrEngine });
   }
 
   // موتور بدون کلید — آخرین پله؛ هرگز به‌خاطر سهمیه کار معلم نمی‌ایستد
@@ -910,10 +931,10 @@ export async function askTeacherAI(
         ? `پاسخ از ${label} ساخته شد (سهمیهٔ کلیدها موقتاً در دسترس نبود).`
         : `پاسخ از ${label} ساخته شد.`
       : undefined;
-    return { ok: true, text: p.text, engine: viaFallback ? 'cloudflare' : 'pollinations', note };
+    return withHealth({ ok: true, text: p.text, engine: viaFallback ? 'cloudflare' : 'pollinations', note });
   }
   if (limitErr?.code === 'limit') {
-    return { ok: false, code: 'limit', retryAfterSec: limitErr.retryAfterSec ?? p.retryAfterSec, message: limitErr.message, engine: 'pollinations' };
+    return withHealth({ ok: false, code: 'limit', retryAfterSec: limitErr.retryAfterSec ?? p.retryAfterSec, message: limitErr.message, engine: 'pollinations' });
   }
-  return { ok: false, code: p.code, retryAfterSec: p.retryAfterSec, message: p.message, engine: 'pollinations' };
+  return withHealth({ ok: false, code: p.code, retryAfterSec: p.retryAfterSec, message: p.message, engine: 'pollinations' });
 }

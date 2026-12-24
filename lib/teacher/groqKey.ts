@@ -8,12 +8,13 @@
  */
 import { keyTail } from './aiKey';
 import { kvGet, kvSet } from './keyStore';
+import { createKeyStateStore, type KeyState, type KeyStatus } from './keyState';
 
 const LS_KEYS = 'moallemyar.groq.keys';
 const LS_KEY_STATE = 'moallemyar.groq.keyState';
 
 let memKeys: string[] | null = null;
-let memState: Record<string, GroqKeyState> | null = null;
+const groqStates = createKeyStateStore(LS_KEY_STATE);
 
 /* ذخیره‌سازی پایدار: وب localStorage · نیتیو AsyncStorage (keyStore) */
 function lsGet(k: string): string | null {
@@ -23,8 +24,8 @@ function lsSet(k: string, v: string | null) {
   kvSet(k, v);
 }
 
-export type GroqKeyStatus = 'ok' | 'limit' | 'bad';
-export type GroqKeyState = { status: GroqKeyStatus; retryAt?: number; strikes?: number };
+export type GroqKeyStatus = KeyStatus;
+export type GroqKeyState = KeyState;
 
 /** شکل ظاهری کلید Groq: gsk_… */
 export function looksLikeGroqKey(key: string): boolean {
@@ -63,16 +64,23 @@ export function addGroqKey(key: string) {
   if (list.includes(k)) return; // تکراری — ترتیب چرخش حفظ می‌شود
   list.push(k);
   saveKeys(list);
+  groqStates.drop(keyTail(k));
 }
 
 export function removeGroqKey(key: string) {
   saveKeys(loadKeys().filter((x) => x !== key));
+  groqStates.drop(keyTail(key));
 }
 
 /** استخر چرخش کلاینت: فقط کلیدهای شخصی این دستگاه (کلیدهای برنامه از سرور می‌آیند) */
 export function groqKeyPool(): string[] {
   const all = loadKeys().map((k) => (k || '').trim()).filter(Boolean);
   return [...new Set(all)];
+}
+
+/** اولین کلید سالم Groq برای فرستادن به سرور (نامعتبر/پرشده کنار می‌رود) */
+export function activeGroqKey(): string | undefined {
+  return groqKeyPool().find(isGroqKeyEligible);
 }
 
 export function clearGroqKeys() {
@@ -82,60 +90,29 @@ export function clearGroqKeys() {
 
 /* ---------------- وضعیت هر کلید (سهمیه/اعتبار) ---------------- */
 
-function loadState(): Record<string, GroqKeyState> {
-  if (memState) return memState;
-  try {
-    const raw = lsGet(LS_KEY_STATE);
-    const j = raw ? JSON.parse(raw) : {};
-    memState = j && typeof j === 'object' ? j : {};
-  } catch {
-    memState = {};
-  }
-  return memState!;
-}
-
-function saveState(st: Record<string, GroqKeyState>) {
-  memState = st;
-  lsSet(LS_KEY_STATE, JSON.stringify(st));
-}
-
 export function groqKeyState(key: string): GroqKeyState {
-  return loadState()[keyTail(key)] || { status: 'ok' };
+  return groqStates.get(keyTail(key));
 }
 
 export function isGroqKeyEligible(key: string): boolean {
-  const st = groqKeyState(key);
-  if (st.status === 'bad') return false;
-  if (st.status === 'limit' && st.retryAt && Date.now() < st.retryAt) return false;
-  return true;
+  return groqStates.eligible(keyTail(key));
 }
 
-/** سهمیهٔ کلید تمام شد — تا «شارژ بعدی» کنار می‌رود (با تشدید تدریجی مهلت) */
 export function markGroqKeyLimit(key: string, retryAfterSec?: number) {
-  const st = loadState();
-  const t = keyTail(key);
-  const prev = st[t] || { status: 'ok' as const };
-  const strikes = (prev.strikes || 0) + 1;
-  const fallbackMs = Math.min(90000 * Math.pow(3, Math.min(strikes - 1, 3)), 30 * 60 * 1000); // ۹۰ ثانیه تا ۳۰ دقیقه
-  const waitMs = retryAfterSec && retryAfterSec > 0 ? retryAfterSec * 1000 : fallbackMs;
-  st[t] = { status: 'limit', retryAt: Date.now() + waitMs, strikes };
-  saveState(st);
+  groqStates.markLimit(keyTail(key), retryAfterSec);
 }
 
-/** کلید نامعتبر — تا اصلاح/حذف توسط معلم کنار می‌رود */
 export function markGroqKeyBad(key: string) {
-  const st = loadState();
-  st[keyTail(key)] = { status: 'bad' };
-  saveState(st);
+  groqStates.markBad(keyTail(key));
 }
 
 /** «شارژ مجدد همه» — همهٔ کلیدها دوباره برای چرخش آماده می‌شوند */
 export function resetGroqKeyStates() {
-  saveState({});
+  groqStates.reset();
 }
 
 /** پس از بارگذاری کلیدهای ذخیره‌شده روی دستگاه (hydrateKeyStore) حافظهٔ ماژول از نو خوانده شود */
 export function reloadGroqKeysFromStore() {
   memKeys = null;
-  memState = null;
+  groqStates.reload();
 }

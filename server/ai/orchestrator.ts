@@ -13,6 +13,7 @@ import { platformKeys } from './keys';
 import { envExtraKeys, EXTRA_PROVIDERS } from './providers';
 import { rateLimit } from './rateLimit';
 import { validateChatRequest, type ChatRequest } from './validate';
+import { keyTail, type KeyHealthUpdate } from '../../lib/teacher/aiKey';
 
 export class HttpError extends Error {
   constructor(
@@ -25,8 +26,8 @@ export class HttpError extends Error {
 
 export type SseEvent =
   | { t: 'delta'; text: string }
-  | { t: 'done'; engine: EngineName; model?: string; keyTail?: string; note?: string; ms: number }
-  | { t: 'error'; code: 'limit' | 'network' | 'unknown' | 'key'; message: string; retryAfterSec?: number; debug?: string };
+  | { t: 'done'; engine: EngineName; model?: string; keyTail?: string; note?: string; ms: number; keyHealth?: KeyHealthUpdate[] }
+  | { t: 'error'; code: 'limit' | 'network' | 'unknown' | 'key'; message: string; retryAfterSec?: number; debug?: string; keyHealth?: KeyHealthUpdate[] };
 
 export type Precheck = { ok: true; input: ChatRequest } | { ok: false; status: number; payload: Record<string, unknown> };
 
@@ -87,6 +88,13 @@ export async function runChat(input: ChatRequest, emit: (ev: SseEvent) => void):
       })
       .slice(0, 12);
 
+    // گزارش سلامت فقط برای کلیدهای شخصی فرستادهشده برمیگردد؛
+    // کلیدهای پلتفرم (env/فید) و دنبالهٔ آن‌ها هرگز به کلاینت نمی‌روند.
+    const ownKeyTails = new Set<string>();
+    if (input.userGeminiKey) ownKeyTails.add(`gemini:${keyTail(input.userGeminiKey)}`);
+    if (input.userGroqKey) ownKeyTails.add(`groq:${keyTail(input.userGroqKey)}`);
+    for (const e of input.extraKeys || []) ownKeyTails.add(`extra:${e.p}:${keyTail(e.k)}`);
+
     const res = await askTeacherAI(input.turns, {
       apiKeys: geminiKeys,
       groqKeys,
@@ -96,10 +104,18 @@ export async function runChat(input: ChatRequest, emit: (ev: SseEvent) => void):
       onDelta: (full) => emit({ t: 'delta', text: sanitizeAiText(full) }),
     });
     const ms = Date.now() - started;
+    const ownHealth = (res.keyHealth || []).filter((h) => {
+      const id = h.provider === 'extra' ? `extra:${h.id}:${h.tail}` : `${h.provider}:${h.tail}`;
+      return ownKeyTails.has(id);
+    });
+    const keyHealth = ownHealth.length ? ownHealth : undefined;
 
     if (res.ok) {
-      emit({ t: 'done', engine: res.engine, model: res.modelUsed, keyTail: res.keyTail, note: res.note, ms });
-      logMetric({ ok: true, engine: res.engine, model: res.modelUsed ?? null, ms, chars: res.text.length, keyless: !!input.keyless });
+      emit({
+        t: 'done', engine: res.engine, model: res.modelUsed, keyTail: res.keyTail, note: res.note, ms,
+        ...(keyHealth ? { keyHealth } : {}),
+      });
+      logMetric({ ok: true, engine: res.engine, model: res.modelUsed ?? null, ms, chars: res.text.length, keyless: !!input.keyless, keyHealth: ownHealth.length });
     } else {
       emit({
         t: 'error',
@@ -108,8 +124,9 @@ export async function runChat(input: ChatRequest, emit: (ev: SseEvent) => void):
         ...(res.retryAfterSec ? { retryAfterSec: res.retryAfterSec } : {}),
         // جزئیات فنی فقط برای ردیابی (کد وضعیت هر تلاش)؛ کاربر همان پیام فارسی را می‌بیند
         ...(res.detail ? { debug: res.detail } : {}),
+        ...(keyHealth ? { keyHealth } : {}),
       });
-      logMetric({ ok: false, code: res.code, ms, keyless: !!input.keyless, detail: res.detail ?? null });
+      logMetric({ ok: false, code: res.code, ms, keyless: !!input.keyless, detail: res.detail ?? null, keyHealth: ownHealth.length });
     }
   } catch {
     emit({ t: 'error', code: 'unknown', message: 'خطای غیرمنتظرهٔ سرور؛ دوباره تلاش کن.' });

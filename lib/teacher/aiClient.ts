@@ -10,12 +10,12 @@
  */
 import { remoteErrorFa, type ChatTurn, type EngineName, type RemoteErr, type RemoteOk } from './aiErrors';
 import { apiUrl } from './apiBase';
-import { getGeminiKey } from './aiKey';
+import { getGeminiKey, type KeyHealthUpdate } from './aiKey';
 import { createUtf8Decoder } from '../utf8';
 
 export type AskAiResult =
-  | (RemoteOk & { engine?: EngineName; keyTail?: string; note?: string; model?: string; ms?: number })
-  | (RemoteErr & { engine?: EngineName });
+  | (RemoteOk & { engine?: EngineName; keyTail?: string; note?: string; model?: string; ms?: number; keyHealth?: KeyHealthUpdate[] })
+  | (RemoteErr & { engine?: EngineName; keyHealth?: KeyHealthUpdate[] });
 
 export type AskAiOpts = {
   systemPrompt?: string;
@@ -26,6 +26,8 @@ export type AskAiOpts = {
   keyless?: boolean;
   /** کلیدهای «هوش‌های دیگر» کاربر: { openai: 'sk-…', deepseek: 'sk-…', mistral: '…' } */
   extraKeys?: Record<string, string>;
+  /** همان کلیدها به‌صورت فهرست — چند کلید از یک ارائه‌دهنده هم در یک درخواست چرخش می‌کنند */
+  extraKeyEntries?: Array<{ p: string; k: string }>;
   onDelta?: (full: string) => void;
   signal?: AbortSignal;
   timeoutMs?: number;
@@ -37,8 +39,28 @@ const ANALYZE_PATH = apiUrl('/api/ai/analyze');
 
 type WireEvent =
   | { t: 'delta'; text?: unknown }
-  | { t: 'done'; engine?: unknown; model?: unknown; keyTail?: unknown; note?: unknown; ms?: unknown }
-  | { t: 'error'; code?: unknown; message?: unknown; retryAfterSec?: unknown };
+  | { t: 'done'; engine?: unknown; model?: unknown; keyTail?: unknown; note?: unknown; ms?: unknown; keyHealth?: unknown }
+  | { t: 'error'; code?: unknown; message?: unknown; retryAfterSec?: unknown; keyHealth?: unknown };
+
+/** خواندن گزارش سلامت کلیدها از رویداد سرور — فقط Provider/tail/وضعیت، هرگز خود کلید */
+function parseKeyHealth(v: unknown): KeyHealthUpdate[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: KeyHealthUpdate[] = [];
+  for (const raw of v) {
+    const x = raw as Record<string, unknown> | null;
+    if (!x || typeof x.tail !== 'string' || !x.tail) continue;
+    if (x.provider !== 'gemini' && x.provider !== 'groq' && x.provider !== 'extra') continue;
+    if (x.status !== 'limit' && x.status !== 'bad') continue;
+    out.push({
+      provider: x.provider,
+      ...(typeof x.id === 'string' && x.id ? { id: x.id } : {}),
+      tail: x.tail,
+      status: x.status,
+      ...(typeof x.retryAfterSec === 'number' && x.retryAfterSec > 0 ? { retryAfterSec: x.retryAfterSec } : {}),
+    });
+  }
+  return out.length ? out : undefined;
+}
 
 function errFromPayload(status: number, payload: any): RemoteErr {
   const code: RemoteErr['code'] =
@@ -82,8 +104,9 @@ async function consumeSse(res: Response, onDelta?: (full: string) => void): Prom
       full = typeof ev.text === 'string' ? ev.text : full;
       onDelta?.(full);
     } else if (ev.t === 'done') {
+      const keyHealth = parseKeyHealth(ev.keyHealth);
       if (!full.trim()) {
-        done = { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
+        done = { ok: false, code: 'unknown', message: remoteErrorFa('unknown'), ...(keyHealth ? { keyHealth } : {}) };
         return;
       }
       done = {
@@ -94,14 +117,17 @@ async function consumeSse(res: Response, onDelta?: (full: string) => void): Prom
         keyTail: typeof ev.keyTail === 'string' ? ev.keyTail : undefined,
         note: typeof ev.note === 'string' ? ev.note : undefined,
         ms: typeof ev.ms === 'number' ? ev.ms : undefined,
+        ...(keyHealth ? { keyHealth } : {}),
       };
     } else if (ev.t === 'error') {
       const code: RemoteErr['code'] = ev.code === 'limit' || ev.code === 'key' || ev.code === 'network' ? ev.code : 'unknown';
+      const keyHealth = parseKeyHealth(ev.keyHealth);
       done = {
         ok: false,
         code,
         message: typeof ev.message === 'string' && ev.message ? ev.message : remoteErrorFa(code),
         ...(typeof ev.retryAfterSec === 'number' ? { retryAfterSec: ev.retryAfterSec } : {}),
+        ...(keyHealth ? { keyHealth } : {}),
       };
     }
   };
@@ -132,6 +158,13 @@ export async function askAI(turns: ChatTurn[], opts: AskAiOpts = {}): Promise<As
   opts.signal?.addEventListener('abort', onAbort);
 
   try {
+    const extraEntries: Array<{ p: string; k: string }> = opts.extraKeyEntries?.length
+      ? opts.extraKeyEntries
+      : opts.extraKeys
+        ? Object.entries(opts.extraKeys)
+            .filter(([p, k]) => p && typeof k === 'string' && k)
+            .map(([p, k]) => ({ p, k }))
+        : [];
     const res = await fetch(API_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -140,13 +173,7 @@ export async function askAI(turns: ChatTurn[], opts: AskAiOpts = {}): Promise<As
         ...(opts.systemPrompt ? { system: opts.systemPrompt } : {}),
         ...(opts.userGeminiKey ? { userGeminiKey: opts.userGeminiKey } : {}),
         ...(opts.userGroqKey ? { userGroqKey: opts.userGroqKey } : {}),
-        ...(opts.extraKeys && Object.keys(opts.extraKeys).length
-          ? {
-              extraKeys: Object.entries(opts.extraKeys)
-                .filter(([p, k]) => p && typeof k === 'string' && k)
-                .map(([p, k]) => ({ p, k })),
-            }
-          : {}),
+        ...(extraEntries.length ? { extraKeys: extraEntries } : {}),
         ...(opts.keyless ? { keyless: true } : {}),
       }),
       signal: controller.signal,

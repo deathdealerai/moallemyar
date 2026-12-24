@@ -7,6 +7,7 @@
 
 
 import { kvGet, kvSet } from './keyStore';
+import { createKeyStateStore, type KeyState, type KeyStatus } from './keyState';
 
 const LS_KEYS = 'moallemyar.gemini.keys';
 const LS_KEY_STATE = 'moallemyar.gemini.keyState';
@@ -14,7 +15,6 @@ const LS_KEY = 'moallemyar.gemini.key'; // تک‌کلید قدیمی — مها
 const LS_MODEL = 'moallemyar.gemini.model';
 
 let memKeys: string[] | null = null;
-let memState: Record<string, GeminiKeyState> | null = null;
 let memModel: string | null = null;
 
 /* ذخیره‌سازی پایدار: وب localStorage · نیتیو AsyncStorage (keyStore) */
@@ -25,8 +25,20 @@ function lsSet(k: string, v: string | null) {
   kvSet(k, v);
 }
 
-export type GeminiKeyStatus = 'ok' | 'limit' | 'bad';
-export type GeminiKeyState = { status: GeminiKeyStatus; retryAt?: number; strikes?: number };
+export type GeminiKeyStatus = KeyStatus;
+export type GeminiKeyState = KeyState;
+
+const geminiStates = createKeyStateStore(LS_KEY_STATE);
+
+/** گزارش سلامت یک کلید از سرور به کلاینت — فقط ۴ نویسهٔ آخر، هرگز خود کلید */
+export type KeyHealthUpdate = {
+  provider: 'gemini' | 'groq' | 'extra';
+  /** شناسهٔ ارائه‌دهندهٔ افزوده (sambanova/…) — فقط وقتی provider برابر extra است */
+  id?: string;
+  tail: string;
+  status: 'limit' | 'bad';
+  retryAfterSec?: number;
+};
 
 /** نمایش امن کلید: فقط ۴ نویسهٔ آخر */
 export function keyTail(key: string): string {
@@ -75,10 +87,12 @@ export function addGeminiKey(key: string) {
   if (list.includes(k)) return; // تکراری — ترتیب چرخش حفظ می‌شود
   list.push(k);
   saveKeys(list);
+  geminiStates.drop(keyTail(k));
 }
 
 export function removeGeminiKey(key: string) {
   saveKeys(loadKeys().filter((x) => x !== key));
+  geminiStates.drop(keyTail(key));
 }
 
 /** استخر چرخش کلاینت: فقط کلیدهای شخصی این دستگاه (کلیدهای برنامه از سرور می‌آیند) */
@@ -95,6 +109,11 @@ export function setGeminiKey(key: string) {
   const k = (key || '').trim();
   saveKeys(k ? [k] : []);
 }
+/** اولین کلید سالم Gemini برای فرستادن به سرور (نامعتبر/پرشده کنار می‌رود) */
+export function activeGeminiKey(): string | undefined {
+  return geminiKeyPool().find(isGeminiKeyEligible);
+}
+
 export function clearGeminiKey() {
   saveKeys([]);
   resetGeminiKeyStates();
@@ -102,56 +121,25 @@ export function clearGeminiKey() {
 
 /* ---------------- وضعیت هر کلید (سهمیه/اعتبار) ---------------- */
 
-function loadState(): Record<string, GeminiKeyState> {
-  if (memState) return memState;
-  try {
-    const raw = lsGet(LS_KEY_STATE);
-    const j = raw ? JSON.parse(raw) : {};
-    memState = j && typeof j === 'object' ? j : {};
-  } catch {
-    memState = {};
-  }
-  return memState!;
-}
-
-function saveState(st: Record<string, GeminiKeyState>) {
-  memState = st;
-  lsSet(LS_KEY_STATE, JSON.stringify(st));
-}
-
 export function geminiKeyState(key: string): GeminiKeyState {
-  return loadState()[keyTail(key)] || { status: 'ok' };
+  return geminiStates.get(keyTail(key));
 }
 
 export function isGeminiKeyEligible(key: string): boolean {
-  const st = geminiKeyState(key);
-  if (st.status === 'bad') return false;
-  if (st.status === 'limit' && st.retryAt && Date.now() < st.retryAt) return false;
-  return true;
+  return geminiStates.eligible(keyTail(key));
 }
 
-/** سهمیهٔ کلید تمام شد — تا «شارژ بعدی» کنار می‌رود (با تشدید تدریجی مهلت) */
 export function markGeminiKeyLimit(key: string, retryAfterSec?: number) {
-  const st = loadState();
-  const t = keyTail(key);
-  const prev = st[t] || { status: 'ok' as const };
-  const strikes = (prev.strikes || 0) + 1;
-  const fallbackMs = Math.min(90000 * Math.pow(3, Math.min(strikes - 1, 3)), 30 * 60 * 1000); // ۹۰ ثانیه تا ۳۰ دقیقه
-  const waitMs = retryAfterSec && retryAfterSec > 0 ? retryAfterSec * 1000 : fallbackMs;
-  st[t] = { status: 'limit', retryAt: Date.now() + waitMs, strikes };
-  saveState(st);
+  geminiStates.markLimit(keyTail(key), retryAfterSec);
 }
 
-/** کلید نامعتبر — تا اصلاح/حذف توسط معلم کنار می‌رود */
 export function markGeminiKeyBad(key: string) {
-  const st = loadState();
-  st[keyTail(key)] = { status: 'bad' };
-  saveState(st);
+  geminiStates.markBad(keyTail(key));
 }
 
 /** «شارژ مجدد همه» — همهٔ کلیدها دوباره برای چرخش آماده می‌شوند */
 export function resetGeminiKeyStates() {
-  saveState({});
+  geminiStates.reset();
 }
 
 /* ---------------- مدل انتخاب‌شده ---------------- */
@@ -175,6 +163,8 @@ export function clearGeminiModel() {
  */
 
 const LS_EXTRA = 'moallemyar.aikeys.extra.v1';
+const LS_EXTRA_STATE = 'moallemyar.aikeys.extra.state.v1';
+const extraStates = createKeyStateStore(LS_EXTRA_STATE);
 const EXTRA_IDS = ['cloudflare', 'sambanova', 'openrouter', 'openai', 'deepseek', 'mistral'] as const;
 export type ExtraKeyProviderId = (typeof EXTRA_IDS)[number];
 
@@ -232,6 +222,7 @@ export function addExtraKey(provider: string, key: string): boolean {
   list.push(k);
   map[provider] = list;
   saveExtra(map);
+  extraStates.drop(extraStateId(provider, k));
   return true;
 }
 
@@ -239,15 +230,53 @@ export function removeExtraKey(provider: string, key: string) {
   const map = { ...loadExtra() };
   map[provider] = (map[provider] || []).filter((x) => x !== key);
   saveExtra(map);
+  extraStates.drop(extraStateId(provider, key));
 }
 
-/** اولین کلید سالم هر ارائه‌دهنده برای ارسال با درخواست چت */
-export function extraKeyPools(): Record<string, string> {
-  const out: Record<string, string> = {};
+/* ---------------- وضعیت سلامت کلیدهای افزوده (سهمیه/اعتبار) ---------------- */
+
+function extraStateId(provider: string, key: string): string {
+  return `${provider}:${keyTail(key)}`;
+}
+
+export function extraKeyState(provider: string, key: string): GeminiKeyState {
+  return extraStates.get(extraStateId(provider, key));
+}
+
+export function isExtraKeyEligible(provider: string, key: string): boolean {
+  return extraStates.eligible(extraStateId(provider, key));
+}
+
+export function markExtraKeyLimit(provider: string, key: string, retryAfterSec?: number) {
+  extraStates.markLimit(extraStateId(provider, key), retryAfterSec);
+}
+
+export function markExtraKeyBad(provider: string, key: string) {
+  extraStates.markBad(extraStateId(provider, key));
+}
+
+/** «شارژ مجدد» کلیدهای افزوده — همه دوباره برای چرخش آماده می‌شوند */
+export function resetExtraKeyStates() {
+  extraStates.reset();
+}
+
+/** همهٔ کلیدهای سالم هوش‌های افزوده برای ارسال با درخواست (چرخش کامل در یک درخواست) */
+export function extraKeyEntries(): Array<{ p: ExtraKeyProviderId; k: string }> {
+  const out: Array<{ p: ExtraKeyProviderId; k: string }> = [];
   const map = loadExtra();
   for (const id of EXTRA_IDS) {
-    const first = (map[id] || [])[0];
-    if (first) out[id] = first;
+    for (const k of map[id] || []) {
+      if (isExtraKeyEligible(id, k)) out.push({ p: id, k });
+    }
+  }
+  return out.slice(0, 8);
+}
+
+/** اولین کلید سالم هر ارائه‌دهنده (سازگاری با فراخوانی‌های قبلی) */
+export function extraKeyPools(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const e of extraKeyEntries()) {
+    if (!out[e.p]) out[e.p] = e.k;
   }
   return out;
 }
@@ -255,12 +284,14 @@ export function extraKeyPools(): Record<string, string> {
 /** فقط برای تست‌ها */
 export function resetExtraKeyMem() {
   memExtra = null;
+  extraStates.reload();
 }
 
 /** پس از بارگذاری کلیدهای ذخیره‌شده روی دستگاه (hydrateKeyStore) حافظهٔ ماژول از نو خوانده شود */
 export function reloadAiKeysFromStore() {
   memKeys = null;
-  memState = null;
   memModel = null;
   memExtra = null;
+  geminiStates.reload();
+  extraStates.reload();
 }

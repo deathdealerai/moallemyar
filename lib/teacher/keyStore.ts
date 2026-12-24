@@ -27,6 +27,7 @@ export const KEYSTORE_KEYS = [
   'moallemyar.groq.keys',
   'moallemyar.groq.keyState',
   'moallemyar.aikeys.extra.v1',
+  'moallemyar.aikeys.extra.state.v1',
 ];
 
 type WebStore = { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };

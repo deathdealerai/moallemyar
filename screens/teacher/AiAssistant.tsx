@@ -29,15 +29,17 @@ import { askAI, analyzeAI } from '../../lib/teacher/aiClient';
 import type { ChatTurn, EngineName } from '../../lib/teacher/aiRemote';
 import {
   geminiKeyPool, getGeminiKeys, addGeminiKey, removeGeminiKey, looksLikeGeminiKey,
-  keyTail, resetGeminiKeyStates, geminiKeyState, reloadAiKeysFromStore,
-  getExtraKeys, addExtraKey, removeExtraKey, looksLikeExtraKey, extraKeyPools, EXTRA_PROVIDER_IDS,
+  keyTail, resetGeminiKeyStates, geminiKeyState, reloadAiKeysFromStore, activeGeminiKey,
+  getExtraKeys, addExtraKey, removeExtraKey, looksLikeExtraKey, extraKeyEntries, EXTRA_PROVIDER_IDS,
+  extraKeyState, resetExtraKeyStates,
 } from '../../lib/teacher/aiKey';
 import { hydrateKeyStore } from '../../lib/teacher/keyStore';
 import { EXTRA_PROVIDERS } from '../../lib/teacher/extraProviders';
 import {
   addGroqKey, getGroqKeys, removeGroqKey, looksLikeGroqKey, groqKeyPool,
-  resetGroqKeyStates, groqKeyState, reloadGroqKeysFromStore,
+  resetGroqKeyStates, groqKeyState, reloadGroqKeysFromStore, activeGroqKey,
 } from '../../lib/teacher/groqKey';
+import { applyKeyHealth, keyHealthSummary } from '../../lib/teacher/keyHealth';
 import { parseActionsFromText, describeActionFa, applyAiAction, stripActionBlocks, type AiAction } from '../../lib/teacher/aiActions';
 import { speakFa, stopSpeak, isTtsSupported } from '../../lib/tts';
 import { generateTeacherAI, parseRequest, type AiMeta } from '../../lib/teacher/aiLocal';
@@ -120,6 +122,7 @@ export function AiAssistant() {
   const groqPool = useMemo(() => groqKeyPool(), [keyVer]);
   const personalKeys = useMemo(() => getGeminiKeys(), [keyVer]);
   const personalGroq = useMemo(() => getGroqKeys(), [keyVer]);
+  const health = useMemo(() => keyHealthSummary(), [keyVer]);
   const hasKey = pool.length > 0 || groqPool.length > 0;
 
   // کلیدهای ذخیره‌شده روی گوشی را یک‌بار بخوان تا بعد از بستن برنامه هم بمانند
@@ -310,20 +313,22 @@ export function AiAssistant() {
             mime: file.mime,
             data: file.data,
             question: prompt,
-            userGeminiKey: pool[0],
-            userGroqKey: groqPool[0],
+            userGeminiKey: activeGeminiKey(),
+            userGroqKey: activeGroqKey(),
             keyless,
             signal: ctl.signal,
             onDelta,
           })
         : await askAI(historyRef.current, {
             keyless,
-            userGeminiKey: pool[0],
-            userGroqKey: groqPool[0],
-            extraKeys: extraKeyPools(),
+            userGeminiKey: activeGeminiKey(),
+            userGroqKey: activeGroqKey(),
+            extraKeyEntries: extraKeyEntries(),
             signal: ctl.signal,
             onDelta,
           });
+      // گزارش سلامت سرور: کلیدهای خراب/پرشدهٔ همین دستگاه کنار گذاشته می‌شوند
+      if (applyKeyHealth(res.keyHealth) > 0) setKeyVer((v) => v + 1);
       if (res.ok) {
         historyRef.current = [...historyRef.current, { role: 'assistant', content: res.text }];
         setMessages((m) => m.map((x) => (x.id === aid ? {
@@ -740,6 +745,7 @@ export function AiAssistant() {
   const rechargeAll = () => {
     resetGeminiKeyStates();
     resetGroqKeyStates();
+    resetExtraKeyStates();
     setKeyVer((v) => v + 1);
     flash('کلیدهای شخصی دوباره در چرخش قرار گرفتند ✓');
   };
@@ -1434,6 +1440,11 @@ export function AiAssistant() {
               ? `✅ ${toFa(pool.length + groqPool.length)} کلید در چرخش خودکار است (Gemini ← Groq ← موتور بدون کلید). اگر سهمیهٔ موتوری پر شود، خودکار موتور بعدی فعال می‌شود و کار تو متوقف نمی‌شود.`
               : 'الان از «موتور بدون کلید» با سهمیهٔ محدود استفاده می‌شود. کلیدهای رایگان Google Gemini یا Groq را اضافه کن تا سهمیهٔ بسیار بالاتری داشته باشی.'}
           </T>
+          {health.total > 0 && (
+            <T size={11} color={theme.subtext} style={{ lineHeight: 20, textAlign: 'right' }}>
+              {`گزارش سلامت کلیدهای شخصی: ${toFa(health.ok)} فعال · ${toFa(health.limit)} سهمیه‌پر · ${toFa(health.bad)} نامعتبر`}
+            </T>
+          )}
 
           {/* Google Gemini */}
           <Row gap={6}><Ionicons name="logo-google" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>Google Gemini — موتور اصلی</T></Row>
@@ -1475,18 +1486,21 @@ export function AiAssistant() {
           )}
           {extraSel && (
             <>
-              {getExtraKeys(extraSel).map((k) => (
+              {getExtraKeys(extraSel).map((k) => {
+                const st = keyStatusFa(extraKeyState(extraSel, k));
+                return (
                 <Row key={`x-${extraSel}-${k}`} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.cardAlt, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
                   <Row gap={6}>
                     <Ionicons name="key-outline" size={14} color={theme.subtext} />
                     <T size={11.5} weight="700" color={theme.text} style={{ textAlign: 'left' }}>{keyTail(k)}</T>
-                    <Pill label="فعال" color={theme.success} bg={theme.success + '18'} />
+                    <Pill label={st.label} color={st.color} bg={st.color + '18'} />
                   </Row>
                   <Pressable onPress={() => removeExtraOne(extraSel, k)} hitSlop={8} accessibilityLabel={`حذف کلید ${keyTail(k)}`}>
                     <Ionicons name="trash-outline" size={15} color={theme.danger} />
                   </Pressable>
                 </Row>
-              ))}
+                );
+              })}
               {!getExtraKeys(extraSel).length && (
                 <T size={11} color={theme.muted} style={{ textAlign: 'right' }}>
                   کلیدی ثبت نشده — کلید این ارائه‌دهنده را از پنل خودش بگیر و پایین بچسبان.

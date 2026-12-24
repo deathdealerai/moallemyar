@@ -1928,16 +1928,17 @@ test('ارائه‌دهنده‌های افزوده: شناسهٔ مدل‌ها 
 });
 
 test('سه کلید Requesty: کلید سهمیه‌خورده کنار گذاشته می‌شود و بعدی می‌زند', async () => {
-  const { resetExtraKeyState, isExtraKeyEligible, markExtraKeyLimit, extraKeyStateSize, keyTag } = await import(
-    '../lib/teacher/extraKeyState'
-  );
+  const aiKey = await import('../lib/teacher/aiKey');
+  const { extraProvider } = await import('../server/ai/providers');
   const { askTeacherAI } = await import('../lib/teacher/aiRemote');
-  resetExtraKeyState();
+  aiKey.resetExtraKeyStates();
+  const rq = extraProvider('requesty');
+  assert.ok(rq, 'ارائه‌دهندهٔ Requesty پیدا نشد');
+  if (!rq) return;
 
   const k1 = 'rqsty-sk-FIRST-first-first-AAAAAA';
   const k2 = 'rqsty-sk-SECOND-second-second-BBBBBB';
   const k3 = 'rqsty-sk-THIRD-third-third-CCCCCC';
-  assert.equal(keyTag(k1), 'AAAAAA', 'شناسهٔ غیرحساس باید ۶ کاراکتر آخر باشد');
 
   // کلید اول ۴۲۹ می‌دهد، کلید دوم پاسخ می‌دهد
   const orig = (globalThis as any).fetch;
@@ -1962,10 +1963,10 @@ test('سه کلید Requesty: کلید سهمیه‌خورده کنار گذاش
     const r1: any = await askTeacherAI([{ role: 'user', content: 'سلام' }], { apiKeys: [], groqKeys: [], extraKeys });
     assert.ok(r1.ok, 'باید با کلید دوم پاسخ بیاید');
     assert.equal(r1.engine, 'requesty');
-    assert.deepEqual(hits, ['AAAAAA', 'BBBBBB'], 'اول کلید اول، بعد کلید دوم باید زده شود');
-    assert.equal(isExtraKeyEligible(k1), false, 'کلید سهمیه‌خورده باید کنار گذاشته شود');
-    assert.equal(isExtraKeyEligible(k2), true, 'کلید سالم باید در دسترس بماند');
-    assert.ok(extraKeyStateSize() >= 1, 'وضعیت باید ثبت شده باشد');
+    assert.deepEqual(hits, [...rq.models.map(() => 'AAAAAA'), 'BBBBBB'], 'اول همهٔ مدل‌های کلید اول، بعد کلید دوم باید زده شود');
+    assert.equal(aiKey.isExtraKeyEligible('requesty', k1), false, 'کلید سهمیه‌خورده باید کنار گذاشته شود');
+    assert.equal(aiKey.isExtraKeyEligible('requesty', k2), true, 'کلید سالم باید در دسترس بماند');
+    assert.equal(aiKey.extraKeyState('requesty', k1).status, 'limit', 'وضعیت باید ثبت شده باشد');
 
     // درخواست دوم: کلید اول دیگر زده نمی‌شود (بی‌فایده بود)
     hits.length = 0;
@@ -1973,12 +1974,12 @@ test('سه کلید Requesty: کلید سهمیه‌خورده کنار گذاش
     assert.ok(r2.ok, 'درخواست دوم هم باید پاسخ بگیرد');
     assert.deepEqual(hits, ['BBBBBB'], 'کلید سهمیه‌خورده نباید دوباره امتحان شود');
 
-    // کلید نامعتبر ۱۵ دقیقه کنار می‌رود
-    markExtraKeyLimit(k3, 5);
-    assert.equal(isExtraKeyEligible(k3), false);
+    // کلید سهمیه‌دار موقتاً کنار می‌رود
+    aiKey.markExtraKeyLimit('requesty', k3, 5);
+    assert.equal(aiKey.isExtraKeyEligible('requesty', k3), false);
   } finally {
     (globalThis as any).fetch = orig;
-    resetExtraKeyState();
+    aiKey.resetExtraKeyStates();
   }
 });
 
@@ -4261,7 +4262,7 @@ test('هوش‌های دیگر: ذخیره‌سازی کلید در دستگاه
   // پنل و زنجیره در صفحه وصل‌اند
   const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
   assert.ok(src.includes('هوش‌های دیگر'), 'بخش «هوش‌های دیگر» در پنل کلیدها نیست');
-  assert.ok(src.includes('extraKeyPools()'), 'کلیدهای افزوده به askAI وصل نیستند');
+  assert.ok(src.includes('extraKeyEntries()'), 'کلیدهای افزوده به askAI وصل نیستند');
   assert.ok(src.includes('EXTRA_PROVIDERS'), 'فهرست ارائه‌دهندهها در صفحه نیست');
   const remote = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
   assert.ok(remote.includes('askOpenAIStyle'), 'تابع موتور افزوده در زنجیره نیست');
@@ -4730,6 +4731,290 @@ test('ارتفاع کیبورد از رخدادهای ناقص/نامعتبر د
   assert.equal(heightFromKeyboardEvent(undefined), 0);
   // رخداد «بازگشت از پس‌زمینه» ممکن است بدون endCoordinates باشد
   assert.equal(heightFromKeyboardEvent({ duration: 250 }), 0);
+});
+
+test('askOpenAIStyle: ۴۲۹ مدل اول ← امتحان مدل دوم همان ارائه‌دهنده، سپس ارائه‌دهندهٔ بعدی', async () => {
+  const { askOpenAIStyle, askTeacherAI } = await import('../lib/teacher/aiRemote');
+  const { extraProvider } = await import('../server/ai/providers');
+  const sp = extraProvider('sambanova');
+  assert.ok(sp, 'ارائه‌دهندهٔ SambaNova پیدا نشد');
+  if (!sp) return;
+  const key = '456789abcdef0123456789abcdef0123';
+  const turns = [{ role: 'user' as const, content: 'سلام' }];
+  const origFetch = (globalThis as any).fetch;
+  const sseOk = (text: string) =>
+    new Response(`data: {"choices":[{"delta":{"content":"${text}"}}]}\n\ndata: [DONE]\n\n`, {
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream' },
+    });
+  try {
+    // ۱) مدل اول ۴۲۹، مدل دوم همان ارائه‌دهنده پاسخ می‌دهد
+    const models1: string[] = [];
+    (globalThis as any).fetch = async (_u: any, init: any) => {
+      const body = JSON.parse(String(init?.body || '{}'));
+      models1.push(String(body.model));
+      if (body.model === 'gpt-oss-120b') return new Response('limit', { status: 429, headers: { 'Retry-After': '7' } });
+      if (body.model === 'gemma-4-31B-it') return sseOk('پاسخ مدل دوم');
+      return new Response('bad', { status: 404 });
+    };
+    const r1 = await askOpenAIStyle(sp, key, turns, { onDelta: () => {} });
+    assert.ok(r1.ok, `مدل دوم باید پاسخ دهد: ${r1.ok ? '' : r1.message}`);
+    if (r1.ok) {
+      assert.equal(r1.modelUsed, 'gemma-4-31B-it', 'مدل دوم SambaNova باید جواب بدهد');
+      assert.ok(r1.text.includes('پاسخ مدل دوم'), 'متن پاسخ مدل دوم نرسید');
+    }
+    assert.deepEqual(models1, sp.models.slice(0, 2), 'اول مدل اول و بعد مدل دوم امتحان می‌شود');
+
+    // ۲) هر دو مدل ۴۲۹ ← خطای limit با Retry-After (نه network)
+    const models2: string[] = [];
+    (globalThis as any).fetch = async (_u: any, init: any) => {
+      models2.push(String(JSON.parse(String(init?.body || '{}')).model));
+      return new Response('limit', { status: 429, headers: { 'Retry-After': '9' } });
+    };
+    const r2 = await askOpenAIStyle(sp, key, turns, { onDelta: () => {} });
+    assert.ok(!r2.ok, 'وقتی همهٔ مدل‌ها ۴۲۹ دادند باید خطا برگردد');
+    if (!r2.ok) {
+      assert.equal(r2.code, 'limit', 'خطای نهایی باید limit باشد');
+      assert.equal(r2.retryAfterSec, 9, 'Retry-After باید حفظ شود');
+    }
+    assert.deepEqual(models2, sp.models, 'همهٔ مدل‌های SambaNova باید امتحان شوند');
+
+    // ۳) در زنجیره: SambaNova با هر دو مدل ۴۲۹ می‌دهد ← نوبت OpenRouter می‌شود
+    const seen: string[] = [];
+    (globalThis as any).fetch = async (u: any, init: any) => {
+      const url = String(u);
+      const model = String(JSON.parse(String(init?.body || '{}')).model || '');
+      seen.push(`${url} ${model}`);
+      if (url.includes('api.sambanova.ai')) return new Response('limit', { status: 429 });
+      if (url.includes('openrouter.ai')) return sseOk('پاسخ OpenRouter');
+      return new Response('bad', { status: 500 });
+    };
+    const r3 = await askTeacherAI(turns, {
+      extraKeys: [
+        { p: 'sambanova', k: key },
+        { p: 'openrouter', k: 'sk-or-v1-abcdef0123456789abcdef' },
+      ],
+      onDelta: () => {},
+    });
+    assert.ok(r3.ok, `باید از ارائه‌دهندهٔ بعدی پاسخ بیاید: ${r3.ok ? '' : r3.message}`);
+    if (r3.ok) {
+      assert.equal(r3.engine, 'openrouter', 'engine باید openrouter باشد');
+      assert.ok(r3.text.includes('OpenRouter'), 'متن پاسخ OpenRouter نرسید');
+    }
+    const sb = seen.filter((s) => s.includes('api.sambanova.ai'));
+    assert.equal(sb.length, sp.models.length, 'SambaNova باید همهٔ مدل‌ها را امتحان کند');
+    assert.ok(sb[0].endsWith(sp.models[0]) && sb[1].endsWith(sp.models[1]), 'ترتیب مدل‌های SambaNova درست نیست');
+    assert.ok(seen.some((s) => s.includes('openrouter.ai')), 'بعد از SambaNova باید OpenRouter امتحان شود');
+  } finally {
+    (globalThis as any).fetch = origFetch;
+  }
+});
+
+test('چرخش خودکار کلیدهای افزوده: کلید نامعتبر و پرشده کنار می‌رود و کلید سالم بعدی پاسخ می‌دهد', async () => {
+  const aiKey = await import('../lib/teacher/aiKey');
+  const { askTeacherAI } = await import('../lib/teacher/aiRemote');
+  const k1 = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const k2 = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  const turns = [{ role: 'user' as const, content: 'سلام' }];
+  const tail1 = aiKey.keyTail(k1);
+  const extraKeys = [{ p: 'sambanova', k: k1 }, { p: 'sambanova', k: k2 }];
+  const origFetch = (globalThis as any).fetch;
+  aiKey.resetExtraKeyStates();
+  try {
+    let calls: string[] = [];
+    let mode: 'bad' | 'limit' = 'bad';
+    (globalThis as any).fetch = async (_u: any, init: any) => {
+      const auth = String(init?.headers?.Authorization || init?.headers?.authorization || '');
+      const who = auth.includes(k1) ? k1 : auth.includes(k2) ? k2 : 'none';
+      calls.push(who);
+      if (who === k1) {
+        if (mode === 'bad') return new Response('invalid key', { status: 401 });
+        return new Response('limit', { status: 429, headers: { 'Retry-After': '30' } });
+      }
+      if (who === k2) {
+        const sse = 'data: {"choices":[{"delta":{"content":"پاسخ کلید دوم"}}]}\n\ndata: [DONE]\n\n';
+        return new Response(sse, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+      }
+      return new Response('bad', { status: 404 });
+    };
+
+    // الف) کلید اول نامعتبر (۴۰۱)، کلید دوم سالم
+    const r1 = await askTeacherAI(turns, { extraKeys, onDelta: () => {} });
+    assert.ok(r1.ok, `کلید سالم دوم باید پاسخ دهد: ${r1.ok ? '' : r1.message}`);
+    if (r1.ok) {
+      assert.equal(r1.engine, 'sambanova', 'engine باید sambanova باشد');
+      assert.ok(r1.text.includes('پاسخ کلید دوم'), 'متن پاسخ کلید دوم نرسید');
+    }
+    assert.deepEqual((r1 as any).keyHealth, [{ provider: 'extra', id: 'sambanova', tail: tail1, status: 'bad' }], 'گزارش سلامت باید کلید نامعتبر را نشان دهد');
+    assert.deepEqual(calls, [k1, k2], 'اول کلید اول، بعد کلید دوم امتحان شود');
+    assert.ok(!aiKey.isExtraKeyEligible('sambanova', k1), 'کلید نامعتبر باید کنار برود');
+
+    // ب) درخواست بعدی کلید نامعتبر را رد می‌کند و مستقیم سراغ کلید دوم می‌رود
+    calls = [];
+    const r2 = await askTeacherAI(turns, { extraKeys, onDelta: () => {} });
+    assert.ok(r2.ok, 'درخواست دوم باید موفق باشد');
+    assert.deepEqual(calls, [k2], 'کلید نامعتبر نباید دوباره امتحان شود');
+
+    // پ) کلید اول سهمیه‌تمام (۴۲۹) ← کنار می‌رود و کلید دوم پاسخ می‌دهد
+    aiKey.resetExtraKeyStates();
+    mode = 'limit';
+    const r3 = await askTeacherAI(turns, { extraKeys, onDelta: () => {} });
+    assert.ok(r3.ok, `با پر بودن سهمیهٔ کلید اول، کلید دوم باید پاسخ دهد: ${r3.ok ? '' : r3.message}`);
+    const h3 = (r3 as any).keyHealth || [];
+    assert.equal(h3.length, 1, 'گزارش سلامت باید یک کلید داشته باشد');
+    assert.equal(h3[0].provider, 'extra');
+    assert.equal(h3[0].id, 'sambanova');
+    assert.equal(h3[0].tail, tail1);
+    assert.equal(h3[0].status, 'limit');
+    assert.equal(h3[0].retryAfterSec, 30, 'زمان انتظار باید در گزارش بیاید');
+    assert.equal(aiKey.extraKeyState('sambanova', k1).status, 'limit');
+    assert.ok(!aiKey.isExtraKeyEligible('sambanova', k1), 'کلید پرشده باید موقتاً کنار برود');
+    calls = [];
+    await askTeacherAI(turns, { extraKeys, onDelta: () => {} });
+    assert.deepEqual(calls, [k2], 'کلید پرشده نباید دوباره امتحان شود');
+
+    // ت) گزارش سلامت در رویداد SSE سرور (runChat) هم به کلاینت می‌رسد
+    aiKey.resetExtraKeyStates();
+    mode = 'bad';
+    calls = [];
+    const { validateChatRequest } = await import('../server/ai/validate');
+    const { runChat } = await import('../server/ai/orchestrator');
+    const input = validateChatRequest({ turns, extraKeys });
+    assert.ok(input.ok, 'ورودی معتبر باشد');
+    if (input.ok) {
+      const events: any[] = [];
+      await runChat(input.value, (ev) => events.push(ev));
+      const doneEv = events[events.length - 1];
+      assert.equal(doneEv?.t, 'done', 'رویداد پایانی باید done باشد');
+      assert.equal(doneEv?.engine, 'sambanova');
+      assert.equal(doneEv?.keyHealth?.[0]?.tail, tail1, 'گزارش سلامت باید در رویداد SSE بیاید');
+      assert.equal(doneEv?.keyHealth?.[0]?.status, 'bad');
+    }
+
+    // ث) کلید پلتفرم env هرگز در گزارش سلامت کلاینت نمی‌آید؛ فقط کلید شخصی فرستاده‌شده
+    aiKey.resetExtraKeyStates();
+    const { resetKeysFeedCache } = await import('../server/ai/keys');
+    const uKey = 'uuuuuuuuuuuuuuuuuuuuuuuuuuuuUUUU';
+    const pKey = 'ppppppppppppppppppppppppppppPPPP';
+    (process as any).env.SAMBANOVA_API_KEY = pKey;
+    resetKeysFeedCache();
+    try {
+      (globalThis as any).fetch = async (u: any) => {
+        if (String(u).includes('api.sambanova.ai')) return new Response('bad key', { status: 401 });
+        return new Response('missing', { status: 404 });
+      };
+      const inp2 = validateChatRequest({ turns, extraKeys: [{ p: 'sambanova', k: uKey }] });
+      assert.ok(inp2.ok, 'ورودی معتبر باشد');
+      if (inp2.ok) {
+        const evs: any[] = [];
+        await runChat(inp2.value, (ev) => evs.push(ev));
+        const last = evs[evs.length - 1];
+        const h = last?.keyHealth || [];
+        assert.equal(h.length, 1, 'فقط گزارش کلید شخصی فرستاده‌شده باید برگردد');
+        assert.equal(h[0].tail, aiKey.keyTail(uKey), 'گزارش باید مربوط به کلید شخصی باشد');
+        assert.ok(!h.some((x: any) => x.tail === aiKey.keyTail(pKey)), 'کلید پلتفرم نباید در گزارش کلاینت بیاید');
+      }
+    } finally {
+      delete (process as any).env.SAMBANOVA_API_KEY;
+      resetKeysFeedCache();
+    }
+  } finally {
+    (globalThis as any).fetch = origFetch;
+    aiKey.resetExtraKeyStates();
+  }
+});
+
+test('پایش سلامت کلیدها: گزارش سرور روی کلیدهای Gemini/Groq/SambaNova اعمال می‌شود و کلید بعدی جایگزین می‌شود', async () => {
+  const aiKey = await import('../lib/teacher/aiKey');
+  const groq = await import('../lib/teacher/groqKey');
+  const kh = await import('../lib/teacher/keyHealth');
+  const { askGeminiWithKeys, askGroqWithKeys } = await import('../lib/teacher/aiRemote');
+  const g1 = 'AIzaPERSONAAAA';
+  const g2 = 'AIzaPERSONBBBB';
+  const q1 = 'gsk_person_AAAA';
+  const q2 = 'gsk_person_BBBB';
+  const s1 = 'ccccccccccccccccccccccccccccAAAA';
+  const s2 = 'ddddddddddddddddddddddddddddBBBB';
+  const origFetch = (globalThis as any).fetch;
+  aiKey.clearGeminiKey();
+  aiKey.clearGeminiModel();
+  groq.clearGroqKeys();
+  aiKey.resetExtraKeyStates();
+  aiKey.removeExtraKey('sambanova', s1);
+  aiKey.removeExtraKey('sambanova', s2);
+  aiKey.addGeminiKey(g1);
+  aiKey.addGeminiKey(g2);
+  groq.addGroqKey(q1);
+  groq.addGroqKey(q2);
+  assert.ok(aiKey.addExtraKey('sambanova', s1), 'افزودن کلید اول SambaNova');
+  assert.ok(aiKey.addExtraKey('sambanova', s2), 'افزودن کلید دوم SambaNova');
+  assert.deepEqual(
+    aiKey.extraKeyEntries(),
+    [{ p: 'sambanova', k: s1 }, { p: 'sambanova', k: s2 }],
+    'هر دو کلید سالم SambaNova باید برای چرخش در یک درخواست فرستاده شوند',
+  );
+  try {
+    (globalThis as any).fetch = async (u: any, init: any) => {
+      const url = String(u);
+      if (url.includes('generativelanguage')) {
+        if (url.includes('pageSize')) {
+          return new Response(JSON.stringify({ models: [{ name: 'models/gemini-flash-lite-latest' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        const key = String(init?.headers?.['x-goog-api-key'] || '');
+        if (key === g1) return new Response('bad key', { status: 401 });
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'پاسخ Gemini' }] } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (url.includes('api.groq.com')) {
+        const auth = String(init?.headers?.Authorization || '');
+        if (auth.includes(q1)) return new Response('limit', { status: 429, headers: { 'Retry-After': '45' } });
+        return new Response(JSON.stringify({ choices: [{ message: { content: 'پاسخ Groq' } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response('bad', { status: 404 });
+    };
+
+    // سرور: کلید اول Gemini نامعتبر ← کلید دوم پاسخ می‌دهد و گزارش سلامت برمی‌گردد
+    const gr = await askGeminiWithKeys([{ role: 'user', content: 'سلام' }], [g1, g2]);
+    assert.ok(gr.ok, `کلید سالم Gemini باید پاسخ دهد: ${gr.ok ? '' : gr.message}`);
+    assert.deepEqual(gr.keyHealth, [{ provider: 'gemini', tail: aiKey.keyTail(g1), status: 'bad' }], 'گزارش سلامت Gemini');
+
+    // سرور: کلید اول Groq سهمیه‌تمام ← کلید دوم پاسخ می‌دهد و زمان انتظار گزارش می‌شود
+    const qr = await askGroqWithKeys([{ role: 'user', content: 'سلام' }], [q1, q2]);
+    assert.ok(qr.ok, `کلید سالم Groq باید پاسخ دهد: ${qr.ok ? '' : qr.message}`);
+    assert.deepEqual(qr.keyHealth, [{ provider: 'groq', tail: aiKey.keyTail(q1), status: 'limit', retryAfterSec: 45 }], 'گزارش سلامت Groq');
+
+    // کلاینت: اعمال گزارش روی کلیدهای همین دستگاه
+    const n = kh.applyKeyHealth([
+      { provider: 'gemini', tail: aiKey.keyTail(g1), status: 'bad' },
+      { provider: 'groq', tail: aiKey.keyTail(q1), status: 'limit', retryAfterSec: 60 },
+      { provider: 'extra', id: 'sambanova', tail: aiKey.keyTail(s1), status: 'limit', retryAfterSec: 60 },
+      { provider: 'gemini', tail: '…ZZZZ', status: 'bad' },
+    ]);
+    assert.equal(n, 3, 'فقط کلیدهای موجود باید به‌روز شوند');
+    assert.equal(aiKey.activeGeminiKey(), g2, 'کلید سالم بعدی Gemini باید فعال شود');
+    assert.equal(groq.activeGroqKey(), q2, 'کلید سالم بعدی Groq باید فعال شود');
+    assert.equal(aiKey.extraKeyState('sambanova', s1).status, 'limit');
+    assert.deepEqual(aiKey.extraKeyPools(), { sambanova: s2 }, 'کلید سالم بعدی SambaNova باید فرستاده شود');
+    assert.deepEqual(aiKey.extraKeyEntries(), [{ p: 'sambanova', k: s2 }], 'فقط کلید سالم SambaNova فرستاده شود');
+
+    // گزارش سلامت: شمارش فعال / سهمیه‌پر / نامعتبر
+    const rep = kh.keyHealthSummary();
+    assert.equal(rep.total, 6, 'شش کلید شخصی');
+    assert.equal(rep.ok, 3, 'سه کلید فعال');
+    assert.equal(rep.limit, 2, 'دو کلید سهمیه‌پر');
+    assert.equal(rep.bad, 1, 'یک کلید نامعتبر');
+
+    // شارژ مجدد، کلیدهای افزوده را هم به چرخه برمی‌گرداند
+    aiKey.resetExtraKeyStates();
+    assert.equal(aiKey.extraKeyState('sambanova', s1).status, 'ok', 'شارژ مجدد وضعیت کلیدهای افزوده را پاک کند');
+  } finally {
+    (globalThis as any).fetch = origFetch;
+    aiKey.clearGeminiKey();
+    aiKey.clearGeminiModel();
+    groq.clearGroqKeys();
+    aiKey.removeExtraKey('sambanova', s1);
+    aiKey.removeExtraKey('sambanova', s2);
+    aiKey.resetExtraKeyStates();
+  }
 });
 
 void (async () => {
