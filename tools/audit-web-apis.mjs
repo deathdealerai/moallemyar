@@ -40,7 +40,8 @@ for (const f of files) {
   const lines = src.split('\n');
   const fileGuarded = /Platform\.OS\s*[!=]==\s*'web'|IS_WEB|isWeb|typeof\s+window\s*===\s*'undefined'/.test(src);
   lines.forEach((line, i) => {
-    if (/^\s*(\*|\/\/)/.test(line)) return;
+    // خطوط توضیحی (// ، /* و ادامهٔ بلوک *) کد نیستند و نباید هشدار بدهند"
+    if (/^\s*(\*|\/\*|\/\/)/.test(line)) return;
     for (const [name, re] of RISKY) {
       if (re.test(line)) {
         // نگهبان معتبر: شرط پلتفرم/typeof در همان فایل یا خط، یا دسترسی اختیاری
