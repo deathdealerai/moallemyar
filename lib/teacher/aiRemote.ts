@@ -763,7 +763,7 @@ export async function askOpenAIStyle(
         return {
           ok: false,
           code: 'limit',
-          message: `${provider.label}: اعتبار یا روش پرداخت حساب تنظیم نشده است.`,
+          message: `${provider.label}: اعتبار یا روش پرداخت حساب تنظیم نشده است. در پنل ${provider.label} روش پرداخت را اضافه کن یا این کلید را حذف کن.`,
         };
       }
       if (res.status === 429) {

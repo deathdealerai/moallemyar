@@ -1486,6 +1486,11 @@ export function AiAssistant() {
           )}
           {extraSel && (
             <>
+              {EXTRA_PROVIDERS.find((p) => p.id === extraSel)?.keyHint ? (
+                <T size={11} color={theme.warning} style={{ textAlign: 'right', lineHeight: 19 }}>
+                  {EXTRA_PROVIDERS.find((p) => p.id === extraSel)!.keyHint}
+                </T>
+              ) : null}
               {getExtraKeys(extraSel).map((k) => {
                 const st = keyStatusFa(extraKeyState(extraSel, k));
                 return (

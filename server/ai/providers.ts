@@ -15,7 +15,8 @@ export type { ExtraProvider, ExtraProviderId };
 /** کلیدهای پلتفرم یک ارائه‌دهندهٔ افزوده از env سرور (اختیاری؛ خالی = فقط کلید شخصی معلم) */
 export function envExtraKeys(id: ExtraProviderId): string[] {
   const prov = extraProvider(id);
-  if (!prov) return [];
+  // فقط-کلید-شخصی (مثل SambaNova): هرگز کلید پلتفرم از env خوانده نمی‌شود
+  if (!prov || prov.keyOnly || !prov.env) return [];
   let raw = '';
   try {
     const v = process.env[prov.env];

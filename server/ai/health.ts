@@ -25,7 +25,8 @@ export function engineStatus(): EngineStatus {
     gemini: present('GEMINI_API_KEYS'),
     groq: present('GROQ_API_KEYS'),
   };
-  for (const p of EXTRA_PROVIDERS) list[p.id] = present(p.env);
+  // فقط-کلید-شخصی‌ها (keyOnly) هیچ‌وقت پلهٔ پلتفرم نیستند؛ همیشه false
+  for (const p of EXTRA_PROVIDERS) list[p.id] = !p.keyOnly && !!p.env && present(p.env);
   list.keyless = true; // موتور بدون کلید همیشه در دسترس است (وابسته به شبکه)
   return list;
 }

@@ -2024,10 +2024,12 @@ test('Requesty: مسیریاب رایگان با شناسه‌های بررسی�
 
 test('وضعیت موتورها: فقط آماده/نیست، بدون افشای کلید', async () => {
   const { engineStatus } = await import('../server/ai/health');
+  (process as any).env.DEEPSEEK_API_KEYS = 'sk-deepseektest0000000000000000';
   (process as any).env.SAMBANOVA_API_KEY = 'cae1708d-aaaa-bbbb-cccc-ddddeeeeffff';
   try {
     const st = engineStatus();
-    assert.equal(st.sambanova, true, 'SambaNova باید آماده گزارش شود');
+    assert.equal(st.deepseek, true, 'ارائه‌دهندهٔ دارای env باید آماده گزارش شود');
+    assert.equal(st.sambanova, false, 'SambaNova فقط-کلید-شخصی است و نباید پلهٔ پلتفرم گزارش شود');
     assert.equal(st.keyless, true);
     for (const [name, v] of Object.entries(st)) {
       assert.equal(typeof v, 'boolean', `مقدار ${name} باید بولی باشد، نه کلید`);
@@ -2035,22 +2037,25 @@ test('وضعیت موتورها: فقط آماده/نیست، بدون افشا�
     const json = JSON.stringify(st);
     assert.ok(!json.includes('cae1708d'), 'هیچ بخشی از کلید نباید در پاسخ باشد');
   } finally {
+    delete (process as any).env.DEEPSEEK_API_KEYS;
     delete (process as any).env.SAMBANOVA_API_KEY;
   }
-  assert.equal(engineStatus().sambanova, false, 'بدون env باید «نیست» گزارش شود');
+  assert.equal(engineStatus().deepseek, false, 'بدون env باید «نیست» گزارش شود');
 });
 
-test('SambaNova: کلید env، دامنهٔ API، و پیام صادقانهٔ «روش پرداخت» (402)', async () => {
+test('SambaNova فقط-کلید-شخصی: env پلتفرم خوانده نمی‌شود و پیام صادقانهٔ «روش پرداخت» (402)', async () => {
   const sn = EXTRA_PROVIDERS.find((p) => p.id === 'sambanova');
   assert.ok(sn, 'ارائه‌دهندهٔ SambaNova در فهرست نیست');
-  assert.equal(sn!.env, 'SAMBANOVA_API_KEY');
+  assert.equal(sn!.keyOnly, true, 'SambaNova باید فقط-کلید-شخصی باشد');
+  assert.equal(sn!.env, '', 'SambaNova نباید env پلتفرم داشته باشد');
+  assert.ok(String(sn!.keyHint || '').includes('پرداخت'), 'راهنمای روش پرداخت SambaNova نیست');
   assert.ok(sn!.models.length >= 2, 'مدل‌های SambaNova کم است');
 
-  // کلید فقط از env سرور خوانده می‌شود (به کاربر نمایش داده نمی‌شود)
+  // کلید پلتفرم env برای SambaNova هرگز خوانده نمی‌شود (حساب پلتفرم روش پرداخت ندارد)
   (process as any).env.SAMBANOVA_API_KEY = 'cae1708d-test-0000-1111-222233334444';
   try {
     const { envExtraKeys } = await import('../server/ai/providers');
-    assert.equal(envExtraKeys('sambanova').length, 1, 'کلید SambaNova از env خوانده نشد');
+    assert.deepEqual(envExtraKeys('sambanova'), [], 'کلید env نباید برای SambaNova خوانده شود');
   } finally {
     delete (process as any).env.SAMBANOVA_API_KEY;
   }
@@ -4498,24 +4503,26 @@ test('زنجیرهٔ رایگان: Cloudflare و OpenRouter — دادهٔ مش�
   assert.ok(!/api\.cloudflare\.com|openrouter\.ai|generativelanguage/.test(clientSrc), 'کلاینت نباید دامنهٔ خارجی داشته باشد');
 });
 
-test('SambaNova Cloud: ارائه‌دهندهٔ رایگان سازگار با OpenAI بعد از Gemini/Groq در زنجیره', async () => {
+test('SambaNova فقط-کلید-شخصی: در زنجیرهٔ پلتفرم نیست، ولی با کلید شخصی معلم کار می‌کند', async () => {
   const { EXTRA_PROVIDERS, extraProvider, envExtraKeys } = await import('../server/ai/providers');
   const sp = extraProvider('sambanova');
   assert.ok(sp, 'SambaNova در فهرست ارائه‌دهنده‌ها نیست');
-  assert.equal(sp!.env, 'SAMBANOVA_API_KEY', 'نام متغیر محیطی SambaNova');
-  assert.equal(sp!.models[0], 'gpt-oss-120b', 'مدل رایگان اول SambaNova');
-  assert.ok(sp!.models.includes('gemma-4-31B-it'), 'مدل رایگان دوم SambaNova');
+  assert.equal(sp!.keyOnly, true, 'SambaNova باید فقط-کلید-شخصی باشد');
+  assert.equal(sp!.env, '', 'SambaNova نباید env پلتفرم داشته باشد');
+  assert.equal(sp!.models[0], 'gpt-oss-120b', 'مدل اول SambaNova');
+  assert.ok(sp!.models.includes('gemma-4-31B-it'), 'مدل دوم SambaNova');
+  // حضورش در فهرست پنل کلیدهای شخصی حفظ می‌شود
   const ids = EXTRA_PROVIDERS.map((p) => p.id);
-  assert.ok(ids.indexOf('sambanova') < ids.indexOf('openai'), 'SambaNova رایگان باید مقدم بر ارائه‌دهنده‌های پولی باشد');
+  assert.ok(ids.includes('sambanova'), 'SambaNova باید در فهرست کلیدهای شخصی بماند');
 
   // پایهٔ API فقط سمت سرور و سازگار با OpenAI
   const { extraBase, askTeacherAI } = await import('../lib/teacher/aiRemote');
   assert.equal(extraBase('sambanova'), 'https://api.sambanova.ai/v1');
 
-  // کلید پلتفرم از env سرور
+  // env پلتفرم برای SambaNova خوانده نمی‌شود
   (process as any).env.SAMBANOVA_API_KEY = '456789abcdef0123456789abcdef0123';
   try {
-    assert.deepEqual(envExtraKeys('sambanova'), ['456789abcdef0123456789abcdef0123'], 'کلید SambaNova از env خوانده نشد');
+    assert.deepEqual(envExtraKeys('sambanova'), [], 'کلید env نباید برای SambaNova خوانده شود');
   } finally {
     delete (process as any).env.SAMBANOVA_API_KEY;
   }
@@ -4555,7 +4562,7 @@ test('SambaNova Cloud: ارائه‌دهندهٔ رایگان سازگار با 
     (globalThis as any).fetch = origFetch;
   }
 
-  // runChat: کلید پلتفرم env بدون extraKeys از کلاینت هم وارد زنجیره می‌شود
+  // runChat: کلید env پلتفرم SambaNova (فقط-کلید-شخصی) نباید بدون کلید شخصی وارد زنجیره شود
   const { runChat } = await import('../server/ai/orchestrator');
   const { validateChatRequest } = await import('../server/ai/validate');
   const { resetKeysFeedCache } = await import('../server/ai/keys');
@@ -4567,22 +4574,26 @@ test('SambaNova Cloud: ارائه‌دهندهٔ رایگان سازگار با 
     delete (process as any).env.GROQ_API_KEYS;
     delete (process as any).env.OPENROUTER_API_KEY;
     delete (process as any).env.OPENAI_API_KEYS;
+    delete (process as any).env.DEEPSEEK_API_KEYS;
+    delete (process as any).env.MISTRAL_API_KEYS;
+    delete (process as any).env.REQUESTY_API_KEY;
+    delete (process as any).env.CLOUDFLARE_API_TOKEN;
     (process as any).env.SAMBANOVA_API_KEY = '456789abcdef0123456789abcdef0123';
     resetKeysFeedCache();
     (globalThis as any).fetch = async (u: any, init: any) => {
       const label = `${String(u)} ${JSON.stringify(init?.headers || {})}`;
       urls2.push(label);
       if (String(u).includes('keys.json')) return new Response('bad', { status: 500 });
-      const sse = 'data: {"choices":[{"delta":{"content":"پاسخ پلتفرم"}}]}\n\ndata: [DONE]\n\n';
+      const sse = 'data: {"choices":[{"delta":{"content":"پاسخ بدون کلید"}}]}\n\ndata: [DONE]\n\n';
       return new Response(sse, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     };
     const input = validateChatRequest({ turns: [{ role: 'user', content: 'سلام' }] });
     assert.ok(input.ok);
     if (!input.ok) return;
     await runChat(input.value, (ev) => events.push(ev as any));
-    assert.ok(urls2.some((u) => u.includes('api.sambanova.ai') && u.includes('456789abcdef0123456789abcdef0123')), 'کلید env سرور باید در runChat به SambaNova وصل شود');
+    assert.ok(!urls2.some((u) => u.includes('api.sambanova.ai')), 'کلید env پلتفرم SambaNova نباید وارد زنجیره شود');
     assert.equal(events[events.length - 1]?.t, 'done', 'باید پاسخ کامل بیاید');
-    assert.equal(events[events.length - 1]?.engine, 'sambanova', 'engine باید sambanova باشد');
+    assert.equal(events[events.length - 1]?.engine, 'pollinations', 'بدون کلید شخصی باید از موتور بدون کلید پاسخ بیاید');
   } finally {
     (globalThis as any).fetch = origFetch2;
     delete (process as any).env.SAMBANOVA_API_KEY;
@@ -4896,10 +4907,11 @@ test('چرخش خودکار کلیدهای افزوده: کلید نامعتبر
     const { resetKeysFeedCache } = await import('../server/ai/keys');
     const uKey = 'uuuuuuuuuuuuuuuuuuuuuuuuuuuuUUUU';
     const pKey = 'ppppppppppppppppppppppppppppPPPP';
-    (process as any).env.SAMBANOVA_API_KEY = pKey;
+    (process as any).env.OPENAI_API_KEYS = pKey;
     resetKeysFeedCache();
     try {
       (globalThis as any).fetch = async (u: any) => {
+        if (String(u).includes('api.openai.com')) return new Response('bad key', { status: 401 });
         if (String(u).includes('api.sambanova.ai')) return new Response('bad key', { status: 401 });
         return new Response('missing', { status: 404 });
       };
@@ -4915,7 +4927,7 @@ test('چرخش خودکار کلیدهای افزوده: کلید نامعتبر
         assert.ok(!h.some((x: any) => x.tail === aiKey.keyTail(pKey)), 'کلید پلتفرم نباید در گزارش کلاینت بیاید');
       }
     } finally {
-      delete (process as any).env.SAMBANOVA_API_KEY;
+      delete (process as any).env.OPENAI_API_KEYS;
       resetKeysFeedCache();
     }
   } finally {

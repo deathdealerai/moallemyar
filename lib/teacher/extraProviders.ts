@@ -8,8 +8,9 @@
  *  • فید moallemyar-keys فقط برای Gemini/Groq است
  * این ماژول فقط داده است (بدون fetch و بدون دامنهٔ خارجی در زمان اجرا).
  *
- * ترتیب = ترتیب زنجیره: رایگانها (Cloudflare ← SambaNova ← OpenRouter) مقدم‌اند تا
+ * ترتیب = ترتیب زنجیره: رایگانها (Cloudflare ← Requesty ← OpenRouter) مقدم‌اند تا
  * بدون هزینه پاسخ دهند؛ پولیها فقط اگر کلیدشان در env سرور باشد در نوبت بعدی‌اند.
+ * SambaNova فقط-کلید-شخصی است (keyOnly) و در زنجیرهٔ پلتفرم خودکار صدا زده نمی‌شود.
  */
 export type ExtraProviderId = 'cloudflare' | 'sambanova' | 'openrouter' | 'requesty' | 'openai' | 'deepseek' | 'mistral';
 
@@ -18,6 +19,10 @@ export type ExtraProvider = {
   label: string;
   /** نام env سرور برای کلیدهای پلتفرم (اختیاری) */
   env: string;
+  /** فقط با کلید شخصی معلم کار می‌کند؛ کلید env سرور نادیده گرفته می‌شود */
+  keyOnly?: boolean;
+  /** توضیح کوتاه شرط استفاده که در پنل کلیدها نشان داده می‌شود */
+  keyHint?: string;
   /** ترتیب ترجیح مدل‌ها */
   models: string[];
 };
@@ -36,11 +41,14 @@ export const EXTRA_PROVIDERS: ExtraProvider[] = [
   {
     id: 'sambanova',
     label: 'SambaNova',
-    // پلن رایگان SambaNova Cloud (سازگار با OpenAI). شناسه‌ها با /v1/models همین
-    // کلید بررسی شد (۱ دی ۱۴۰۵): gpt-oss-120b ← gemma-4-31B-it ← GLM-5.3 ←
-    // MiniMax-M3.1-Flash. توجه: تا وقتی روش پرداخت حساب تنظیم نشود، سرویس
-    // HTTP 402 می‌دهد و زنجیره در چند صدم ثانیه از آن می‌گذرد.
-    env: 'SAMBANOVA_API_KEY',
+    // فقط با کلید شخصی معلم (keyOnly): حساب پلتفرم روش پرداخت ندارد و HTTP 402
+    // (PAYMENT_METHOD_REQUIRED) می‌دهد (۱ دی ۱۴۰۵). پس زنجیرهٔ سرور هرگز
+    // خودبه‌خود SambaNova را صدا نمی‌زند؛ فقط اگر معلم کلید حساب خودش را که روش
+    // پرداخت دارد در پنل کلیدها بگذارد امتحان می‌شود. شناسه‌ها با /v1/models
+    // بررسی شدند: gpt-oss-120b ← gemma-4-31B-it ← GLM-5.3 ← MiniMax-M3.1-Flash.
+    env: '',
+    keyOnly: true,
+    keyHint: 'SambaNova فقط با کلید شخصی کار می‌کند و حساب آن باید روش پرداخت داشته باشد؛ وگرنه سرویس خطای ۴۰۲ می‌دهد.',
     models: ['gpt-oss-120b', 'gemma-4-31B-it', 'GLM-5.3', 'MiniMax-M3.1-Flash'],
   },
   {
