@@ -335,3 +335,24 @@ Usage Analytics می‌توان مصرف هر کلید را جدا دید.
 | چت واقعی | ✅ `gemini-flash-lite-latest` · `keyTail …C-WQ` · **۸۶۴ms** · پاسخ فارسی سالم |
 | استخر Groq | `platformKeys('groq')` → **۲ کلید** (`…aUknrC` · `…Nh6CIW`) |
 | تست‌ها | **۲۴۶/۲۴۶** |
+
+---
+
+## بخش ۱۶: کلید پنجم Gemini — حساب جدید
+
+کلید دریافتی از **حساب Gemini دیگر** (`AQ.Ab8RN6K_…Kwnggg`) با همان روش همیشگی بررسی شد:
+
+| بررسی | نتیجه |
+|---|---|
+| اعتبار کلید (`GET /v1beta/models`) | ✅ ۲۰۰ · **۵۰ مدل** · پاسخ در ۰٫۰۸s |
+| پاسخ واقعی مستقیم (`generateContent`) | ✅ «گوش دادن فعال مهم است زیرا…» فارسی سالم |
+| از مسیر زنجیرهٔ خود برنامه (`askTeacherAI`) | ✅ `gemini` · `gemini-flash-lite-latest` · `keyTail …Kwnggg` · **۲٫۸s** |
+| در `GEMINI_API_KEYS` ورسل | ✅ ۵ کلید با کاما (id `EqUJyktJMd88GsoI`، نوع `encrypted`، هر سه محیط) |
+| استخر پس از استقرار | `platformKeys('gemini')` → **۵ کلید**: `…TdC-WQ` · `…UG10YQ` · `…4LcrcQ` · `…D1O-iw` · `…Kwnggg` |
+
+**پایش تولید (۱۴ دسامبر ۲۰۲۶):** `GET /api/ai/chat` → `gemini, groq, cloudflare, requesty, openai, deepseek, mistral, keyless: true`
+· چت واقعی → `gemini-flash-lite-latest` · `keyTail …C-WQ` · **۳٬۴۶۱ms** · پاسخ فارسی سالم · تست **۲۴۶/۲۴۶**.
+
+**نکتهٔ سهمیه (چون حساب جدید است):** طبق مستندات Google، سهمیهٔ رایگان Gemini به‌ازای **پروژه** است.
+این کلید پیشوند متفاوتی از چهار کلید قبلی دارد (`AQ.Ab8RN6K_` در برابر `AQ.Ab8RN6K`/`AQ.Ab8RN6L`)،
+پس احتمالاً **پروژهٔ جدا** با سهمیهٔ مستقل است — چیزی که کلید دوم/سوم/چهارم نداشتند.
