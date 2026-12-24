@@ -1927,6 +1927,22 @@ test('ارائه‌دهنده‌های افزوده: شناسهٔ مدل‌ها 
   assert.ok(or.models.some((m) => m.endsWith(':free')), 'مدل رایگان OpenRouter لازم است');
 });
 
+test('Requesty: مسیریاب رایگان با شناسه‌های بررسی‌شده و سرصفحه‌های ردیابی', async () => {
+  const rq = EXTRA_PROVIDERS.find((p) => p.id === 'requesty');
+  assert.ok(rq, 'Requesty در فهرست ارائه‌دهنده‌ها نیست');
+  assert.equal(rq!.env, 'REQUESTY_API_KEY');
+  // شناسه‌ها با /v1/models خودِ Requesty بررسی شدند (قیمت صفر)
+  assert.ok(rq!.models.includes('google/gemma-4-31b-it'), 'مدل رایگان اصلی Requesty نیست');
+  assert.ok(rq!.models.length >= 2, 'مدل‌های Requesty کم است');
+
+  const { extraBase } = await import('../lib/teacher/aiRemote');
+  assert.equal(extraBase('requesty'), 'https://router.requesty.ai/v1');
+
+  // سرصفحه‌های ردیابی (HTTP-Referer / X-Title) باید برای هر دو مسیریاب فرستاده شوند
+  const src = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
+  assert.ok(/provider\.id === 'openrouter' \|\| provider\.id === 'requesty'/.test(src), 'سرصفحه‌های ردیابی Requesty تنظیم نشده');
+});
+
 test('وضعیت موتورها: فقط آماده/نیست، بدون افشای کلید', async () => {
   const { engineStatus } = await import('../server/ai/health');
   (process as any).env.SAMBANOVA_API_KEY = 'cae1708d-aaaa-bbbb-cccc-ddddeeeeffff';
@@ -4387,7 +4403,7 @@ test('زنجیرهٔ رایگان: Cloudflare و OpenRouter — دادهٔ مش�
   const remote = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
   assert.ok(remote.includes('CLOUDFLARE_ACCOUNT_ID'), 'حساب Cloudflare باید از env سرور بیاید');
   const errSrc = readFileSync('lib/teacher/aiErrors.ts', 'utf8');
-  for (const engine of ["cloudflare", "sambanova", "openrouter", "openai", "deepseek", "mistral"]) {
+  for (const engine of ["cloudflare", "sambanova", "openrouter", "requesty", "openai", "deepseek", "mistral"]) {
     assert.ok(errSrc.includes(`'${engine}'`), `EngineName شامل ${engine} نیست`);
   }
   // حساب Cloudflare در ماژول مشترک است (چت، تصویر و پلهٔ یدکی از یک جا)

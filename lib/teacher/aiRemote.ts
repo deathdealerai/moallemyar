@@ -686,6 +686,7 @@ export async function askGroqWithKeys(
 const EXTRA_BASES: Record<string, string> = {
   sambanova: 'https://api.sambanova.ai/v1',
   openrouter: 'https://openrouter.ai/api/v1',
+  requesty: 'https://router.requesty.ai/v1',
   openai: 'https://api.openai.com/v1',
   deepseek: 'https://api.deepseek.com/v1',
   mistral: 'https://api.mistral.ai/v1',
@@ -731,7 +732,7 @@ export async function askOpenAIStyle(
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey}`,
-          ...(provider.id === 'openrouter'
+          ...(provider.id === 'openrouter' || provider.id === 'requesty'
             ? { 'HTTP-Referer': 'https://moallemyar-three.vercel.app', 'X-Title': 'Moallemyar' }
             : {}),
         },

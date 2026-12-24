@@ -11,7 +11,7 @@
  * ترتیب = ترتیب زنجیره: رایگانها (Cloudflare ← SambaNova ← OpenRouter) مقدم‌اند تا
  * بدون هزینه پاسخ دهند؛ پولیها فقط اگر کلیدشان در env سرور باشد در نوبت بعدی‌اند.
  */
-export type ExtraProviderId = 'cloudflare' | 'sambanova' | 'openrouter' | 'openai' | 'deepseek' | 'mistral';
+export type ExtraProviderId = 'cloudflare' | 'sambanova' | 'openrouter' | 'requesty' | 'openai' | 'deepseek' | 'mistral';
 
 export type ExtraProvider = {
   id: ExtraProviderId;
@@ -57,6 +57,20 @@ export const EXTRA_PROVIDERS: ExtraProvider[] = [
       'nvidia/nemotron-3.5-super-vl:free',
       'google/gemma-4-26b-a4b-it:free',
       'nvidia/nemotron-3.5-lightning:free',
+    ],
+  },
+  {
+    id: 'requesty',
+    label: 'Requesty',
+    env: 'REQUESTY_API_KEY',
+    // مسیریاب سازگار با OpenAI. سهمیهٔ رایگان (بررسی ۱ دی ۱۴۰۵):
+    // ۲۰ درخواست در دقیقه و ۲۰۰ در روز، مشترک بین همهٔ مدل‌های رایگان، بدون کارت.
+    // چهار مدل با قیمت صفر در /v1/models همین امروز دیده شد؛ ترتیب: فارسی‌پسند و سریع اول.
+    models: [
+      'google/gemma-4-31b-it',
+      'nvidia/nemotron-3.5-lightning-30b-a3b',
+      'nvidia/nemotron-3-ultra-550b-a55b',
+      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
     ],
   },
   {

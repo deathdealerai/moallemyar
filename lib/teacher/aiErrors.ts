@@ -18,7 +18,7 @@ export type RemoteErr = {
 };
 export type RemoteResult = RemoteOk | RemoteErr;
 /** موتورهای اصلی + ارائه‌دهندههای افزوده (رایگان: Cloudflare/OpenRouter — پولی: OpenAI/DeepSeek/Mistral) */
-export type EngineName = 'gemini' | 'groq' | 'pollinations' | 'cloudflare' | 'sambanova' | 'openrouter' | 'openai' | 'deepseek' | 'mistral';
+export type EngineName = 'gemini' | 'groq' | 'pollinations' | 'cloudflare' | 'sambanova' | 'openrouter' | 'requesty' | 'openai' | 'deepseek' | 'mistral';
 export type ChatTurn = { role: 'system' | 'user' | 'assistant'; content: string };
 
 export function remoteErrorFa(code: RemoteErr['code'], retryAfterSec?: number): string {
