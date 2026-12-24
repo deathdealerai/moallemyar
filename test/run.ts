@@ -1944,6 +1944,9 @@ test('سه کلید Requesty: کلید سهمیه‌خورده کنار گذاش
   const orig = (globalThis as any).fetch;
   const hits: string[] = [];
   (globalThis as any).fetch = async (_url: string, init: any) => {
+    // چیدمان تازهٔ زنجیره: پلهٔ رایگانِ بدون کلید پیش از Requesty می‌آید؛
+    // موضوع این تست چرخش کلیدهای Requesty است، پس آن پله را شکست‌خورده می‌کنیم.
+    if (/pollinations|api\.cloudflare\.com/.test(String(_url))) return new Response('no', { status: 503 });
     const auth = String((init?.headers?.Authorization || init?.headers?.authorization) ?? '');
     hits.push(auth.slice(-6));
     if (auth.endsWith('AAAAAA')) {
@@ -4214,6 +4217,7 @@ test('هوش‌های دیگر: زنجیرهٔ موتور — کلید افزو�
   try {
     (globalThis as any).fetch = async (u: any) => {
       urls.push(String(u));
+      if (/pollinations|api\.cloudflare\.com/.test(String(u))) return new Response('no', { status: 503 });
       const sse = 'data: {"choices":[{"delta":{"content":"پاسخ OpenAI"}}]}\n\ndata: [DONE]\n\n';
       return new Response(sse, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     };
@@ -4229,7 +4233,7 @@ test('هوش‌های دیگر: زنجیرهٔ موتور — کلید افزو�
       assert.ok(res.text.includes('OpenAI'), 'متن پاسخ باید برسد');
     }
     assert.ok(urls.some((u) => u.includes('api.openai.com')), 'باید به OpenAI وصل شود');
-    assert.ok(!urls.some((u) => u.includes('pollinations')), 'با موفقیت افزوده نباید به موتور بدون کلید برود');
+    assert.ok(urls.some((u) => u.includes('pollinations')), 'پلهٔ بدون کلید باید پیش از افزودهٔ کلیددار امتحان شود');
   } finally {
     (globalThis as any).fetch = origFetch;
   }
@@ -4293,6 +4297,7 @@ test('هوش‌های دیگر: کلید پلتفرم env سرور در runChat 
       const label = `${String(u)} ${JSON.stringify(init?.headers || {})}`;
       urls.push(label);
       if (label.includes('keys.json')) return new Response('bad', { status: 500 }); // فید در دسترس نیست → خالی
+      if (/pollinations|api\.cloudflare\.com/.test(label)) return new Response('no', { status: 500 }); // پلهٔ بدون کلید اینجا شکست می‌خورد
       if (label.includes('api.openai.com') && label.includes('sk-user')) return new Response('bad key', { status: 401 });
       return sse(label.includes('deepseek') ? 'پاسخ DeepSeek' : label.includes('openai') ? 'پاسخ OpenAI' : 'پاسخ کلید ندارد');
     };
@@ -4303,7 +4308,8 @@ test('هوش‌های دیگر: کلید پلتفرم env سرور در runChat 
     if (!plain.ok) return;
     await runChat(plain.value, (ev) => events.push(ev as any));
     assert.ok(urls.some((u) => u.includes('api.openai.com')), 'کلید env سرور باید وارد زنجیره شود');
-    const firstReal = urls.find((u) => !u.includes('keys.json')); // اولین درخواست واقعی مدل (فید کلیدها جدا است)
+    // اولین درخواست واقعی مدل (فید کلیدها و پلهٔ بدون کلید جدا هستند)
+    const firstReal = urls.find((u) => !u.includes('keys.json') && !/pollinations|api\.cloudflare\.com/.test(u));
     assert.ok(
       firstReal?.includes('api.openai.com') && firstReal.includes('sk-platformAAAAAAAAAAAAAAAA'),
       `OpenAI (platform) باید اولین تلاش مدل باشد: ${firstReal?.slice(0, 140)}`,
@@ -4541,6 +4547,7 @@ test('SambaNova فقط-کلید-شخصی: در زنجیرهٔ پلتفرم نی�
     (globalThis as any).fetch = async (u: any) => {
       const url = String(u);
       urls.push(url);
+      if (/pollinations|api\.cloudflare\.com/.test(url)) return new Response('no', { status: 503 });
       if (url.includes('generativelanguage') || url.includes('api.groq.com')) return new Response('limit', { status: 429 });
       const sse = 'data: {"choices":[{"delta":{"content":"پاسخ SambaNova"}}]}\n\ndata: [DONE]\n\n';
       return new Response(sse, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
@@ -4557,7 +4564,7 @@ test('SambaNova فقط-کلید-شخصی: در زنجیرهٔ پلتفرم نی�
       assert.ok(res.text.includes('SambaNova'), 'متن پاسخ باید برسد');
     }
     assert.ok(urls.some((u) => u.includes('api.sambanova.ai/v1/chat/completions')), 'باید به SambaNova وصل شود');
-    assert.ok(!urls.some((u) => u.includes('pollinations')), 'با موفقیت SambaNova نباید به موتور بدون کلید برود');
+    assert.ok(urls.some((u) => u.includes('pollinations')), 'پلهٔ بدون کلید باید پیش از ارائه‌دهندهٔ کند/پولی امتحان شود');
   } finally {
     (globalThis as any).fetch = origFetch;
   }
@@ -4835,6 +4842,7 @@ test('چرخش خودکار کلیدهای افزوده: کلید نامعتبر
     let calls: string[] = [];
     let mode: 'bad' | 'limit' = 'bad';
     (globalThis as any).fetch = async (_u: any, init: any) => {
+      if (/pollinations|api\.cloudflare\.com/.test(String(_u))) return new Response('no', { status: 503 });
       const auth = String(init?.headers?.Authorization || init?.headers?.authorization || '');
       const who = auth.includes(k1) ? k1 : auth.includes(k2) ? k2 : 'none';
       calls.push(who);
@@ -5026,6 +5034,68 @@ test('پایش سلامت کلیدها: گزارش سرور روی کلیدها�
     aiKey.removeExtraKey('sambanova', s1);
     aiKey.removeExtraKey('sambanova', s2);
     aiKey.resetExtraKeyStates();
+  }
+});
+
+test('ترتیب زنجیره: ۱) رایگان‌بودن ۲) سرعت — پلهٔ بدون کلید پیش از رایگان‌های کند و پولی‌ها', async () => {
+  const { EXTRA_PROVIDERS } = await import('../server/ai/providers');
+  const { askTeacherAI } = await import('../lib/teacher/aiRemote');
+
+  // ۱) دادهٔ ترتیب: همهٔ رایگان‌ها قبل از همهٔ پولی‌ها
+  const FREE = new Set(['cloudflare', 'openrouter', 'requesty', 'sambanova']);
+  const ids = EXTRA_PROVIDERS.map((p) => p.id);
+  const lastFree = Math.max(...ids.map((id, i) => (FREE.has(id) ? i : -1)));
+  const firstPaid = Math.min(...ids.map((id, i) => (FREE.has(id) ? ids.length : i)));
+  assert.ok(lastFree < firstPaid, `رایگان‌ها باید قبل از پولی‌ها باشند: ${ids.join(' → ')}`);
+
+  // ۲) رفتار: Gemini/Groq سهمیه‌پر ← پاسخ از پلهٔ رایگانِ سریع (بدون کلید)
+  //    و ارائه‌دهنده‌های رایگانِ کند (Cloudflare ۱۰–۱۷s / Requesty ۱۷–۳۰s) زده نمی‌شوند.
+  const origFetch = (globalThis as any).fetch;
+  const hits: string[] = [];
+  try {
+    (globalThis as any).fetch = async (u: any) => {
+      const url = String(u);
+      hits.push(url);
+      if (url.includes('generativelanguage') || url.includes('api.groq.com')) return new Response('limit', { status: 429 });
+      if (url.includes('pollinations')) {
+        return new Response(JSON.stringify({ choices: [{ message: { content: 'پاسخ رایگان سریع' } }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'پاسخ ارائه‌دهندهٔ کند' } }] }), { status: 200 });
+    };
+    const r: any = await askTeacherAI([{ role: 'user', content: 'سلام' }], {
+      apiKeys: ['AIzaTRT1234567890abcd'],
+      groqKeys: ['gsk_trt_abcdefghijklmnop'],
+      extraKeys: [
+        { p: 'requesty', k: 'rqsty-sk-ORDER-order-order-AAAAAA' } as any,
+        { p: 'openai', k: 'sk-orderpaid0123456789' } as any,
+      ],
+    });
+    assert.ok(r.ok, 'باید پاسخ بیاید');
+    assert.equal(r.engine, 'pollinations', `پلهٔ رایگانِ سریع باید پاسخ دهد، نه کند/پولی: ${r.engine}`);
+    assert.ok(!hits.some((h) => h.includes('requesty')), 'Requesty (۱۷–۳۰s) نباید زده شود');
+    assert.ok(!hits.some((h) => h.includes('api.openai.com')), 'ارائه‌دهندهٔ پولی نباید زده شود');
+
+    // ۳) استثنای صادقانه: کلید نامعتبر ← خطای کلید، و پلهٔ بدون کلید نباید بی‌صدا جواب بدهد
+    hits.length = 0;
+    (globalThis as any).fetch = async (u: any) => {
+      const url = String(u);
+      hits.push(url);
+      if (url.includes('generativelanguage') && url.includes(':generateContent') === false) {
+        // فهرست مدل‌ها باید سالم باشد تا خطای «کلید نامعتبر» از مسیر پاسخ مدل بیاید
+        return new Response(JSON.stringify({ models: [{ name: 'models/gemini-flash-lite-latest', supportedGenerationMethods: ['generateContent'] }] }), { status: 200 });
+      }
+      if (url.includes('generativelanguage')) {
+        return new Response(JSON.stringify({ error: { message: 'API key not valid' } }), { status: 400 });
+      }
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'پاسخ رایگان سریع' } }] }), { status: 200 });
+    };
+    // کلید یکتا برای این تست: کلیدهای ناشناخته در تست‌های قبلی «bad» علامت خورده‌اند و بی‌صدا رد می‌شوند
+    const bad: any = await askTeacherAI([{ role: 'user', content: 'سلام' }], { apiKeys: ['AIzaZQORDERBAD9876543210'] });
+    assert.equal(bad.ok, false, 'کلید نامعتبر نباید با fallback پنهان شود');
+    assert.equal(bad.code, 'key', 'کد خطا باید key باشد');
+    assert.ok(!hits.some((h) => h.includes('pollinations')), 'با کلید نامعتبر نباید به پلهٔ بدون کلید رفت');
+  } finally {
+    (globalThis as any).fetch = origFetch;
   }
 });
 

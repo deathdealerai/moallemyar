@@ -880,7 +880,30 @@ export async function askTeacherAI(
     opts?.onDelta?.('');
   }
 
+  // —— پلهٔ رایگان و سریعِ بدون کلید (Pollinations ← Cloudflare با توکن پلتفرم) ——
+  // قاعدهٔ ترتیب کل زنجیره: ۱) رایگان‌بودن ۲) سرعت. این پله ~۰٫۴s است، پس
+  // پیش از ارائه‌دهنده‌های رایگانِ کند (Cloudflare ۱۰–۱۷s، Requesty ۱۷–۳۰s) و
+  // پیش از همهٔ پولی‌ها می‌آید؛ نتیجه در پایان برای پیام خطای صادقانه نگه داشته می‌شود.
+  let keylessRes: Awaited<ReturnType<typeof askKeyless>> | null = null;
+  // استثنای صادقانه: اگر همهٔ موتورهای کلیددار «کلید نامعتبر» داده‌اند، پاسخ از پلهٔ
+  // بدون کلید داده نمی‌شود تا معلم بفهمد کلیدش مشکل دارد (قاعدهٔ «خطای صادقانه»).
+  if (!opts?.signal?.aborted && !keyErr) {
+    keylessRes = await askKeyless();
+    if (keylessRes.ok) {
+      const viaCf = keylessRes.engine === 'cloudflare';
+      const label = viaCf ? 'پلهٔ یدکی Cloudflare' : 'موتور بدون کلید';
+      const note = keys.length || groqKeys.length
+        ? limitErr?.code === 'limit'
+          ? `پاسخ از ${label} ساخته شد (سهمیهٔ کلیدها موقتاً در دسترس نبود).`
+          : `پاسخ از ${label} ساخته شد.`
+        : undefined;
+      return withHealth({ ok: true, text: keylessRes.text, engine: viaCf ? 'cloudflare' : 'pollinations', note });
+    }
+    opts?.onDelta?.('');
+  }
+
   // هوش‌های افزودهٔ کاربر (SambaNova/OpenRouter/… از پنل کلیدها) — بعد از Gemini/Groq
+  // و پس از پلهٔ رایگانِ سریع بالا؛ درون این فهرست هم رایگان‌ها قبل از پولی‌ها هستند.
   for (const ek of opts?.extraKeys || []) {
     const prov = extraProvider(ek.p);
     if (!prov || !ek.k) continue;
@@ -921,8 +944,9 @@ export async function askTeacherAI(
     return withHealth({ ok: false, code: 'key', message: keyErr.message, engine: keyErrEngine });
   }
 
-  // موتور بدون کلید — آخرین پله؛ هرگز به‌خاطر سهمیه کار معلم نمی‌ایستد
-  const p = await askKeyless();
+  // موتور بدون کلید — هرگز به‌خاطر سهمیه کار معلم نمی‌ایستد
+  // (اگر در پلهٔ سریع بالا امتحان شده، همان نتیجه دوباره استفاده می‌شود تا درخواست تکراری نرود)
+  const p = keylessRes ?? (await askKeyless());
   if (p.ok) {
     const viaFallback = p.engine === 'cloudflare';
     const label = viaFallback ? 'پلهٔ یدکی Cloudflare' : 'موتور بدون کلید';

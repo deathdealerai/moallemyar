@@ -8,9 +8,10 @@
  *  • فید moallemyar-keys فقط برای Gemini/Groq است
  * این ماژول فقط داده است (بدون fetch و بدون دامنهٔ خارجی در زمان اجرا).
  *
- * ترتیب = ترتیب زنجیره: رایگانها (Cloudflare ← Requesty ← OpenRouter) مقدم‌اند تا
- * بدون هزینه پاسخ دهند؛ پولیها فقط اگر کلیدشان در env سرور باشد در نوبت بعدی‌اند.
- * SambaNova فقط-کلید-شخصی است (keyOnly) و در زنجیرهٔ پلتفرم خودکار صدا زده نمی‌شود.
+ * قاعدهٔ ترتیب زنجیره (تصمیم معلم، ۱۴ دسامبر ۲۰۲۶): ۱) رایگان‌بودن ۲) سرعت.
+ * زنجیرهٔ کامل: Gemini (~۰٫۷–۱s) ← Groq (~۰٫۲s) ← Pollinations بدون کلید (~۰٫۴s)
+ * ← Cloudflare (~۱۰–۱۷s) ← OpenRouter ← Requesty (~۱۷–۳۰s) ← پولی‌ها (OpenAI/DeepSeek/Mistral).
+ * پس درون این فهرست هم رایگان‌ها مقدم‌اند و پولی‌ها آخر. SambaNova فقط-کلید-شخصی است (keyOnly)
  */
 export type ExtraProviderId = 'cloudflare' | 'sambanova' | 'openrouter' | 'requesty' | 'openai' | 'deepseek' | 'mistral';
 
