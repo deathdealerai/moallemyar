@@ -169,13 +169,13 @@ export function clearGeminiModel() {
   setGeminiModel(null);
 }
 
-/* ---------------- هوش‌های دیگر (OpenAI/DeepSeek/Mistral) ----------------
+/* ---------------- هوش‌های دیگر (SambaNova/OpenRouter/OpenAI/DeepSeek/Mistral) ----------------
  * کلیدهای ارائه‌دهندههای افزوده — فقط روی همین دستگاه (localStorage)،
  * با همان الگوی کلیدهای شخصی Gemini؛ هرگز وارد باندل/سرور نمی‌شوند.
  */
 
 const LS_EXTRA = 'moallemyar.aikeys.extra.v1';
-const EXTRA_IDS = ['cloudflare', 'openrouter', 'openai', 'deepseek', 'mistral'] as const;
+const EXTRA_IDS = ['cloudflare', 'sambanova', 'openrouter', 'openai', 'deepseek', 'mistral'] as const;
 export type ExtraKeyProviderId = (typeof EXTRA_IDS)[number];
 
 export const EXTRA_PROVIDER_IDS: readonly ExtraKeyProviderId[] = EXTRA_IDS;
@@ -206,10 +206,11 @@ function saveExtra(map: Record<string, string[]>) {
   lsSet(LS_EXTRA, JSON.stringify(map));
 }
 
-/** شکل ظاهری کلید هر ارائه‌دهنده (OpenAI/DeepSeek: sk-…؛ Mistral: بلند بدون پیشوند خاص) */
+/** شکل ظاهری کلید هر ارائه‌دهنده (OpenAI/DeepSeek: sk-…؛ SambaNova: hex یا UUID؛ Mistral: بلند بدون پیشوند خاص) */
 export function looksLikeExtraKey(provider: string, key: string): boolean {
   const k = (key || '').trim();
   if (provider === 'openai' || provider === 'deepseek') return /^sk-[\w-]{16,}$/.test(k);
+  if (provider === 'sambanova') return /^[A-Za-z0-9_-]{16,}$/.test(k);
   if (provider === 'mistral') return /^[A-Za-z0-9_-]{20,}$/.test(k) && !/^sk-/.test(k);
   if (provider === 'cloudflare') return /^[A-Za-z0-9_-]{35,50}$/.test(k);
   if (provider === 'openrouter') return /^sk-or-v1-[A-Za-z0-9_-]{16,}$/.test(k);

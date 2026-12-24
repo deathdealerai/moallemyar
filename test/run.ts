@@ -4333,6 +4333,98 @@ test('زنجیرهٔ رایگان: Cloudflare و OpenRouter — دادهٔ مش�
   assert.ok(!/api\.cloudflare\.com|openrouter\.ai|generativelanguage/.test(clientSrc), 'کلاینت نباید دامنهٔ خارجی داشته باشد');
 });
 
+test('SambaNova Cloud: ارائه‌دهندهٔ رایگان سازگار با OpenAI بعد از Gemini/Groq در زنجیره', async () => {
+  const { EXTRA_PROVIDERS, extraProvider, envExtraKeys } = await import('../server/ai/providers');
+  const sp = extraProvider('sambanova');
+  assert.ok(sp, 'SambaNova در فهرست ارائه‌دهنده‌ها نیست');
+  assert.equal(sp!.env, 'SAMBANOVA_API_KEY', 'نام متغیر محیطی SambaNova');
+  assert.equal(sp!.models[0], 'gpt-oss-120b', 'مدل رایگان اول SambaNova');
+  assert.ok(sp!.models.includes('gemma-4-31B-it'), 'مدل رایگان دوم SambaNova');
+  const ids = EXTRA_PROVIDERS.map((p) => p.id);
+  assert.ok(ids.indexOf('sambanova') < ids.indexOf('openai'), 'SambaNova رایگان باید مقدم بر ارائه‌دهنده‌های پولی باشد');
+
+  // پایهٔ API فقط سمت سرور و سازگار با OpenAI
+  const { extraBase, askTeacherAI } = await import('../lib/teacher/aiRemote');
+  assert.equal(extraBase('sambanova'), 'https://api.sambanova.ai/v1');
+
+  // کلید پلتفرم از env سرور
+  (process as any).env.SAMBANOVA_API_KEY = '456789abcdef0123456789abcdef0123';
+  try {
+    assert.deepEqual(envExtraKeys('sambanova'), ['456789abcdef0123456789abcdef0123'], 'کلید SambaNova از env خوانده نشد');
+  } finally {
+    delete (process as any).env.SAMBANOVA_API_KEY;
+  }
+
+  // شکل کلید در پنل کلاینت (هگز ۳۲ نویسه یا UUID)
+  const aiKey = await import('../lib/teacher/aiKey');
+  assert.ok(aiKey.EXTRA_PROVIDER_IDS.includes('sambanova' as any), 'شناسهٔ SambaNova در پنل کلید نیست');
+  assert.ok(aiKey.looksLikeExtraKey('sambanova', '456789abcdef0123456789abcdef0123'), 'کلید هگز پذیرفته نشد');
+  assert.ok(aiKey.looksLikeExtraKey('sambanova', '89abcdef-0123-4567-89ab-cdef01234567'), 'کلید UUID پذیرفته نشد');
+  assert.ok(!aiKey.looksLikeExtraKey('sambanova', 'short'), 'کلید کوتاه رد نشد');
+
+  // زنجیره: Gemini و Groq پر ← SambaNova پاسخ می‌دهد
+  const origFetch = (globalThis as any).fetch;
+  const urls: string[] = [];
+  try {
+    (globalThis as any).fetch = async (u: any) => {
+      const url = String(u);
+      urls.push(url);
+      if (url.includes('generativelanguage') || url.includes('api.groq.com')) return new Response('limit', { status: 429 });
+      const sse = 'data: {"choices":[{"delta":{"content":"پاسخ SambaNova"}}]}\n\ndata: [DONE]\n\n';
+      return new Response(sse, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    };
+    const res = await askTeacherAI([{ role: 'user', content: 'سلام' }], {
+      apiKeys: ['AIzaSMBN1234567890'],
+      groqKeys: ['gsk_smbtest_abcdefghijkl'],
+      extraKeys: [{ p: 'sambanova', k: '456789abcdef0123456789abcdef0123' }],
+      onDelta: () => {},
+    });
+    assert.ok(res.ok, `باید پاسخ از SambaNova بیاید: ${res.ok ? '' : res.message}`);
+    if (res.ok) {
+      assert.equal(res.engine, 'sambanova', 'engine باید sambanova باشد');
+      assert.ok(res.text.includes('SambaNova'), 'متن پاسخ باید برسد');
+    }
+    assert.ok(urls.some((u) => u.includes('api.sambanova.ai/v1/chat/completions')), 'باید به SambaNova وصل شود');
+    assert.ok(!urls.some((u) => u.includes('pollinations')), 'با موفقیت SambaNova نباید به موتور بدون کلید برود');
+  } finally {
+    (globalThis as any).fetch = origFetch;
+  }
+
+  // runChat: کلید پلتفرم env بدون extraKeys از کلاینت هم وارد زنجیره می‌شود
+  const { runChat } = await import('../server/ai/orchestrator');
+  const { validateChatRequest } = await import('../server/ai/validate');
+  const { resetKeysFeedCache } = await import('../server/ai/keys');
+  const origFetch2 = (globalThis as any).fetch;
+  const events: Array<{ t: string; engine?: string }> = [];
+  const urls2: string[] = [];
+  try {
+    delete (process as any).env.GEMINI_API_KEYS;
+    delete (process as any).env.GROQ_API_KEYS;
+    delete (process as any).env.OPENROUTER_API_KEY;
+    delete (process as any).env.OPENAI_API_KEYS;
+    (process as any).env.SAMBANOVA_API_KEY = '456789abcdef0123456789abcdef0123';
+    resetKeysFeedCache();
+    (globalThis as any).fetch = async (u: any, init: any) => {
+      const label = `${String(u)} ${JSON.stringify(init?.headers || {})}`;
+      urls2.push(label);
+      if (String(u).includes('keys.json')) return new Response('bad', { status: 500 });
+      const sse = 'data: {"choices":[{"delta":{"content":"پاسخ پلتفرم"}}]}\n\ndata: [DONE]\n\n';
+      return new Response(sse, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+    };
+    const input = validateChatRequest({ turns: [{ role: 'user', content: 'سلام' }] });
+    assert.ok(input.ok);
+    if (!input.ok) return;
+    await runChat(input.value, (ev) => events.push(ev as any));
+    assert.ok(urls2.some((u) => u.includes('api.sambanova.ai') && u.includes('456789abcdef0123456789abcdef0123')), 'کلید env سرور باید در runChat به SambaNova وصل شود');
+    assert.equal(events[events.length - 1]?.t, 'done', 'باید پاسخ کامل بیاید');
+    assert.equal(events[events.length - 1]?.engine, 'sambanova', 'engine باید sambanova باشد');
+  } finally {
+    (globalThis as any).fetch = origFetch2;
+    delete (process as any).env.SAMBANOVA_API_KEY;
+    resetKeysFeedCache();
+  }
+});
+
 test('ظاهر جدید: فیروزهٔ ملایم + پسزمینهٔ گرم + تیک ظریف + اسکلت انتظار + منوی پایین برچسب‌دار', () => {
   // ۱) تم پیشفرض: رنگ اصلی فیروزهای (نه ارغوانی قدیمی) و پسزمینهٔ گرم روشن
   assert.notEqual(lightTheme.primary, '#6C5CD0', 'رنگ اصلی ارغوانی قدیمی باید رفته باشد');

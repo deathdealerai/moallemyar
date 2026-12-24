@@ -676,7 +676,7 @@ export async function askGroqWithKeys(
 
 /* ---------------- هماهنگ‌کننده: زنجیرهٔ چندموتوره — کار معلم هرگز متوقف نمی‌شود ---------------- */
 
-/* ---------------- هوش‌های افزوده: OpenAI-compatible (Cloudflare/OpenRouter/OpenAI/DeepSeek/Mistral) ---------------- */
+/* ---------------- هوش‌های افزوده: OpenAI-compatible (Cloudflare/SambaNova/OpenRouter/OpenAI/DeepSeek/Mistral) ---------------- */
 
 /**
  * دامنههای API فقط سمت سرور (همین ماژول هرگز وارد باندل کلاینت نمیشود —
@@ -684,6 +684,7 @@ export async function askGroqWithKeys(
  * Cloudflare به account_id از env سرور نیاز دارد (بدون آن پرش میکند).
  */
 const EXTRA_BASES: Record<string, string> = {
+  sambanova: 'https://api.sambanova.ai/v1',
   openai: 'https://api.openai.com/v1',
   deepseek: 'https://api.deepseek.com/v1',
   mistral: 'https://api.mistral.ai/v1',
@@ -807,7 +808,7 @@ export async function askTeacherAI(
     apiKey?: string | null;
     apiKeys?: string[] | null;
     groqKeys?: string[] | null;
-    /** کلیدهای ارائه‌دهندههای افزودهٔ کاربر: [{p:'openai'|'deepseek'|'mistral', k:'…'}] */
+    /** کلیدهای ارائه‌دهندههای افزودهٔ کاربر: [{p:'sambanova'|'openrouter'|'openai'|'deepseek'|'mistral', k:'…'}] */
     extraKeys?: Array<{ p: string; k: string }> | null;
     onDelta?: (full: string) => void;
     signal?: AbortSignal;

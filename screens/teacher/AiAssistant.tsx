@@ -744,12 +744,12 @@ export function AiAssistant() {
     flash('کلیدهای شخصی دوباره در چرخش قرار گرفتند ✓');
   };
 
-  /** افزودن کلید «هوش‌های دیگر» (OpenAI/DeepSeek/Mistral) — فقط روی همین دستگاه */
+  /** افزودن کلید «هوش‌های دیگر» (SambaNova/Cloudflare/OpenRouter/…) — فقط روی همین دستگاه */
   const saveExtra = () => {
     const k = extraInput.trim();
     if (!extraSel) { flash('اول یک ارائه‌دهنده را انتخاب کن.'); return; }
     if (!looksLikeExtraKey(extraSel, k)) {
-      flash('شکل کلید درست نیست؛ OpenAI/DeepSeek با sk- شروع می‌شود.');
+      flash('شکل کلید درست نیست؛ کلید را از پنل همان ارائه‌دهنده کپی کن.');
       return;
     }
     if (!addExtraKey(extraSel, k)) { flash('این کلید قبلاً اضافه شده یا نامعتبر است.'); return; }
@@ -1444,7 +1444,7 @@ export function AiAssistant() {
           {bankRows('groq')}
 
           {/* هوش‌های دیگر — ارائه‌دهندههای سازگار با OpenAI (فاز: امکان افزودن) */}
-          <Row gap={6}><Ionicons name="add-circle-outline" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>هوش‌های دیگر — OpenAI / DeepSeek / Mistral (اختیاری)</T></Row>
+          <Row gap={6}><Ionicons name="add-circle-outline" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>هوش‌های دیگر — SambaNova / Cloudflare / OpenRouter / … (اختیاری)</T></Row>
           <Row gap={6} style={{ flexWrap: 'wrap' }}>
             {EXTRA_PROVIDERS.map((p) => {
               const active = extraSel === p.id;

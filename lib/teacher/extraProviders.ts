@@ -8,10 +8,10 @@
  *  • فید moallemyar-keys فقط برای Gemini/Groq است
  * این ماژول فقط داده است (بدون fetch و بدون دامنهٔ خارجی در زمان اجرا).
  *
- * ترتیب = ترتیب زنجیره: رایگانها (Cloudflare ← OpenRouter) مقدم‌اند تا
+ * ترتیب = ترتیب زنجیره: رایگانها (Cloudflare ← SambaNova ← OpenRouter) مقدم‌اند تا
  * بدون هزینه پاسخ دهند؛ پولیها فقط اگر کلیدشان در env سرور باشد در نوبت بعدی‌اند.
  */
-export type ExtraProviderId = 'cloudflare' | 'openrouter' | 'openai' | 'deepseek' | 'mistral';
+export type ExtraProviderId = 'cloudflare' | 'sambanova' | 'openrouter' | 'openai' | 'deepseek' | 'mistral';
 
 export type ExtraProvider = {
   id: ExtraProviderId;
@@ -32,6 +32,13 @@ export const EXTRA_PROVIDERS: ExtraProvider[] = [
     label: 'Cloudflare',
     env: 'CLOUDFLARE_API_TOKEN',
     models: ['@cf/qwen/qwen3.8-27b', '@cf/google/gemma-4-26b-a4b-it', '@cf/openai/gpt-oss-20b', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'],
+  },
+  {
+    id: 'sambanova',
+    label: 'SambaNova',
+    // پلن رایگان SambaNova Cloud (سازگار با OpenAI): حدود ۲۰ درخواست در دقیقه و ۲۰ در روز برای هر مدل.
+    env: 'SAMBANOVA_API_KEY',
+    models: ['gpt-oss-120b', 'gemma-4-31B-it'],
   },
   {
     id: 'openrouter',

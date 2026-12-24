@@ -43,7 +43,7 @@
 ### هوش مصنوعی سمت سرور
 - مسیرهای `/api/ai/chat` و `/api/ai/analyze` و `/api/ai/import`
 - اجرا از همین مبدأ وب؛ کلیدها در باندل مرورگر قرار نمی‌گیرند
-- زنجیرهٔ رایگان شامل Cloudflare و OpenRouter، همراه با Gemini و Groq
+- زنجیرهٔ رایگان شامل Cloudflare، SambaNova و OpenRouter، همراه با Gemini و Groq
 - پشتیبانی اختیاری از ارائه‌دهندههای دیگر؛ کلیدهای شخصی فقط برای همان درخواست ارسال می‌شوند
 - نسخهٔ اندروید/iOS می‌تواند نشانی API را از طریق `EXPO_PUBLIC_API_BASE` دریافت کند
 - کنترل نرخ درخواست، محدودیت حجم پیوست، استخراج PDF و تبدیل سند به CSV
@@ -95,6 +95,7 @@ GEMINI_API_KEYS=
 GROQ_API_KEYS=
 CLOUDFLARE_API_TOKEN=
 CLOUDFLARE_ACCOUNT_ID=
+SAMBANOVA_API_KEY=
 OPENROUTER_API_KEY=
 OPENAI_API_KEYS=
 DEEPSEEK_API_KEYS=
