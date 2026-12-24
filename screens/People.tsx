@@ -203,7 +203,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
       }
       if (res.error === 'read') { setIErr('فایل خوانده نشد. لطفاً فایل را دوباره انتخاب کنید.'); setIGrid([]); setIOpen(true); return; }
       if (res.error === 'unsupported') {
-        setIErr('فقط Excel (XLS/XLSX)، CSV، PDF و عکس متن (PNG/JPEG/WebP) پذیرفته می‌شوند؛ Word و فایل‌های دیگر ورودی نیستند.');
+        setIErr('فقط Excel (XLS/XLSX)، CSV، PDF، Word (.docx) و عکس متن (PNG/JPEG/WebP) پذیرفته می‌شوند؛ فایل‌های دیگر ورودی نیستند.');
         setIGrid([]); setIOpen(true); return;
       }
       // PDF / عکس: خواندن متن سمت سرور (استخراج PDF یا خواندن تصویر) و تبدیل به فهرست
@@ -417,7 +417,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         ) : (
           <>
             <T size={12.5} color={theme.subtext} style={{ marginBottom: 10, lineHeight: 22 }}>
-              فایل Excel (XLS/XLSX)، CSV، PDF یا عکس متن را انتخاب کنید. پیش‌نمایش اسامی و مشخصات را پیش از ثبت بازبینی کنید؛ فهرست PDF اسکن‌شده هم با تشخیص تصویری خوانده می‌شود.
+              فایل Excel (XLS/XLSX)، CSV، PDF، Word (.docx) یا عکس متن را انتخاب کنید. پیش‌نمایش اسامی و مشخصات را پیش از ثبت بازبینی کنید؛ فهرست PDF اسکن‌شده هم با تشخیص تصویری خوانده می‌شود.
             </T>
             <Card style={{ marginBottom: 12, backgroundColor: theme.primarySoft }}>
               <Row gap={8}><Ionicons name="document-text-outline" size={18} color={theme.primary} /><T size={13} weight="800" face="body" color={theme.primary}>{toFa(importCount)} دانش‌آموز شناسایی شدند</T></Row>

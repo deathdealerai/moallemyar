@@ -23,7 +23,7 @@ import { Header } from '../../components/Header';
 import { T, Row, useTheme, useLayout, Pill, FlashNote } from '../../components/ui';
 import { ImageLightbox } from '../../components/ImageLightbox';
 import { useStore, uid } from '../../lib/store';
-import { parseNumberedQuestions } from '../../lib/domain/teacher';
+import { parseAiQuestions, normalizeQuestionText } from '../../lib/domain/teacher';
 import { todayKeyJ, toFa } from '../../lib/persian';
 import { askAI, analyzeAI } from '../../lib/teacher/aiClient';
 import type { ChatTurn, EngineName } from '../../lib/teacher/aiRemote';
@@ -606,7 +606,7 @@ export function AiAssistant() {
     if (tool.phase === 6) {
       // ابزارهای F: پرامپت قالبی + راهنمای پیوست (فاز ۶ — بدون دکمهٔ بی‌کارکرد)
       setInput(tool.template);
-      flash('فایل PDF یا متنی را با دکمهٔ 📎 پیوست کن، بعد بفرست.');
+      flash('فایل PDF، Word (.docx) یا متنی را با دکمهٔ 📎 پیوست کن، بعد بفرست.');
       return;
     }
     if (tool.phase === 5) {
@@ -636,7 +636,7 @@ export function AiAssistant() {
     if (Platform.OS !== 'web') {
       try {
         const picked = await DocumentPicker.getDocumentAsync({
-          type: ['text/plain', 'text/csv', 'application/json', 'application/pdf'],
+          type: ['text/plain', 'text/csv', 'application/json', 'application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
           copyToCacheDirectory: true,
           multiple: false,
         });
@@ -645,11 +645,13 @@ export function AiAssistant() {
         const name = asset.name || 'فایل پیوست';
         const mime = asset.mimeType || '';
         const isPdf = /\.pdf$/i.test(name) || /pdf/i.test(mime);
-        if (isPdf) {
-          if (typeof asset.size === 'number' && asset.size > 700_000) { flash('PDF بزرگ‌تر از ۷۰۰ کیلوبایت است؛ صفحه‌های کمتری بفرست.'); return; }
+        const isDocx = /\.docx$/i.test(name) || /wordprocessingml/i.test(mime);
+        if (isPdf || isDocx) {
+          const label = isPdf ? 'PDF' : 'Word';
+          if (typeof asset.size === 'number' && asset.size > 700_000) { flash(`${label} بزرگ‌تر از ۷۰۰ کیلوبایت است؛ نسخهٔ کوتاه‌تری بفرست.`); return; }
           const data = await FileSystem.readAsStringAsync(asset.uri, { encoding: (FileSystem as any).EncodingType?.Base64 ?? 'base64' });
-          if (!data) { flash('خواندن PDF ممکن نشد.'); return; }
-          setAttach({ name, mime: 'application/pdf', data });
+          if (!data) { flash(`خواندن ${label} ممکن نشد.`); return; }
+          setAttach({ name, mime: isPdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', data });
           flash(`سند «${name}» پیوست شد؛ پرسشت را بنویس و بفرست.`);
           return;
         }
@@ -667,7 +669,7 @@ export function AiAssistant() {
     if (typeof document === 'undefined') { flash('پیوست فایل در این محیط مرورگری در دسترس نیست.'); return; }
     const box = document.createElement('input');
     box.type = 'file';
-    box.accept = '.txt,.md,.csv,.json,.pdf,text/plain,text/markdown,text/csv,application/json,application/pdf';
+    box.accept = '.txt,.md,.csv,.json,.pdf,.docx,text/plain,text/markdown,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     box.style.display = 'none';
     document.body.appendChild(box);
     let settled = false;
@@ -680,8 +682,10 @@ export function AiAssistant() {
       const f = box.files && box.files[0];
       if (!f) return finish();
       const isPdf = /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
-      if (isPdf) {
-        if (f.size > 700_000) { finish(); flash('PDF بزرگ‌تر از ۷۰۰ کیلوبایت است؛ صفحه‌های کمتری بفرست.'); return; }
+      const isDocx = /\.docx$/i.test(f.name) || /wordprocessingml/i.test(f.type || '');
+      if (isPdf || isDocx) {
+        const label = isPdf ? 'PDF' : 'Word';
+        if (f.size > 700_000) { finish(); flash(`${label} بزرگ‌تر از ۷۰۰ کیلوبایت است؛ نسخهٔ کوتاه‌تری بفرست.`); return; }
         const reader = new FileReader();
         reader.onerror = () => { finish(); flash('خواندن فایل ممکن نشد.'); };
         reader.onload = () => {
@@ -693,7 +697,7 @@ export function AiAssistant() {
           }
           const data = typeof btoa === 'function' ? btoa(bin) : '';
           if (!data) { flash('تبدیل فایل ممکن نشد.'); return; }
-          setAttach({ name: f.name, mime: 'application/pdf', data });
+          setAttach({ name: f.name, mime: isPdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', data });
           flash(`سند «${f.name}» پیوست شد؛ پرسشت را بنویس و بفرست.`);
         };
         reader.readAsArrayBuffer(f);
@@ -859,29 +863,53 @@ export function AiAssistant() {
     flash('به «طرح درس‌ها» اضافه شد ✓');
   };
 
+  /**
+   * افزودن سؤال‌های خروجی دستیار به بانک سؤال.
+   * پاسخ‌نامه/کلید پاسخ هرگز به‌عنوان سؤال ثبت نمی‌شود؛ پاسخِ هر سؤال به فیلد
+   * answer همان سؤال می‌رود (رفع اشکال: «پاسخ‌ها هم به‌عنوان سؤال ثبت می‌شدند»).
+   */
   const addToBank = (text: string, prompt: string) => {
-    const lines = parseNumberedQuestions(text);
-    if (!lines.length) { flash('در این خروجی سؤال شماره‌داری پیدا نشد.'); return; }
+    const parsed = parseAiQuestions(text);
+    if (!parsed.length) { flash('در این خروجی سؤال شماره‌داری پیدا نشد.'); return; }
     const meta = metaFromPrompt(prompt);
-    update((d) => ({
-      ...d,
-      questions: [...(d.questions || []), ...lines.map((q) => ({
-        id: uid(), grade: meta?.grade || '', subject: meta?.subject || '',
-        chapter: meta?.topic || '', type: (/الف\)|گزینه/.test(q) ? 'چهارگزینه‌ای' : 'تشریحی') as 'چهارگزینه‌ای' | 'تشریحی',
-        text: q, answer: '', difficulty: 'متوسط' as const, score: 1, year: d.academicYear,
-      }))],
-    }));
-    flash(`${toFa(lines.length)} سؤال به «بانک سؤال» اضافه شد ✓`);
+    let added = 0;
+    let skipped = 0;
+    update((d) => {
+      const existing = new Set((d.questions || []).map((q) => normalizeQuestionText(q.text)));
+      const fresh = parsed.filter((q) => {
+        const key = normalizeQuestionText(q.text);
+        if (!key || existing.has(key)) { skipped++; return false; }
+        existing.add(key);
+        added++;
+        return true;
+      });
+      return {
+        ...d,
+        questions: [...(d.questions || []), ...fresh.map((q) => ({
+          id: uid(), grade: meta?.grade || '', subject: meta?.subject || '',
+          chapter: meta?.topic || '', type: q.type,
+          text: q.text, options: q.options.length ? q.options : undefined, answer: q.answer,
+          difficulty: 'متوسط' as const, score: 1, year: d.academicYear,
+        }))],
+      };
+    });
+    const withAnswer = parsed.filter((q) => q.answer).length;
+    flash(
+      added
+        ? `${toFa(added)} سؤال به «بانک سؤال» اضافه شد ✓${withAnswer ? ` (${toFa(withAnswer)} سؤال پاسخ هم دارد)` : ''}${skipped ? ` — ${toFa(skipped)} تکراری رد شد` : ''}`
+        : 'همهٔ این سؤال‌ها از قبل در بانک سؤال بودند؛ چیزی اضافه نشد.',
+    );
   };
 
   const addToExams = (text: string, prompt: string) => {
-    const lines = parseNumberedQuestions(text);
+    const parsed = parseAiQuestions(text);
     const meta = metaFromPrompt(prompt);
     update((d) => {
-      const qs = lines.map((q) => ({
+      const qs = parsed.map((q) => ({
         id: uid(), grade: meta?.grade || '', subject: meta?.subject || '',
-        chapter: meta?.topic || '', type: (/الف\)|گزینه/.test(q) ? 'چهارگزینه‌ای' : 'تشریحی') as 'چهارگزینه‌ای' | 'تشریحی',
-        text: q, answer: '', difficulty: 'متوسط' as const, score: 1, year: d.academicYear,
+        chapter: meta?.topic || '', type: q.type,
+        text: q.text, options: q.options.length ? q.options : undefined, answer: q.answer,
+        difficulty: 'متوسط' as const, score: 1, year: d.academicYear,
       }));
       return {
         ...d,

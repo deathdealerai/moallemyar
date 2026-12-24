@@ -144,7 +144,7 @@ export function EducationalImportSheet({ visible, onClose, sections, title, onIm
         </>
       )}
       <T size={10.5} color={theme.muted} style={{ textAlign: 'center', marginTop: 12, lineHeight: 18 }}>
-        PDF و Word قالب خروجی هستند؛ برای حفظ ساختار کامل، فقط JSON/XLSX/CSV وارد می‌شود.
+        PDF و Word (.docx) قالب خروجی‌اند و ساختار کامل‌شان در JSON/XLSX حفظ می‌شود؛ برای ورود، JSON/XLSX/CSV را انتخاب کن.
       </T>
     </Sheet>
   );

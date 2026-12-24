@@ -229,7 +229,10 @@ export function autoGradeExam(questions: TeacherQuestion[], answers: Record<stri
   };
 }
 
-/** استخراج سؤال‌های شماره‌دار از خروجی دستیار (برای «انتقال به آزمون») */
+/**
+ * استخراج سؤال‌های شماره‌دار (رفتار ساده و پایدار برای مصرف‌کننده‌های قدیمی).
+ * برای «بانک سؤال» از parseAiQuestions استفاده کن که پاسخ‌نامه را جدا می‌کند.
+ */
 export function parseNumberedQuestions(body: string): string[] {
   return (body || '')
     .split('\n')
@@ -238,6 +241,127 @@ export function parseNumberedQuestions(body: string): string[] {
     .map((l) => l.replace(/^[\d۰-۹]+[.)、]\s*(?:\[[^\]]*\]\s*)?/, '').trim())
     .filter(Boolean)
     .slice(0, 30);
+}
+
+/* ------------------------------------------------------------------ */
+/* خواندن سؤال‌های هوش مصنوعی: سؤال از پاسخ جدا می‌شود                 */
+/* ------------------------------------------------------------------ */
+
+export type ParsedAiQuestion = {
+  text: string;
+  answer: string;
+  options: string[];
+  type: 'چهارگزینه‌ای' | 'تشریحی';
+};
+
+/** سرتیترهایی که یعنی از این‌جا به بعد «پاسخ» است، نه سؤال */
+const ANSWER_SECTION_RE = /^[\s#*•\-]*(?:پاسخ\s*نامه|پاسخنامه|کلید\s*(?:پاسخ|سؤال|سوال)|پاسخ\s*ها|پاسخ‌ها|پاسخ\s*های|پاسخ‌های|جواب\s*ها|جواب‌ها|جواب\s*های|راه\s*حل\s*ها|answers?|answer\s*key|solutions?)(?![\u0600-\u06FF])/i;
+/** سرتیترهایی که سؤال نیستند و باید رد شوند */
+const NOISE_LINE_RE = /^[\s#*•\-]*(?:بارم(?:‌|‌)?بندی|بارم|زمان\s*(?:آزمون|امتحان)|مدت\s*آزمون|نام\s*و\s*نام\s*خانوادگی|دستور\s*کار|توجه|راهنما|موفق\s*باشید|پایان|پایان\s*آزمون|✂|—{3,}|-{3,})(?![\u0600-\u06FF])/i;
+const QUESTION_LINE_RE = /^\s*(?:[\d۰-۹]{1,3})\s*[.)\-–ـ]\s*(.*)$/;
+/** گزینه‌های تستی: «الف)»، «ب )» و «گزینهٔ ۲)» — نه هر خطی که با یک حرف شروع شود */
+const OPTION_LINE_RE = /^\s*(?:الف|[بجدپتثچحخدرزسشصضطظعغفقکگلمنوهی]|گزینهٔ?\s*[۱-۹\d])\s*[)\-–.ـ:]\s*(.*)$/;
+const INLINE_ANSWER_RE = /(?:^|\s)[(【\[]?\s*(?:پاسخ|جواب|answer)\s*[:：]\s*([^)\]】]+)/i;
+/** نرمال‌سازی برای تطبیق سرتیترها: نیم‌فاصله و فاصله‌ها یکسان می‌شوند */
+const matchKey = (line: string) => line.replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** متن را برای مقایسه/یافتن تکراری نرمال می‌کند */
+export function normalizeQuestionText(text: string): string {
+  return String(text || '')
+    .replace(/[\u064A\u0649]/g, 'ی')
+    .replace(/\u0643/g, 'ک')
+    .replace(/[\u200c\u200f\u200e]/g, '')
+    .replace(/[\u064B-\u0652]/g, '')
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * سؤال‌های خروجی دستیار را به سؤال‌های آمادهٔ بانک سؤال تبدیل می‌کند.
+ * قاعده‌های مهم (رفع اشکال واقعی):
+ *  • بخش «پاسخ‌نامه/کلید پاسخ/پاسخ‌ها» هرگز به‌عنوان سؤال ثبت نمی‌شود؛
+ *    اگر پاسخ شماره‌دار بود، به سؤال هم‌شمارهٔ خودش می‌چسبد؛
+ *  • گزینه‌های «الف) ب) ج) د)»/«گزینهٔ ۱» جزو متن سؤال نمی‌مانند و در options می‌آیند؛
+ *  • پاسخ درون‌خطی («… پاسخ: ب») جدا می‌شود؛
+ *  • خط‌های ادامهٔ یک سؤال (غیر شماره‌دار) به همان سؤال می‌پیوندند.
+ */
+export function parseAiQuestions(body: string): ParsedAiQuestion[] {
+  const lines = String(body || '').split(/\r?\n/);
+  type Draft = { text: string[]; answer: string[]; options: string[] };
+  const drafts: Draft[] = [];
+  const answerByNumber = new Map<number, string>();
+  let current: Draft | null = null;
+  let currentNo = 0;
+  let inAnswerSection = false;
+
+  const pushAnswerLine = (raw: string) => {
+    const m = QUESTION_LINE_RE.exec(raw);
+    if (m) {
+      const no = Number(String(/^\s*([\d۰-۹]{1,3})/.exec(raw)?.[1] || '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
+      const value = m[1].trim();
+      if (Number.isFinite(no) && value) answerByNumber.set(no, value);
+      return;
+    }
+    // پاسخ بدون شماره (مثل «پاسخ: …») به آخرین سؤال همان بخش می‌چسبد
+    const inline = INLINE_ANSWER_RE.exec(raw);
+    const value = (inline?.[1] || raw.replace(/^[\s#*•\-]+/, '')).trim();
+    if (!value) return;
+    if (current && currentNo && !answerByNumber.has(currentNo)) answerByNumber.set(currentNo, value);
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (ANSWER_SECTION_RE.test(matchKey(line))) { inAnswerSection = true; current = null; continue; }
+    if (NOISE_LINE_RE.test(matchKey(line))) continue;
+
+    if (inAnswerSection) { pushAnswerLine(line); continue; }
+
+    const qm = QUESTION_LINE_RE.exec(line);
+    if (qm) {
+      const noRaw = /^\s*([\d۰-۹]{1,3})/.exec(line)?.[1] || '';
+      const no = Number(noRaw.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
+      const rest = qm[1].trim();
+      const inline = INLINE_ANSWER_RE.exec(rest);
+      const answer = inline ? inline[1].trim() : '';
+      const text = inline ? rest.replace(INLINE_ANSWER_RE, '').replace(/[()\[\]]+\s*$/, '').trim() : rest;
+      current = { text: text ? [text] : [], answer: answer ? [answer] : [], options: [] };
+      currentNo = Number.isFinite(no) ? no : 0;
+      drafts.push(current);
+      continue;
+    }
+
+    const om = OPTION_LINE_RE.exec(line);
+    if (om && current) {
+      const opt = om[1].trim();
+      if (opt) current.options.push(opt);
+      continue;
+    }
+
+    // ادامهٔ سؤال/پاسخ درون‌خطی
+    if (current) {
+      const inline = INLINE_ANSWER_RE.exec(line);
+      if (inline && inline[1].trim()) current.answer.push(line.replace(INLINE_ANSWER_RE, '').trim() || inline[1].trim());
+      else current.text.push(line);
+    }
+  }
+
+  const out: ParsedAiQuestion[] = [];
+  drafts.forEach((draft, index) => {
+    const no = index + 1;
+    const useNo = answerByNumber.has(no) ? no : 0;
+    const answerParts = [...draft.answer];
+    const extra = (useNo ? answerByNumber.get(useNo) : '') || '';
+    if (extra) answerParts.push(extra);
+    const text = draft.text.join(' ').replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    let type: ParsedAiQuestion['type'] = draft.options.length >= 2 ? 'چهارگزینه‌ای' : 'تشریحی';
+    if (/گزینه|چهار\s*گزینه|\[\s*تستی\s*\]/i.test(text)) type = 'چهارگزینه‌ای';
+    out.push({ text, answer: answerParts.join(' ').replace(/\s+/g, ' ').trim(), options: draft.options, type });
+  });
+  return out.slice(0, 30);
 }
 
 export type WeakTopic = { subject: string; average: number; count: number };

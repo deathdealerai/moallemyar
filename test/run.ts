@@ -3994,9 +3994,16 @@ test('ورود از سند: handler /api/ai/import — 405/400، عکس با inl
     assert.equal(res.statusCode, 400, 'بدون data باید 400 بدهد');
 
     res = mkRes();
-    await importHandler({ method: 'POST', body: { fileName: 'a.docx', mime: 'application/msword', data: 'AAAA' }, headers: {} }, res);
-    assert.equal(res.statusCode, 400, 'غیر PDF/عکس باید 400 بدهد');
-    assert.ok(String((res.body as any)?.message || '').includes('PDF'), 'پیام باید مسیر PDF/عکس را توضیح دهد');
+    await importHandler({ method: 'POST', body: { fileName: 'a.txt', mime: 'text/plain', data: 'AAAA' }, headers: {} }, res);
+    assert.equal(res.statusCode, 400, 'غیر PDF/عکس/Word باید 400 بدهد');
+    const unsupportedMsg = String((res.body as any)?.message || '');
+    assert.ok(unsupportedMsg.includes('PDF') && unsupportedMsg.includes('Word'), 'پیام باید مسیرهای PDF/Word/عکس را توضیح دهد');
+
+    // Word (.docx) حالا ورودی است؛ ولی فایل جعلی باید محترمانه رد شود
+    res = mkRes();
+    await importHandler({ method: 'POST', body: { fileName: 'x.docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', data: Buffer.from('not-a-zip').toString('base64') }, headers: {} }, res);
+    assert.equal(res.statusCode, 400, 'Word جعلی باید 400 بدهد');
+    assert.ok(/Word/.test(String((res.body as any)?.message || '')), 'پیام باید دربارهٔ فایل Word باشد');
 
     res = mkRes();
     const fakePdf = Buffer.from('definitely-not-a-pdf-content').toString('base64');
@@ -5097,6 +5104,141 @@ test('ترتیب زنجیره: ۱) رایگان‌بودن ۲) سرعت — پل
   } finally {
     (globalThis as any).fetch = origFetch;
   }
+});
+
+/* ---------------------- نسخهٔ ۱.۱.۱۵: ناوبری، فایل فارسی، بانک سؤال ---------------------- */
+
+test('زنگولهٔ خانه: مجوز اعلان می‌گیرد و بخش اعلان‌های تنظیمات را باز می‌کند', () => {
+  const home = readFileSync('screens/teacher/TeacherHome.tsx', 'utf8');
+  assert.ok(home.includes("askNotificationPermission"), 'درخواست مجوز اعلان در خانه نیست');
+  assert.ok(home.includes("ensureAlarmPermission()"), 'مجوز بومی اعلان وصل نیست');
+  assert.ok(home.includes("ensurePermission()"), 'مجوز وب اعلان وصل نیست');
+  assert.ok(/navigate\('Settings', \{ focus: 'notifications'/.test(home), 'زنگوله باید بخش اعلان‌های تنظیمات را باز کند');
+  // تقویم هیرو
+  assert.ok(/accessibilityLabel="باز کردن تقویم آموزشی"/.test(home), 'دکمهٔ تقویم هیرو نیست');
+  assert.ok(/onPress=\{\(\) => navigate\('Calendar'\)\}/.test(home), 'تقویم هیرو باید صفحهٔ تقویم آموزشی را باز کند');
+});
+
+test('آواتار منوی همبرگری: تنظیمات را روی بخش آواتار و تم باز می‌کند', () => {
+  const drawer = readFileSync('components/Drawer.tsx', 'utf8');
+  assert.ok(drawer.includes("onScreen('Settings', { focus: 'avatar'"), 'آواتار باید تنظیمات را روی آواتار باز کند');
+  assert.ok(drawer.includes('تنظیم آواتار و تم برنامه'), 'برچسب دسترس‌پذیری آواتار نیست');
+  const app = readFileSync('App.tsx', 'utf8');
+  assert.ok(app.includes("focus={top.params?.focus}"), 'تنظیمات پارامتر focus را نمی‌گیرد');
+  const settings = readFileSync('screens/Settings.tsx', 'utf8');
+  assert.ok(settings.includes("sectionY.current.avatar"), 'بخش آواتار اندازه‌گیری/پرش نمی‌شود');
+  assert.ok(settings.includes("sectionY.current.notifications"), 'بخش اعلان‌ها اندازه‌گیری/پرش نمی‌شود');
+  assert.ok(settings.includes('scrollTo?.({ y:'), 'پرش به بخش هدف انجام نمی‌شود');
+});
+
+test('سؤال‌های هوش مصنوعی: پاسخ‌نامه هرگز به‌عنوان سؤال ثبت نمی‌شود', async () => {
+  const { parseAiQuestions, normalizeQuestionText } = await import('../lib/domain/teacher');
+  const sample = [
+    '## آزمون علوم — فصل ۳',
+    '۱. کدام‌یک منبع انرژی است؟',
+    'الف) باد',
+    'ب) سنگ',
+    'ج) آب راکد',
+    'د) خاک',
+    '۲. مراحل رشد گیاه را بنویس.',
+    '۳. نقش نور خورشید چیست؟ (پاسخ: غذاسازی)',
+    '### پاسخ‌نامه',
+    '۱. الف',
+    '۲. جوانه ← ساقه ← برگ',
+    '۳. نور انرژی فتوسنتز را فراهم می‌کند.',
+  ].join('\n');
+  const qs = parseAiQuestions(sample);
+  assert.equal(qs.length, 3, `تعداد سؤال: ${qs.length}`);
+  assert.ok(!qs.some((q) => /فتوسنتز را فراهم/.test(q.text)), 'متن پاسخ‌نامه نباید سؤال شود');
+  assert.ok(!qs.some((q) => q.text === 'الف' || q.text === 'باد'), 'گزینه/کلید نباید سؤال شود');
+  assert.deepEqual(qs[0].options, ['باد', 'سنگ', 'آب راکد', 'خاک'], 'گزینه‌ها جدا نشدند');
+  assert.equal(qs[0].type, 'چهارگزینه‌ای');
+  assert.equal(qs[0].answer, 'الف', 'پاسخ تستی به سؤال نچسبید');
+  assert.equal(qs[1].answer, 'جوانه ← ساقه ← برگ', 'پاسخ تشریحی به سؤال نچسبید');
+  assert.ok(qs[2].answer.includes('غذاسازی'), 'پاسخ درون‌خطی جدا نشد');
+  // نرمال‌سازی برای تشخیص تکراری
+  assert.equal(normalizeQuestionText('  علی  رضایی '), normalizeQuestionText('علی رضایی'));
+  assert.equal(normalizeQuestionText('علي'), normalizeQuestionText('علی'), 'ي عربی باید با ی یکسان شود');
+});
+
+test('متن فایل‌های فارسی: UTF-8، UTF-16 و Windows-1256 درست خوانده می‌شوند', async () => {
+  const { decodePersianText } = await import('../lib/textEncoding');
+  // نکته: «ی» فارسی (U+06CC) در Windows-1256 وجود ندارد و اکسل آن را «ي»
+  // (U+064A) می‌نویسد؛ پس نمونهٔ ۱۲۵۶ با همان حرف ساخته می‌شود.
+  const sample = 'نام و نام خانوادگي,کلاس\nزهرا محمدي,هفتم الف';
+  // UTF-8
+  const utf8 = new Uint8Array(Buffer.from(sample, 'utf8'));
+  assert.equal(decodePersianText(utf8), sample, 'UTF-8 باید دست‌نخورده بماند');
+  // UTF-16 با BOM و بدون BOM
+  assert.equal(decodePersianText(new Uint8Array(Buffer.from('\ufeff' + sample, 'utf16le'))), sample);
+  assert.equal(decodePersianText(new Uint8Array(Buffer.from(sample, 'utf16le'))), sample, 'UTF-16 بدون BOM');
+  // Windows-1256 (CSV اکسل فارسی)
+  const high = '€پ‚ƒ„…†‡ˆ‰ٹ‹Œچژڈگ‘’“”•–—ک™ڑ›œ‌‍ں\u00a0،¢£¤¥¦§¨©ھ«¬\u00ad®¯°±²³´µ¶·¸¹؛»¼½¾؟ہءآأؤإئابةتثجحخدذرزسشصض×طظعغـفقكàلâمنهوçèéêëىيîïًٌٍَôُِ÷ّùْûü\u200e\u200fے';
+  const bytes: number[] = [];
+  for (const ch of sample) {
+    const code = ch.charCodeAt(0);
+    if (code < 0x80) { bytes.push(code); continue; }
+    const at = high.indexOf(ch);
+    bytes.push(at >= 0 ? 0x80 + at : 0x3f);
+  }
+  const decoded = decodePersianText(new Uint8Array(bytes));
+  assert.ok(decoded.includes('نام و نام خانوادگي') || decoded.includes('نام و نام خانوادگی'), `Windows-1256 خراب خوانده شد: ${decoded.slice(0, 30)}`);
+  assert.ok(!decoded.includes('\uFFFD'), 'نویسهٔ جانشین در خروجی نیست');
+});
+
+test('Word (.docx): خروجی ما را می‌توان دوباره خواند (رفت‌وبرگشت فارسی)', async () => {
+  const { Packer, Document, Paragraph, TextRun, AlignmentType } = await import('docx');
+  const { docxToText, looksLikeZip } = await import('../server/ai/docx');
+  const doc = new Document({
+    sections: [{
+      children: [
+        new Paragraph({ bidirectional: true, alignment: AlignmentType.RIGHT, children: [new TextRun({ text: 'فهرست دانش‌آموزان هفتم الف' })] }),
+        new Paragraph({ bidirectional: true, children: [new TextRun({ text: '۱\tزهرا محمدی\t۴۵۲۱۳' })] }),
+      ],
+    }],
+  });
+  const buf = new Uint8Array(await Packer.toBuffer(doc as any));
+  assert.ok(looksLikeZip(buf), 'فایل docx باید ZIP باشد');
+  const out = docxToText(buf);
+  assert.ok(out.ok, 'خواندن docx ناموفق');
+  if (out.ok) {
+    assert.ok(out.text.includes('فهرست دانش‌آموزان هفتم الف'), 'متن عنوان بازنیامد');
+    assert.ok(out.text.includes('زهرا محمدی'), 'نام فارسی بازنیامد');
+    assert.ok(out.text.includes('۴۵۲۱۳'), 'اعداد فارسی بازنیامدند');
+    assert.ok(out.text.includes('\t'), 'ستون‌های جدول/تب حفظ نشد');
+  }
+  // فایل غیر ZIP باید محترمانه رد شود
+  const bad = docxToText(new Uint8Array([1, 2, 3, 4, 5]));
+  assert.equal(bad.ok, false, 'ورودی نامعتبر نباید متن بدهد');
+});
+
+test('اکسل فارسی: شیت و کتاب کار راست‌به‌چپ با عرض ستون متناسب', async () => {
+  const { loadXlsx } = await import('../lib/xlsxWorkbook');
+  const { appendPersianSheet, persianWorkbook } = await import('../lib/xlsxPersian');
+  const XLSX = await loadXlsx();
+  const wb = XLSX.utils.book_new();
+  const grid = [['نام و نام خانوادگی', 'کلاس'], ['زهرا محمدی', 'هفتم الف']];
+  const sheet = appendPersianSheet(XLSX, wb, grid, 'دانش‌آموزان');
+  assert.equal((sheet as any)['!rtl'], true, 'شیت باید RTL باشد');
+  assert.ok(Array.isArray((sheet as any)['!cols']) && (sheet as any)['!cols'].length === 2, 'عرض ستون‌ها تنظیم نشد');
+  assert.ok((sheet as any)['!cols'][0].wch >= 8, 'عرض ستون اول نامناسب');
+  persianWorkbook(wb);
+  assert.equal((wb as any).Workbook.Views[0].RTL, true, 'نمای کتاب کار باید RTL باشد');
+  // سالم ماندن فارسی بعد از نوشتن و خواندن دوباره
+  const bytes = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  const back = XLSX.read(bytes, { type: 'array' });
+  const rows = XLSX.utils.sheet_to_json(back.Sheets[back.SheetNames[0]], { header: 1 }) as any[][];
+  assert.equal(rows[1][0], 'زهرا محمدی', 'متن فارسی در رفت‌وبرگشت اکسل خراب شد');
+});
+
+test('سند Word خروجی: راست‌به‌چپ در سطح متن و پاراگراف', () => {
+  const src = readFileSync('lib/teacher/educationalDocx.ts', 'utf8');
+  assert.ok(src.includes('rightToLeft: true'), 'w:rtl در سطح متن نیست');
+  assert.ok(src.includes('bidirectional: true'), 'w:bidi در سطح پاراگراف نیست');
+  assert.ok(src.includes('Tahoma'), 'فونت امن فارسی تنظیم نشده');
+  const docs = readFileSync('lib/teacher/educationalDocuments.ts', 'utf8');
+  assert.ok(docs.includes('Noto Naskh Arabic'), 'پشتهٔ فونت فارسی PDF کامل نیست');
+  assert.ok(docs.includes('dir="rtl"'), 'PDF باید راست‌به‌چپ باشد');
 });
 
 void (async () => {

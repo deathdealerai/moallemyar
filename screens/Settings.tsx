@@ -30,9 +30,19 @@ const PRIVACY_URL = `${APP_URL}privacy.html`;
 
 
 import { useTourTarget } from '../components/tour/registry';
-export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartTour?: () => void }) {
+export type SettingsFocus = 'notifications' | 'avatar';
+
+/**
+ * تنظیمات — با focus می‌توان مستقیم روی یک بخش فرود آمد
+ * (زنگولهٔ خانه ← اعلان‌ها، آواتار منوی همبرگری ← آواتار و تم).
+ */
+export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () => void; onStartTour?: () => void; focus?: SettingsFocus | string; focusAt?: number }) {
   const theme = useTheme();
   const settingsScrollRef = React.useRef<any>(null);
+  // جای عمودی بخش‌ها (برای پرش مستقیم از زنگوله/آواتار) — با onLayout اندازه‌گیری می‌شود
+  const sectionY = React.useRef<Record<string, number>>({});
+  const [glow, setGlow] = React.useState<SettingsFocus | null>(null);
+  const focusKey = typeof focus === 'string' ? (focus as SettingsFocus) : undefined;
   const scrollBackupIntoView = React.useCallback(() => settingsScrollRef.current?.scrollToEnd?.({ animated: false }), []);
   const tBackup = useTourTarget('settings-backup', scrollBackupIntoView);
   const insets = useSafeAreaInsets();
@@ -58,6 +68,26 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
   const [transferPreview, setTransferPreview] = useState<TransferParseResult | null>(null);
   const [transferFileName, setTransferFileName] = useState('');
   const [transferMsg, setTransferMsg] = useState('');
+
+  // پرش به بخش هدف پس از اندازه‌گیری چیدمان (تا چند تلاش کوتاه، بدون پرش اشتباه)
+  React.useEffect(() => {
+    if (focusKey !== 'notifications' && focusKey !== 'avatar') return;
+    let alive = true;
+    let tries = 0;
+    const jump = () => {
+      if (!alive) return;
+      const y = sectionY.current[focusKey];
+      if (typeof y === 'number') {
+        settingsScrollRef.current?.scrollTo?.({ y: Math.max(0, y - 14), animated: true });
+        setGlow(focusKey);
+        setTimeout(() => { if (alive) setGlow(null); }, 2200);
+        return;
+      }
+      if (tries++ < 14) setTimeout(jump, 110);
+    };
+    const t = setTimeout(jump, 80);
+    return () => { alive = false; clearTimeout(t); };
+  }, [focusKey, focusAt]);
 
   React.useEffect(() => {
     alarmPermissionStatus().then(setAlarmPerm).catch(() => undefined);
@@ -296,6 +326,11 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
             })}
           </Row>
         </Card>
+        <View
+          collapsable={false}
+          onLayout={(e) => { sectionY.current.avatar = e.nativeEvent.layout.y; }}
+          style={glow === 'avatar' ? { borderRadius: 16, borderWidth: 2, borderColor: theme.primary, padding: 4, backgroundColor: theme.primarySoft + '66' } : undefined}
+        >
         {(['male', 'female'] as const).map((g) => (
           <View key={g} style={{ marginTop: 10, flexDirection: 'row-reverse', flexWrap: 'wrap', rowGap: 12, justifyContent: 'space-between' }}>
             {AVATARS.filter((a) => a.gender === g).map((a) => {
@@ -324,9 +359,11 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
             })}
           </View>
         ))}
+        </View>
 
+        <View collapsable={false} onLayout={(e) => { sectionY.current.notifications = e.nativeEvent.layout.y; }}>
         <SectionHeader icon="notifications-outline" title="یادآورها و آلارم‌ها" subtitle={dailyReminderSummaryFa()} />
-        <Card style={{ marginBottom: 10 }}>
+        <Card style={{ marginBottom: 10, ...(glow === 'notifications' ? { borderWidth: 2, borderColor: theme.primary } : null) }}>
           <ToggleRow theme={theme} label="یادآورهای روزانهٔ برنامه" value={data.calendarSettings?.dailyReminders !== false}
             onChange={(v) => update((d) => ({ ...d, calendarSettings: { ...d.calendarSettings, dailyReminders: v } }))} />
           <View style={{ gap: 4, marginTop: 9 }}>
@@ -353,6 +390,7 @@ export function Settings({ onBack, onStartTour }: { onBack: () => void; onStartT
           {!!alarmsMsg && <T size={11} color={theme.primary} style={{ marginTop: 9, lineHeight: 19 }}>{alarmsMsg}</T>}
           {alarmPerm === 'denied' && <T size={10.5} color={theme.warning} style={{ marginTop: 5, lineHeight: 18 }}>اجازهٔ اعلان در تنظیمات دستگاه/مرورگر خاموش است.</T>}
         </Card>
+        </View>
 
         <SectionHeader icon="cloud-upload-outline" title="داده‌ها و پشتیبان‌گیری" subtitle="پشتیبان دستی و خودکار، بازیابی و بازگشت امن به نسخهٔ پیشین" />
         <View ref={tBackup as any} collapsable={false}>

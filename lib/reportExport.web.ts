@@ -1,4 +1,5 @@
 import { loadXlsx } from './xlsxWorkbook';
+import { appendPersianSheet, persianWorkbook } from './xlsxPersian';
 import type { ReportExportPayload, ReportExportResult } from './reportExport';
 import { reportHtml } from './reportExport';
 
@@ -53,10 +54,11 @@ export async function exportReportXlsx(payload: ReportExportPayload): Promise<Re
     const attendance = [['وضعیت', 'تعداد'], ...Object.entries(payload.attendance).map(([k, v]) => [k, v])];
     const students = [['نام دانش‌آموز', 'میانگین'], ...payload.students.map((s) => [s.name, s.average ?? ''])];
     const weak = [['درس', 'میانگین', 'تعداد نمره'], ...payload.weakSubjects.map((w) => [w.subject, w.average, w.count])];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), 'خلاصه');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(attendance), 'حضور');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(students), 'دانش‌آموزان');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(weak), 'نیازمند تقویت');
+    appendPersianSheet(XLSX, wb, summary, 'خلاصه');
+    appendPersianSheet(XLSX, wb, attendance, 'حضور');
+    appendPersianSheet(XLSX, wb, students, 'دانش‌آموزان');
+    appendPersianSheet(XLSX, wb, weak, 'نیازمند تقویت');
+    persianWorkbook(wb);
     const b64 = XLSX.write(wb, { type: 'array', bookType: 'xlsx', compression: true });
     const blob = new Blob([b64], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const name = `moallemyar-report-${payload.date.replace(/[^\d۰-۹]/g, '') || 'current'}.xlsx`;

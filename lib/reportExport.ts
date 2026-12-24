@@ -2,6 +2,7 @@ import * as Print from 'expo-print';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { loadXlsx } from './xlsxWorkbook';
+import { appendPersianSheet, persianWorkbook } from './xlsxPersian';
 import { toFa } from './persian';
 
 export type ReportExportPayload = {
@@ -41,7 +42,7 @@ export function reportHtml(payload: ReportExportPayload): string {
   const maxStudent = Math.max(1, ...payload.students.map((s) => s.average ?? 0));
 
   return `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><style>
-    @page { size: A4 portrait; margin: 14mm; } body{font-family:Tahoma,Arial,sans-serif;color:#14292B;margin:0}
+    @page { size: A4 portrait; margin: 14mm; } body{font-family:'Vazirmatn','Iranian Sans','Noto Naskh Arabic','Noto Sans Arabic',Tahoma,Arial,sans-serif;color:#14292B;margin:0}
     h1{font-size:22px;margin:0 0 6px} h2{font-size:16px;margin:18px 0 8px} .muted{color:#667;font-size:12px}
     .header{border-bottom:3px solid #17837D;padding-bottom:10px;margin-bottom:16px}.card{border:1px solid #DDE8E6;border-radius:12px;padding:12px;margin:8px 0}
     .row{display:flex;flex-direction:row-reverse;align-items:center;gap:8px;margin:7px 0}.label{width:72px;font-size:12px}.bar{flex:1;height:12px;background:#EEF4F3;border-radius:999px;overflow:hidden}.fill{height:100%;border-radius:999px}
@@ -90,10 +91,12 @@ export async function exportReportXlsx(payload: ReportExportPayload): Promise<Re
     const attendance = [['وضعیت', 'تعداد'], ...Object.entries(payload.attendance).map(([k, v]) => [k, v])];
     const students = [['نام دانش‌آموز', 'میانگین'], ...payload.students.map((s) => [s.name, s.average ?? ''])];
     const weak = [['درس', 'میانگین', 'تعداد نمره'], ...payload.weakSubjects.map((w) => [w.subject, w.average, w.count])];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), 'خلاصه');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(attendance), 'حضور');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(students), 'دانش‌آموزان');
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(weak), 'نیازمند تقویت');
+    // همهٔ شیت‌ها راست‌به‌چپ با عرض ستون متناسب با متن فارسی
+    appendPersianSheet(XLSX, wb, summary, 'خلاصه');
+    appendPersianSheet(XLSX, wb, attendance, 'حضور');
+    appendPersianSheet(XLSX, wb, students, 'دانش‌آموزان');
+    appendPersianSheet(XLSX, wb, weak, 'نیازمند تقویت');
+    persianWorkbook(wb);
     const base64 = XLSX.write(wb, { type: 'base64', bookType: 'xlsx', compression: true });
     const fileName = `moallemyar-report-${payload.date.replace(/[^\d۰-۹]/g, '') || 'current'}.xlsx`;
     const uri = `${FileSystem.cacheDirectory || ''}${fileName}`;

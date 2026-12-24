@@ -48,7 +48,7 @@ const MORE_ITEMS: DrawerItem[] = [
 
 const ROW_HEIGHT = 62;
 
-export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScreen }: { visible: boolean; onClose: () => void; onTab: (i: number) => void; onScreen: (name: string) => void; activeTab?: number; activeScreen?: string }) {
+export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScreen }: { visible: boolean; onClose: () => void; onTab: (i: number) => void; onScreen: (name: string, params?: any) => void; activeTab?: number; activeScreen?: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { data, update } = useStore();
@@ -138,13 +138,20 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
                 accessibilityLabel="معلم‌یار"
               />
             </View>
-            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 12 }}>
+            <Pressable
+              onPress={() => onScreen('Settings', { focus: 'avatar', at: Date.now() })}
+              accessibilityRole="button"
+              accessibilityLabel="تنظیم آواتار و تم برنامه"
+              style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, opacity: pressed ? 0.85 : 1 })}
+            >
               <Image source={avatarSource(data.profile.avatarId as any, data.profile.gender)} style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: 'rgba(255,255,255,0.5)' }} contentFit="cover" transition={250} />
               <View style={{ flex: 1 }}>
                 <T size={17} weight="800" color="#fff">{data.profile.teacherName}</T>
                 <T size={13} color="rgba(255,255,255,0.85)" style={{ marginTop: 2 }}>{(data.profile.schools && data.profile.schools[0]) || data.profile.school || data.profile.teachingGrades || 'معلم'}</T>
+                <T size={10.5} color="rgba(255,255,255,0.72)" style={{ marginTop: 3 }}>آواتار و تم را از اینجا تغییر بده</T>
               </View>
-            </View>
+              <Ionicons name="color-palette-outline" size={18} color="rgba(255,255,255,0.8)" />
+            </Pressable>
           </LinearGradient>
           <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 20 }} scrollEnabled={!orderOpen}>
             <View ref={tMain} collapsable={false} style={{ marginBottom: 10 }}>

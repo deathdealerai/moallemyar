@@ -12,6 +12,7 @@
  *  • PDF اسکن‌شده/تصویری: صادقانه «no-text» — ادعا نمی‌کنیم متنی هست که نیست
  */
 import { inflateSync } from 'node:zlib';
+import { docxToText } from './docx';
 
 export type ExtractResult =
   | { ok: true; text: string; truncated: boolean }
@@ -32,6 +33,13 @@ export function extractText(
   const lower = (fileName || '').toLowerCase();
   const isPdf = lower.endsWith('.pdf') || /(^|\/)pdf/i.test(mime || '');
   if (isPdf) return extractPdf(bytes);
+  // Word (.docx): ZIP داخلی → word/document.xml → متن فارسی سالم
+  const isDocx = lower.endsWith('.docx') || /wordprocessingml/i.test(mime || '');
+  if (isDocx) {
+    const doc = docxToText(bytes);
+    if (!doc.ok) return { ok: false, code: doc.code };
+    return { ok: true, text: doc.text.slice(0, MAX_EXTRACT_CHARS), truncated: doc.text.length > MAX_EXTRACT_CHARS };
+  }
   const text = new TextDecoder('utf-8', { fatal: false })
     .decode(bytes)
     .replace(/\u0000/g, '')

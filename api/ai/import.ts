@@ -11,6 +11,7 @@
 import { checkKey } from '../../server/ai/validate';
 import { rateLimit } from '../../server/ai/rateLimit';
 import { extractText, MAX_ATTACH_BYTES } from '../../server/ai/extract';
+import { docxToText, looksLikeZip } from '../../server/ai/docx';
 import { textToCsv, imageToCsv, pdfToCsv, type StudentsCsvResult } from '../../server/ai/studentsDoc';
 import { platformKeys } from '../../server/ai/keys';
 
@@ -45,7 +46,7 @@ function clientIp(req: Req): string {
   return ip || 'unknown';
 }
 
-function sendResult(res: Res, out: StudentsCsvResult, source: 'pdf' | 'image'): void {
+function sendResult(res: Res, out: StudentsCsvResult, source: 'pdf' | 'image' | 'docx'): void {
   if (out.ok) {
     res.status(200).json({
       ok: true,
@@ -101,20 +102,21 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   }
 
   const isPdf = /\.pdf$/i.test(fileName) || /pdf/i.test(mime);
+  const isDocx = /\.docx$/i.test(fileName) || /wordprocessingml/i.test(mime);
   const imageMime = /^image\/(png|jpe?g|webp|heic|heif)$/i.test(mime) ? mime : '';
   if (data.length > DATA_MAX_CHARS) {
     res.status(400).json({
       ok: false,
       code: 'too-large',
-      message: isPdf ? EXTRACT_MSG['too-large'] : 'عکس برای ارسال بزرگ‌تر از حد مجاز است؛ دوباره انتخابش کن.',
+      message: isPdf || isDocx ? EXTRACT_MSG['too-large'] : 'عکس برای ارسال بزرگ‌تر از حد مجاز است؛ دوباره انتخابش کن.',
     });
     return;
   }
-  if (!isPdf && !imageMime) {
+  if (!isPdf && !isDocx && !imageMime) {
     res.status(400).json({
       ok: false,
       code: 'unknown',
-      message: 'برای ورود از سند، PDF یا عکس متن (PNG/JPEG/WebP) بفرست؛ XLSX/CSV همان مسیر قبلی را دارد.',
+      message: 'برای ورود از سند، PDF، Word (.docx) یا عکس متن (PNG/JPEG/WebP) بفرست؛ XLSX/CSV همان مسیر قبلی را دارد.',
     });
     return;
   }
@@ -130,13 +132,29 @@ export default async function handler(req: Req, res: Res): Promise<void> {
     return;
   }
 
-  const maxBytes = isPdf ? MAX_STUDENT_PDF_BYTES : MAX_ATTACH_BYTES;
+  // Word هم مثل PDF ساختارمند است؛ همان سقف ۳MB را دارد
+  const maxBytes = isPdf || isDocx ? MAX_STUDENT_PDF_BYTES : MAX_ATTACH_BYTES;
   if (bytes.length > maxBytes) {
     res.status(400).json({
       ok: false,
       code: 'too-large',
       message: isPdf ? EXTRACT_MSG['too-large'] : 'عکس برای ارسال بزرگ‌تر از حد مجاز است؛ نسخهٔ کوچک‌تری انتخاب کن.',
     });
+    return;
+  }
+
+  if (isDocx) {
+    if (!looksLikeZip(bytes)) {
+      res.status(400).json({ ok: false, code: 'unsupported', message: 'این فایل Word معتبر نیست؛ فایل .docx اصلی را انتخاب کن (فایل‌های قدیمی .doc پشتیبانی نمی‌شوند).' });
+      return;
+    }
+    const doc = extractText(new Uint8Array(bytes), fileName, mime || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', MAX_STUDENT_PDF_BYTES);
+    if (!doc.ok) {
+      res.status(400).json({ ok: false, code: doc.code, message: EXTRACT_MSG[doc.code] || 'متنی در فایل Word پیدا نشد.' });
+      return;
+    }
+    const out = await textToCsv(doc.text + (doc.truncated ? '\n(ادامهٔ سند حذف شد)' : ''), fileName, userGeminiKey ? { userGeminiKey } : {});
+    sendResult(res, out, 'docx');
     return;
   }
 

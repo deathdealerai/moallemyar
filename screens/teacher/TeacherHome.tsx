@@ -18,6 +18,19 @@ import { teacherScheduleForDay } from '../../lib/domain/teacherSchedule';
 import { quickActionRows } from '../../lib/domain/homeLayout';
 import { useTourTarget } from '../../components/tour/registry';
 import { dailyClinicSteps, todayPreparationPrompt } from '../../lib/dailyWorkflow';
+import { ensureAlarmPermission, alarmsSupported } from '../../lib/alarms';
+import { ensurePermission, notificationsSupported } from '../../lib/notify';
+
+/** درخواست مجوز اعلان دستگاه (موبایل: اعلان بومی — وب: Notification API) */
+async function askNotificationPermission(): Promise<'granted' | 'denied' | 'unsupported'> {
+  try {
+    if (alarmsSupported()) return await ensureAlarmPermission();
+    if (notificationsSupported()) return (await ensurePermission()) ? 'granted' : 'denied';
+    return 'unsupported';
+  } catch {
+    return 'unsupported';
+  }
+}
 
 const KIND_ICON: Record<string, string> = {
   attendance: 'checkmark-done-outline', exam: 'document-text-outline', plan: 'flag-outline',
@@ -153,10 +166,14 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
         subtitle={`${weekDayNameOfKey(today)} ${shortDateLabel(today)} ${toFa(jy)}`}
         right={
           <Pressable
-            onPress={() => navigate('Settings')}
+            onPress={() => {
+              // ژست کاربر همین‌جاست: مجوز اعلان دستگاه را می‌گیریم و بعد بخش اعلان‌های تنظیمات باز می‌شود
+              void askNotificationPermission();
+              navigate('Settings', { focus: 'notifications', at: Date.now() });
+            }}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel="تنظیم یادآورهای روزانه"
+            accessibilityLabel="اعلان‌ها — اجازهٔ دستگاه و تنظیم یادآورها"
             style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 15, backgroundColor: '#FFFFFF18', borderWidth: 1, borderColor: '#FFFFFF28', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
           >
             <Ionicons name="notifications-outline" size={21} color="#FFFFFF" />
@@ -189,9 +206,18 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
                   : 'اگر امروز کلاس داری، زنگ‌ها را در برنامهٔ هفتگی ثبت کن.'}
               </T>
             </View>
-            <View style={{ width: 52, height: 52, borderRadius: 19, backgroundColor: '#FFFFFF22', borderWidth: 1, borderColor: '#FFFFFF38', alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable
+              onPress={() => navigate('Calendar')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="باز کردن تقویم آموزشی"
+              style={({ pressed }) => ({
+                width: 52, height: 52, borderRadius: 19, backgroundColor: pressed ? '#FFFFFF33' : '#FFFFFF22',
+                borderWidth: 1, borderColor: '#FFFFFF38', alignItems: 'center', justifyContent: 'center',
+              })}
+            >
               <Ionicons name={firstTodayEntry ? 'school-outline' : 'calendar-outline'} size={26} color="#FFF2C6" />
-            </View>
+            </Pressable>
           </Row>
           <View style={{ flexDirection: width < 390 ? 'column' : 'row-reverse', gap: 8, marginTop: 15 }}>
             <Pressable

@@ -310,7 +310,7 @@ export function cardToPrintHtml(card: AiCard, meta?: { subject?: string; classNa
 <style>
   @page { size: A4; margin: 18mm 16mm; }
   * { box-sizing: border-box; }
-  body { font-family: Vazirmatn, Tahoma, "Segoe UI", system-ui, sans-serif; color: #14213d; margin: 0; padding: 24px; line-height: 1.9; }
+  body { font-family: 'Vazirmatn','Iranian Sans','Noto Naskh Arabic','Noto Sans Arabic',Tahoma,Arial,sans-serif; color: #14213d; margin: 0; padding: 24px; line-height: 1.9; }
   @media print { body { padding: 0; } }
   h1 { font-size: 22px; margin: 0 0 4px; border-bottom: 3px solid #2b6cb0; padding-bottom: 8px; }
   .meta { color: #4a5568; font-size: 13px; margin: 4px 0 16px; }
