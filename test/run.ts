@@ -1927,6 +1927,29 @@ test('ارائه‌دهنده‌های افزوده: شناسهٔ مدل‌ها 
   assert.ok(or.models.some((m) => m.endsWith(':free')), 'مدل رایگان OpenRouter لازم است');
 });
 
+test('چند کلید در یک متغیر env: کلید Requesty با «=» و «/» و «+» نباید تکه‌تکه شود', async () => {
+  const { envExtraKeys } = await import('../server/ai/providers');
+  // کلید واقعی Requesty شامل = / + است؛ اگر جداکننده اشتباه باشد، کلید می‌شکند.
+  const k1 = 'rqsty-sk-AAA/BBB+CCC=';
+  const k2 = 'rqsty-sk-DDD/EEE+FFF=';
+  (process as any).env.REQUESTY_API_KEY = `${k1},${k2}`;
+  try {
+    const keys = envExtraKeys('requesty');
+    assert.equal(keys.length, 2, 'دو کلید باید خوانده شود');
+    assert.deepEqual(keys, [k1, k2], 'کلیدها باید دست‌نخورده بمانند (بدون شکستن روی = / +)');
+    assert.ok(keys.every((k) => k.startsWith('rqsty-sk-')), 'پیشوند کلید نباید آسیب ببیند');
+  } finally {
+    delete (process as any).env.REQUESTY_API_KEY;
+  }
+  // جداکننده‌های دیگر هم پشتیبانی می‌شوند
+  (process as any).env.REQUESTY_API_KEY = `${k1};${k2}`;
+  try {
+    assert.equal(envExtraKeys('requesty').length, 2, 'جداکنندهٔ ; هم باید کار کند');
+  } finally {
+    delete (process as any).env.REQUESTY_API_KEY;
+  }
+});
+
 test('Requesty: مسیریاب رایگان با شناسه‌های بررسی‌شده و سرصفحه‌های ردیابی', async () => {
   const rq = EXTRA_PROVIDERS.find((p) => p.id === 'requesty');
   assert.ok(rq, 'Requesty در فهرست ارائه‌دهنده‌ها نیست');
