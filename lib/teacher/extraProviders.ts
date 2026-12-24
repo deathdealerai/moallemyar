@@ -65,12 +65,13 @@ export const EXTRA_PROVIDERS: ExtraProvider[] = [
     env: 'REQUESTY_API_KEY',
     // مسیریاب سازگار با OpenAI. سهمیهٔ رایگان (بررسی ۱ دی ۱۴۰۵):
     // ۲۰ درخواست در دقیقه و ۲۰۰ در روز، مشترک بین همهٔ مدل‌های رایگان، بدون کارت.
-    // چهار مدل با قیمت صفر در /v1/models همین امروز دیده شد؛ ترتیب: فارسی‌پسند و سریع اول.
+    // آزمایش واقعی با همین کلید (۱ دی ۱۴۰۵): gemma-4-31b-it پاسخ فارسیِ کامل و
+    // روان داد (جریان ۷ قطعه، ۱۷٫۷ ثانیه)؛ مدل‌های «reasoning» نمره‌ای کل بودجهٔ
+    // توکن را خوردند و متن ندادند، پس اول می‌آیند ولی با آگاهی از کندی‌شان.
     models: [
       'google/gemma-4-31b-it',
       'nvidia/nemotron-3.5-lightning-30b-a3b',
       'nvidia/nemotron-3-ultra-550b-a55b',
-      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
     ],
   },
   {
