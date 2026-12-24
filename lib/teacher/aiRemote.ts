@@ -685,10 +685,10 @@ export async function askGroqWithKeys(
  */
 const EXTRA_BASES: Record<string, string> = {
   sambanova: 'https://api.sambanova.ai/v1',
+  openrouter: 'https://openrouter.ai/api/v1',
   openai: 'https://api.openai.com/v1',
   deepseek: 'https://api.deepseek.com/v1',
   mistral: 'https://api.mistral.ai/v1',
-  openrouter: 'https://openrouter.ai/api/v1',
 };
 
 /** پایهٔ نشانی یک ارائهدهنده — فقط سمت سرور؛ null یعنی پیکربندی ندارد و زنجیره رد میشود */
@@ -740,6 +740,15 @@ export async function askOpenAIStyle(
       });
       if (res.status === 401 || res.status === 403) {
         return { ok: false, code: 'key', message: `کلید ${provider.label} معتبر نیست؛ کلید را اصلاح یا حذف کن.` };
+      }
+      if (res.status === 402) {
+        // رخداد واقعی SambaNova: کلید معتبر است ولی حساب روش پرداخت ندارد
+        // (PAYMENT_METHOD_REQUIRED). پیام باید همین را بگوید، نه «قطع شبکه».
+        return {
+          ok: false,
+          code: 'limit',
+          message: `${provider.label}: اعتبار یا روش پرداخت حساب تنظیم نشده است.`,
+        };
       }
       if (res.status === 429) {
         const ra = Number(res.headers.get('Retry-After') || 0);

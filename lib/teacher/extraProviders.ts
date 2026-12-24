@@ -36,9 +36,12 @@ export const EXTRA_PROVIDERS: ExtraProvider[] = [
   {
     id: 'sambanova',
     label: 'SambaNova',
-    // پلن رایگان SambaNova Cloud (سازگار با OpenAI): حدود ۲۰ درخواست در دقیقه و ۲۰ در روز برای هر مدل.
+    // پلن رایگان SambaNova Cloud (سازگار با OpenAI). شناسه‌ها با /v1/models همین
+    // کلید بررسی شد (۱ دی ۱۴۰۵): gpt-oss-120b ← gemma-4-31B-it ← GLM-5.3 ←
+    // MiniMax-M3.1-Flash. توجه: تا وقتی روش پرداخت حساب تنظیم نشود، سرویس
+    // HTTP 402 می‌دهد و زنجیره در چند صدم ثانیه از آن می‌گذرد.
     env: 'SAMBANOVA_API_KEY',
-    models: ['gpt-oss-120b', 'gemma-4-31B-it'],
+    models: ['gpt-oss-120b', 'gemma-4-31B-it', 'GLM-5.3', 'MiniMax-M3.1-Flash'],
   },
   {
     id: 'openrouter',

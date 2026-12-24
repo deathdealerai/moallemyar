@@ -1927,6 +1927,60 @@ test('ارائه‌دهنده‌های افزوده: شناسهٔ مدل‌ها 
   assert.ok(or.models.some((m) => m.endsWith(':free')), 'مدل رایگان OpenRouter لازم است');
 });
 
+test('وضعیت موتورها: فقط آماده/نیست، بدون افشای کلید', async () => {
+  const { engineStatus } = await import('../server/ai/health');
+  (process as any).env.SAMBANOVA_API_KEY = 'cae1708d-aaaa-bbbb-cccc-ddddeeeeffff';
+  try {
+    const st = engineStatus();
+    assert.equal(st.sambanova, true, 'SambaNova باید آماده گزارش شود');
+    assert.equal(st.keyless, true);
+    for (const [name, v] of Object.entries(st)) {
+      assert.equal(typeof v, 'boolean', `مقدار ${name} باید بولی باشد، نه کلید`);
+    }
+    const json = JSON.stringify(st);
+    assert.ok(!json.includes('cae1708d'), 'هیچ بخشی از کلید نباید در پاسخ باشد');
+  } finally {
+    delete (process as any).env.SAMBANOVA_API_KEY;
+  }
+  assert.equal(engineStatus().sambanova, false, 'بدون env باید «نیست» گزارش شود');
+});
+
+test('SambaNova: کلید env، دامنهٔ API، و پیام صادقانهٔ «روش پرداخت» (402)', async () => {
+  const sn = EXTRA_PROVIDERS.find((p) => p.id === 'sambanova');
+  assert.ok(sn, 'ارائه‌دهندهٔ SambaNova در فهرست نیست');
+  assert.equal(sn!.env, 'SAMBANOVA_API_KEY');
+  assert.ok(sn!.models.length >= 2, 'مدل‌های SambaNova کم است');
+
+  // کلید فقط از env سرور خوانده می‌شود (به کاربر نمایش داده نمی‌شود)
+  (process as any).env.SAMBANOVA_API_KEY = 'cae1708d-test-0000-1111-222233334444';
+  try {
+    const { envExtraKeys } = await import('../server/ai/providers');
+    assert.equal(envExtraKeys('sambanova').length, 1, 'کلید SambaNova از env خوانده نشد');
+  } finally {
+    delete (process as any).env.SAMBANOVA_API_KEY;
+  }
+
+  const { extraBase, askOpenAIStyle } = await import('../lib/teacher/aiRemote');
+  assert.equal(extraBase('sambanova'), 'https://api.sambanova.ai/v1');
+
+  // رخداد واقعی: کلید معتبر، حساب بدون روش پرداخت → HTTP 402
+  const orig = (globalThis as any).fetch;
+  let calls = 0;
+  (globalThis as any).fetch = async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ error: { code: 'PAYMENT_METHOD_REQUIRED' } }), { status: 402 });
+  };
+  try {
+    const r: any = await askOpenAIStyle(sn!, 'test-key', [{ role: 'user', content: 'سلام' }], {});
+    assert.ok(!r.ok && r.code === 'limit', 'کد خطای 402 باید limit باشد');
+    assert.ok(String(r.message).includes('SambaNova'), 'پیام باید نام سرویس را بگوید');
+    assert.ok(!String(r.message).includes('اینترنت'), 'پیام نباید اشتباهاً شبکه را متهم کند');
+    assert.equal(calls, 1, 'بعد از 402 نباید مدل‌های بعدی همان سرویس را امتحان کند');
+  } finally {
+    (globalThis as any).fetch = orig;
+  }
+});
+
 test('حساب Cloudflare از تنظیمات مشترک می‌آید (پلهٔ کلیددار بی‌صدا رد نمی‌شود)', () => {
   assert.ok(cloudflareAccount().length >= 10, 'حساب Cloudflare خالی است');
   assert.ok(CF_CHAT_MODELS.length >= 2, 'مدل چت Cloudflare کم است');
@@ -3256,9 +3310,20 @@ test('فاز ۱: handler /api/ai/chat — 405/400/429 ساخت‌یافته و �
     return r;
   };
   try {
+    // GET اکنون «وضعیت موتورها» را می‌دهد (بله/خیر، بدون هیچ کلیدی) تا تشخیص
+    // بی‌مدرک نباشد؛ روش‌های دیگر همچنان ۴۰۵ می‌گیرند.
     let res = mkRes();
     await chatHandler({ method: 'GET', headers: {} }, res);
-    assert.equal(res.statusCode, 405, 'GET باید 405 بدهد');
+    assert.equal(res.statusCode, 200, 'GET باید وضعیت موتورها را بدهد');
+    const raw: any = (res as any).body;
+    const health = typeof raw === 'string' ? JSON.parse(raw || '{}') : raw;
+    assert.equal(health.ok, true);
+    assert.equal(typeof health.engines, 'object', 'پاسخ GET باید فهرست موتورها را داشته باشد');
+    assert.ok(!JSON.stringify(health).includes('AIza'), 'هیچ کلیدی نباید در پاسخ سلامت باشد');
+
+    res = mkRes();
+    await chatHandler({ method: 'PUT', headers: {} }, res);
+    assert.equal(res.statusCode, 405, 'روش‌های غیر از GET/POST باید ۴۰۵ بدهند');
 
     res = mkRes();
     await chatHandler({ method: 'POST', body: {}, headers: {} }, res);
@@ -4322,7 +4387,12 @@ test('زنجیرهٔ رایگان: Cloudflare و OpenRouter — دادهٔ مش�
   const remote = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
   assert.ok(remote.includes('CLOUDFLARE_ACCOUNT_ID'), 'حساب Cloudflare باید از env سرور بیاید');
   const errSrc = readFileSync('lib/teacher/aiErrors.ts', 'utf8');
-  assert.ok(errSrc.includes("'cloudflare' | 'openrouter'"), 'EngineName شامل موتورهای جدید نیست');
+  for (const engine of ["cloudflare", "sambanova", "openrouter", "openai", "deepseek", "mistral"]) {
+    assert.ok(errSrc.includes(`'${engine}'`), `EngineName شامل ${engine} نیست`);
+  }
+  // حساب Cloudflare در ماژول مشترک است (چت، تصویر و پلهٔ یدکی از یک جا)
+  const cfSrc = readFileSync('lib/teacher/cloudflareAi.ts', 'utf8');
+  assert.ok(cfSrc.includes('CLOUDFLARE_ACCOUNT_ID'), 'حساب Cloudflare باید از env سرور هم قابل جایگزینی باشد');
 
   // ۷) پایهٔ API: وب same-origin · نیتیو آدرس مطلق (fetch نسبی در RN کار نمیکند)
   const { apiOrigin, apiUrl } = await import('../lib/teacher/apiBase');

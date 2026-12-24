@@ -6,6 +6,7 @@
  * (سازگار با CSP فعلی connect-src 'self') و هیچ کلیدی در کلاینت نیست.
  */
 import { HttpError, precheckChat, runChat, type SseEvent } from '../../server/ai/orchestrator';
+import { engineStatus } from '../../server/ai/health';
 
 type Req = {
   method?: string;
@@ -36,6 +37,11 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   const method = req.method || 'GET';
   if (method === 'OPTIONS') {
     res.status(204).end();
+    return;
+  }
+  if (method === 'GET') {
+    // تشخیص سریع: کدام پلهٔ زنجیره کلید دارد؟ فقط بله/خیر — هیچ بخشی از کلید برنمی‌گردد.
+    res.status(200).json({ ok: true, service: 'moallemyar-chat', engines: engineStatus() });
     return;
   }
   if (method !== 'POST') {
