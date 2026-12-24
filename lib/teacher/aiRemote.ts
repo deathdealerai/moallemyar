@@ -13,6 +13,7 @@ import { toFa } from '../persian';
 import { getGeminiModel, setGeminiModel, geminiKeyPool, keyTail, isGeminiKeyEligible, markGeminiKeyLimit, markGeminiKeyBad, geminiKeyState } from './aiKey';
 import { isGroqKeyEligible, markGroqKeyLimit, markGroqKeyBad, groqKeyState } from './groqKey';
 import { remoteErrorFa } from './aiErrors';
+import { isExtraKeyEligible, markExtraKeyLimit, markExtraKeyBad } from './extraKeyState';
 import type { ChatTurn, RemoteOk, RemoteErr, RemoteResult, EngineName } from './aiErrors';
 import { extraProvider, type ExtraProvider } from './extraProviders';
 import { createUtf8Decoder } from '../utf8';
@@ -864,6 +865,9 @@ export async function askTeacherAI(
     const prov = extraProvider(ek.p);
     if (!prov || !ek.k) continue;
     if (opts?.signal?.aborted) break;
+    // کلیدی که همین چند لحظه پیش سهمیه داد یا نامعتبر بود، دوباره زده نمی‌شود؛
+    // کلید بعدی همان ارائه‌دهنده جلو می‌افتد (با سه کلید Requesty مهم است).
+    if (!isExtraKeyEligible(ek.k)) continue;
     const r = await askOpenAIStyle(prov, ek.k, turns, {
       onDelta: opts?.onDelta,
       signal: opts?.signal,
@@ -883,8 +887,10 @@ export async function askTeacherAI(
     if (r.code === 'key') {
       keyErr = keyErr || r;
       keyErrEngine = keyErrEngine || prov.id;
+      markExtraKeyBad(ek.k);
     } else if (r.code === 'limit') {
       limitErr = r;
+      markExtraKeyLimit(ek.k, r.retryAfterSec);
     }
     opts?.onDelta?.('');
   }

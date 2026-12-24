@@ -1927,6 +1927,61 @@ test('ارائه‌دهنده‌های افزوده: شناسهٔ مدل‌ها 
   assert.ok(or.models.some((m) => m.endsWith(':free')), 'مدل رایگان OpenRouter لازم است');
 });
 
+test('سه کلید Requesty: کلید سهمیه‌خورده کنار گذاشته می‌شود و بعدی می‌زند', async () => {
+  const { resetExtraKeyState, isExtraKeyEligible, markExtraKeyLimit, extraKeyStateSize, keyTag } = await import(
+    '../lib/teacher/extraKeyState'
+  );
+  const { askTeacherAI } = await import('../lib/teacher/aiRemote');
+  resetExtraKeyState();
+
+  const k1 = 'rqsty-sk-FIRST-first-first-AAAAAA';
+  const k2 = 'rqsty-sk-SECOND-second-second-BBBBBB';
+  const k3 = 'rqsty-sk-THIRD-third-third-CCCCCC';
+  assert.equal(keyTag(k1), 'AAAAAA', 'شناسهٔ غیرحساس باید ۶ کاراکتر آخر باشد');
+
+  // کلید اول ۴۲۹ می‌دهد، کلید دوم پاسخ می‌دهد
+  const orig = (globalThis as any).fetch;
+  const hits: string[] = [];
+  (globalThis as any).fetch = async (_url: string, init: any) => {
+    const auth = String((init?.headers?.Authorization || init?.headers?.authorization) ?? '');
+    hits.push(auth.slice(-6));
+    if (auth.endsWith('AAAAAA')) {
+      return new Response(JSON.stringify({ error: { message: 'rate limit' } }), {
+        status: 429,
+        headers: { 'Retry-After': '30' },
+      });
+    }
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'پاسخ سالم' } }] }), { status: 200 });
+  };
+  try {
+    const extraKeys = [
+      { p: 'requesty' as const, k: k1 },
+      { p: 'requesty' as const, k: k2 },
+      { p: 'requesty' as const, k: k3 },
+    ];
+    const r1: any = await askTeacherAI([{ role: 'user', content: 'سلام' }], { apiKeys: [], groqKeys: [], extraKeys });
+    assert.ok(r1.ok, 'باید با کلید دوم پاسخ بیاید');
+    assert.equal(r1.engine, 'requesty');
+    assert.deepEqual(hits, ['AAAAAA', 'BBBBBB'], 'اول کلید اول، بعد کلید دوم باید زده شود');
+    assert.equal(isExtraKeyEligible(k1), false, 'کلید سهمیه‌خورده باید کنار گذاشته شود');
+    assert.equal(isExtraKeyEligible(k2), true, 'کلید سالم باید در دسترس بماند');
+    assert.ok(extraKeyStateSize() >= 1, 'وضعیت باید ثبت شده باشد');
+
+    // درخواست دوم: کلید اول دیگر زده نمی‌شود (بی‌فایده بود)
+    hits.length = 0;
+    const r2: any = await askTeacherAI([{ role: 'user', content: 'سلام دوباره' }], { apiKeys: [], groqKeys: [], extraKeys });
+    assert.ok(r2.ok, 'درخواست دوم هم باید پاسخ بگیرد');
+    assert.deepEqual(hits, ['BBBBBB'], 'کلید سهمیه‌خورده نباید دوباره امتحان شود');
+
+    // کلید نامعتبر ۱۵ دقیقه کنار می‌رود
+    markExtraKeyLimit(k3, 5);
+    assert.equal(isExtraKeyEligible(k3), false);
+  } finally {
+    (globalThis as any).fetch = orig;
+    resetExtraKeyState();
+  }
+});
+
 test('چند کلید در یک متغیر env: کلید Requesty با «=» و «/» و «+» نباید تکه‌تکه شود', async () => {
   const { envExtraKeys } = await import('../server/ai/providers');
   // کلید واقعی Requesty شامل = / + است؛ اگر جداکننده اشتباه باشد، کلید می‌شکند.
