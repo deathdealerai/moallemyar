@@ -12,9 +12,14 @@ import { toEn, toFa, jMonths } from '../persian';
 import { todayJalali } from '../persian';
 import { jalaliKey } from '../persian';
 
-/** فقط رقم‌ها و خط تیره را نگه می‌دارد: «۱۴۰۵/۰۹/۱۸» → «1405-09-18» */
+/** جداکننده‌های «/» و «.» را به خط تیره تبدیل می‌کند: «۱۴۰۵/۰۹/۱۸» → «1405-09-18» */
 export function toDateKeyDigits(input: string | undefined | null): string {
-  return toEn(String(input || '')).replace(/[^\d-]/g, '');
+  const s = toEn(String(input || '')).trim();
+  const parts = s.split(/[\/\-.\u066B]+/).filter((p) => p !== '');
+  if (parts.length === 3 && parts[0].length === 4 && parts.every((p) => /^\d{1,4}$/.test(p))) {
+    return `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+  }
+  return s.replace(/[^\d-]/g, '');
 }
 
 /** کلید امروز به شکل YYYY-MM-DD */

@@ -68,6 +68,8 @@ export function parseSseData(line: string): string | null {
  * می‌شود و کد وضعیت همهٔ تلاش‌ها در `detail` نگه داشته می‌شود.
  */
 const KEYLESS_ATTEMPT_TIMEOUT_MS = 15_000;
+/** سقف زمانی خواندن جریان پاسخ — پاسخ‌های بلند ممکن است بیش از ۱۵ ثانیه طول بکشند */
+const KEYLESS_STREAM_READ_TIMEOUT_MS = 60_000;
 
 function withTimeout(ms: number, signal: AbortSignal | undefined, fn: (s: AbortSignal) => Promise<Response>): Promise<Response> {
   const ctl = new AbortController();
@@ -78,6 +80,32 @@ function withTimeout(ms: number, signal: AbortSignal | undefined, fn: (s: AbortS
     clearTimeout(timer);
     signal?.removeEventListener('abort', onAbort);
   });
+}
+
+/**
+ * خواندن بدنهٔ پاسخ با سقف زمانی.
+ * پیش‌تر تایمر فقط تا رسیدن سرصفحه‌ها بود؛ اگر سرویس بدنه را قفل می‌کرد،
+ * درخواست تا ابد منتظر می‌ماند و نوبت موتور بعدی نمی‌رسید.
+ */
+async function readBodyWithTimeout<T>(res: Response, ms: number, read: () => Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      try {
+        void (res.body as any)?.cancel?.();
+      } catch {
+        /* بی‌اهمیت */
+      }
+      const err = new Error('body-timeout');
+      (err as any).name = 'AbortError';
+      reject(err);
+    }, ms);
+  });
+  try {
+    return await Promise.race([read(), timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 /** خواندن جریان SSE و برگرداندن متن کامل */
@@ -128,7 +156,7 @@ async function askKeylessOnce(
           return { ok: false, code: 'limit', retryAfterSec: Number.isFinite(ra) && ra > 0 ? ra : undefined, message: remoteErrorFa('limit', ra), detail: describeKeylessFailure(records) };
         }
         if (!res.ok) continue;
-        const text = (await res.text()).trim();
+        const text = (await readBodyWithTimeout(res, KEYLESS_ATTEMPT_TIMEOUT_MS, () => res.text())).trim();
         if (text) {
           opts.onDelta?.(text);
           return { ok: true, text };
@@ -156,11 +184,11 @@ async function askKeylessOnce(
       if (!res.ok) continue;
 
       if (stream && res.body) {
-        const full = await readSse(res, opts.onDelta);
+        const full = await readBodyWithTimeout(res, KEYLESS_STREAM_READ_TIMEOUT_MS, () => readSse(res, opts.onDelta));
         if (full.trim()) return { ok: true, text: full };
         continue;
       }
-      const j = await res.json().catch(() => null);
+      const j = await readBodyWithTimeout(res, KEYLESS_ATTEMPT_TIMEOUT_MS, () => res.json().catch(() => null));
       const text = j?.choices?.[0]?.message?.content;
       if (typeof text === 'string' && text.trim()) {
         opts.onDelta?.(text);
@@ -217,7 +245,7 @@ export async function askCloudflareChatAI(
       );
       records.push({ name: `cloudflare ${model}`, status: res.status });
       if (!res.ok) continue;
-      const j = await res.json().catch(() => null);
+      const j = await readBodyWithTimeout(res, 25_000, () => res.json().catch(() => null));
       const text = extractCloudflareText(j);
       if (text) {
         opts?.onDelta?.(text);
@@ -361,13 +389,22 @@ export async function askGeminiAI(
     });
   };
 
-  const mapError = (res: Response): RemoteErr => {
+  const mapError = async (res: Response): Promise<RemoteErr> => {
     if (res.status === 429) {
       const ra = Number(res.headers.get('Retry-After') || 0);
       return { ok: false, code: 'limit', retryAfterSec: Number.isFinite(ra) && ra > 0 ? ra : undefined, message: remoteErrorFa('limit', ra) };
     }
-    if (res.status === 400 || res.status === 401 || res.status === 403) {
+    if (res.status === 401 || res.status === 403) {
       return { ok: false, code: 'key', message: remoteErrorFa('key') };
+    }
+    if (res.status === 400) {
+      // 400 همیشه یعنی «کلید نامعتبر» نیست؛ مثلاً درخواست ردشده هم 400 می‌دهد.
+      // فقط وقتی کلید نامعتبر است آن را bad علامت می‌زنیم تا کلید سالم کنار گذاشته نشود.
+      const bodyText = await readBodyWithTimeout(res, 10_000, () => res.text()).catch(() => '');
+      if (/API_KEY_INVALID|API key not valid|invalid api key/i.test(bodyText)) {
+        return { ok: false, code: 'key', message: remoteErrorFa('key') };
+      }
+      return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
     }
     return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
   };
@@ -383,7 +420,7 @@ export async function askGeminiAI(
       model = await resolveGeminiModel(opts.apiKey, { signal: controller.signal, exclude: [model] }) || model;
       res = await call(model);
     }
-    if (!res.ok) return mapError(res);
+    if (!res.ok) return await mapError(res);
 
     if (stream && res.body) {
       const reader = res.body.getReader();

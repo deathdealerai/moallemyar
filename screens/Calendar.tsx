@@ -127,8 +127,8 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
 
   // ---------- گزارش یک روز: حضور و غیاب + کارها + رویدادها ----------
   const studentsByClass = useMemo(() => {
-    const m: Record<string, number> = {};
-    data.classes.forEach((c) => (m[c.id] = c.students.length));
+    const m: Record<string, string[]> = {};
+    data.classes.forEach((c) => (m[c.id] = c.students.map((st) => st.id)));
     return m;
   }, [data.classes]);
 

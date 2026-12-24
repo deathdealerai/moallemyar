@@ -103,20 +103,24 @@ export type SchoolDaySummary = {
  * آمار حضور کل مدرسه در یک روز.
  * مبنای درصد، «کل دانش‌آموزان مدرسه» است (نه فقط ثبت‌شده‌ها) تا جمع اعداد
  * همیشه با تعداد کل برابر باشد و معلم بتواند صحت آن را چک کند.
+ * اگر به‌جای تعداد، فهرست شناسهٔ دانش‌آموزان داده شود، ثبت‌های دانش‌آموزان
+ * حذف‌شده از کلاس در آمار شمرده نمی‌شوند.
  */
 export function schoolDaySummary(
   state: AttendanceState,
-  studentsByClass: Record<string, number>,
+  studentsByClass: Record<string, number | string[]>,
   dateKey: string,
 ): SchoolDaySummary {
   const day = state[dateKey] || {};
   let present = 0, late = 0, absent = 0, excused = 0, unexcused = 0, unmarked = 0, total = 0;
-  const classIds = new Set([...Object.keys(studentsByClass), ...Object.keys(day)]);
-  classIds.forEach((cid) => {
-    const size = studentsByClass[cid] ?? 0;
+  Object.keys(studentsByClass).forEach((cid) => {
+    const roster = studentsByClass[cid];
+    const ids = Array.isArray(roster) ? new Set(roster) : null;
+    const size = Array.isArray(roster) ? roster.length : roster;
     const rec = day[cid] || {};
     let marked = 0;
-    Object.values(rec).forEach((st) => {
+    Object.entries(rec).forEach(([studentId, st]) => {
+      if (ids && !ids.has(studentId)) return; // دانش‌آموز حذف‌شده از کلاس
       marked += 1;
       if (st === 'present') present += 1;
       else if (st === 'late') late += 1;

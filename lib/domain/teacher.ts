@@ -8,6 +8,7 @@
  * میانگین و روند نمرات، وضعیت تحویل تکالیف (بدون UI/ذخیره‌سازی).
  * ------------------------------------------------------------------ */
 import { toEn } from '../persian';
+import { toDateKeyDigits } from './dateKey';
 import type { DataShape, Homework, TeacherGrade } from '../model/types';
 
 export type PendingKind = 'attendance' | 'exam' | 'plan' | 'homework' | 'meeting' | 'grade' | 'reminder';
@@ -36,6 +37,8 @@ export function pendingTasks(
   todayKey: string,
 ): PendingTask[] {
   const out: PendingTask[] = [];
+  const today = toDateKeyDigits(todayKey);
+  const dateKeyOf = (value?: string) => toDateKeyDigits(value);
   const todayAtt = data.attendance?.[todayKey] || {};
   (data.classes || []).forEach((c) => {
     if (c.students.length > 0 && !todayAtt[c.id]) {
@@ -48,8 +51,8 @@ export function pendingTasks(
     }
   });
   (data.exams || [])
-    .filter((e) => !e.done && e.date && e.date >= todayKey)
-    .sort((a, b) => a.date.localeCompare(b.date))
+    .filter((e) => !e.done && dateKeyOf(e.date) && dateKeyOf(e.date) >= today)
+    .sort((a, b) => dateKeyOf(a.date).localeCompare(dateKeyOf(b.date)))
     .slice(0, 5)
     .forEach((e) => out.push({
       id: `exam-${e.id}`, kind: 'exam',
@@ -58,18 +61,18 @@ export function pendingTasks(
       dateKey: e.date,
     }));
   (data.plans || [])
-    .filter((p) => p.status !== 'done' && p.dueDate && p.dueDate <= todayKey)
-    .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''))
+    .filter((p) => p.status !== 'done' && dateKeyOf(p.dueDate) && dateKeyOf(p.dueDate) <= today)
+    .sort((a, b) => dateKeyOf(a.dueDate).localeCompare(dateKeyOf(b.dueDate)))
     .slice(0, 5)
     .forEach((p) => out.push({
       id: `plan-${p.id}`, kind: 'plan',
       title: p.title,
-      subtitle: p.dueDate === todayKey ? 'مهلت امروز' : `عقب‌افتاده از ${p.dueDate}`,
+      subtitle: dateKeyOf(p.dueDate) === today ? 'مهلت امروز' : `عقب‌افتاده از ${p.dueDate}`,
       dateKey: p.dueDate,
     }));
   (data.homework || [])
-    .filter((h) => h.dueDate && h.dueDate <= todayKey && !homeworkIsComplete(h, studentCount(data, h.classId)))
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .filter((h) => dateKeyOf(h.dueDate) && dateKeyOf(h.dueDate) <= today && !homeworkIsComplete(h, studentCount(data, h.classId)))
+    .sort((a, b) => dateKeyOf(a.dueDate).localeCompare(dateKeyOf(b.dueDate)))
     .slice(0, 5)
     .forEach((h) => out.push({
       id: `hw-${h.id}`, kind: 'homework',
@@ -78,7 +81,7 @@ export function pendingTasks(
       dateKey: h.dueDate,
     }));
   (data.meetings || [])
-    .filter((m) => !m.done && m.date === todayKey)
+    .filter((m) => !m.done && dateKeyOf(m.date) && dateKeyOf(m.date) === today)
     .forEach((m) => out.push({
       id: `meet-${m.id}`, kind: 'meeting',
       title: `ملاقات با اولیا: ${m.student || m.parent}`,

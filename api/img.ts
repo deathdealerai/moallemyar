@@ -21,15 +21,47 @@ function env(name: string): string {
 }
 
 import { cloudflareAccount, CF_IMAGE_MODEL } from '../lib/teacher/cloudflareAi';
+import { rateLimit } from '../server/ai/rateLimit';
 const CF_MODEL = CF_IMAGE_MODEL;
 const SF_MODEL = 'black-forest-labs/FLUX.1-schnell';
 
+/** مهلت کافی برای ساخت و دانلود تصویر (هر موتور تا ۶۰ ثانیه) */
+export const maxDuration = 60;
+
 type ImgResult = { engine: string; mime: string; b64: string };
 
-function cors(res: ServerResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+/** مبدأهای مجاز مرورگر — همان دامنه‌های خود برنامه؛ درخواست بدون مبدأ (نسخهٔ نیتیو) مجاز است */
+const ALLOWED_ORIGINS = new Set([
+  'https://moallemyar-three.vercel.app',
+  'https://moallemyar.ir',
+  'https://www.moallemyar.ir',
+]);
+
+/**
+ * CORS محدود: پیش‌تر «*» بود و هر سایتی می‌توانست پراکسی تصویر را با سهمیهٔ
+ * کلیدهای سرور صدا بزند. اکنون فقط مبدأ خود برنامه (و پیش‌نمایش‌های همان میزبان)
+ * هدر CORS می‌گیرد؛ بقیه فقط محدودیت نرخ دارند.
+ * خروجی: false یعنی مبدأ مرورگر ناشناس است و باید 403 بگیرد.
+ */
+function cors(req: IncomingMessage, res: ServerResponse): boolean {
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
+  if (!origin) return true; // اپ نیتیو یا درخواست بدون مبدأ مرورگر
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+  const sameOrigin = !!host && (origin === `https://${host}` || origin === `http://${host}`);
+  const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  if (!sameOrigin && !ALLOWED_ORIGINS.has(origin) && !local) return false;
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  return true;
+}
+
+function clientIp(req: IncomingMessage): string {
+  const fwd = req.headers['x-forwarded-for'];
+  const first = Array.isArray(fwd) ? fwd[0] : fwd;
+  const ip = String(first || '').split(',')[0].trim() || String(req.headers['x-real-ip'] || '');
+  return ip || 'unknown';
 }
 
 async function viaCloudflare(prompt: string): Promise<ImgResult> {
@@ -80,7 +112,12 @@ async function viaPollinations(prompt: string): Promise<ImgResult> {
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  cors(res);
+  if (!cors(req, res)) {
+    res.statusCode = 403;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ ok: false, error: 'origin-not-allowed' }));
+    return;
+  }
   const method = req.method || 'GET';
   if (method === 'OPTIONS') {
     res.statusCode = 204;
@@ -126,6 +163,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (!prompt) {
     res.statusCode = 400;
     res.end(JSON.stringify({ ok: false, error: 'prompt-required' }));
+    return;
+  }
+
+  // سقف درخواست هر IP برای تصویر (سطل جدا از چت) تا سهمیهٔ موتورها تمام نشود
+  const rl = rateLimit(`img:${clientIp(req)}`);
+  if (!rl.ok) {
+    res.statusCode = 429;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Retry-After', String(rl.retryAfterSec));
+    res.end(JSON.stringify({ ok: false, error: 'rate-limited', retryAfterSec: rl.retryAfterSec }));
     return;
   }
 

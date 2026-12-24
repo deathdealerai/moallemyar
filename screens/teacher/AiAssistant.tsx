@@ -29,13 +29,14 @@ import { askAI, analyzeAI } from '../../lib/teacher/aiClient';
 import type { ChatTurn, EngineName } from '../../lib/teacher/aiRemote';
 import {
   geminiKeyPool, getGeminiKeys, addGeminiKey, removeGeminiKey, looksLikeGeminiKey,
-  keyTail, resetGeminiKeyStates, geminiKeyState,
+  keyTail, resetGeminiKeyStates, geminiKeyState, reloadAiKeysFromStore,
   getExtraKeys, addExtraKey, removeExtraKey, looksLikeExtraKey, extraKeyPools, EXTRA_PROVIDER_IDS,
 } from '../../lib/teacher/aiKey';
+import { hydrateKeyStore } from '../../lib/teacher/keyStore';
 import { EXTRA_PROVIDERS } from '../../lib/teacher/extraProviders';
 import {
   addGroqKey, getGroqKeys, removeGroqKey, looksLikeGroqKey, groqKeyPool,
-  resetGroqKeyStates, groqKeyState,
+  resetGroqKeyStates, groqKeyState, reloadGroqKeysFromStore,
 } from '../../lib/teacher/groqKey';
 import { parseActionsFromText, describeActionFa, applyAiAction, stripActionBlocks, type AiAction } from '../../lib/teacher/aiActions';
 import { speakFa, stopSpeak, isTtsSupported } from '../../lib/tts';
@@ -120,6 +121,18 @@ export function AiAssistant() {
   const personalKeys = useMemo(() => getGeminiKeys(), [keyVer]);
   const personalGroq = useMemo(() => getGroqKeys(), [keyVer]);
   const hasKey = pool.length > 0 || groqPool.length > 0;
+
+  // کلیدهای ذخیره‌شده روی گوشی را یک‌بار بخوان تا بعد از بستن برنامه هم بمانند
+  useEffect(() => {
+    let alive = true;
+    void hydrateKeyStore().then(() => {
+      if (!alive) return;
+      reloadAiKeysFromStore();
+      reloadGroqKeysFromStore();
+      setKeyVer((v) => v + 1);
+    });
+    return () => { alive = false; };
+  }, []);
   const [listening, setListening] = useState(false);
   const [voiceChat, setVoiceChat] = useState(false);
   const voiceChatRef = useRef(false);

@@ -22,6 +22,8 @@ type Res = {
 };
 
 export const config = { supportsResponseStreaming: true };
+/** مهلت کافی برای پاسخ‌های بلند جریانی (پیش‌تر بدون سقف بود و ممکن بود وسط پاسخ قطع شود) */
+export const maxDuration = 60;
 
 function clientIp(req: Req): string {
   const fwd = req.headers?.['x-forwarded-for'];

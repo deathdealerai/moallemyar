@@ -819,7 +819,7 @@ function normalizePriority(value: unknown): string {
 
 function normalizeStatus(value: unknown): string {
   const v = normalizeHeader(value);
-  if (['doing', 'درحالاستخدام', 'درحالااجرا', 'درحالانجام'].includes(v)) return 'doing';
+  if (['doing', 'درحالاستخدام', 'درحالاجرا', 'درحالانجام'].includes(v)) return 'doing';
   if (['done', 'انجامشده', 'کامل', 'تکمیلشده'].includes(v)) return 'done';
   return 'todo';
 }

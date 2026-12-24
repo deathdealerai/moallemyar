@@ -43,6 +43,7 @@ import { AlarmWatcher } from './components/AlarmWatcher';
 import { UpdateNotice } from './components/UpdateNotice';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { describeStorageError } from './lib/storage';
+import { hydrateKeyStore } from './lib/teacher/keyStore';
 
 const TABS = [
   { label: 'خانه', icon: 'home', iconOff: 'home-outline' },
@@ -303,7 +304,7 @@ function Shell() {
     <ContactSheetProvider>
     <NavProvider value={{ openMenu, navigate, goTab, openSearch: () => setSearchOpen(true), openHelp: (section?: string) => (section ? startGuide(section as TourSectionId) : setHelpOpen(true)) }}>
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
-        <StatusBar style="light" />
+        <StatusBar style={theme.dark ? 'light' : 'dark'} />
         {/* معادل adjustResize برای اندروید ۱۵ (edge-to-edge) */}
         <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
         <View role="main" style={{ flex: 1, marginRight: isDesktop && stack.length === 0 ? 252 : 0 }}>
@@ -497,6 +498,12 @@ function Shell() {
 }
 
 export default function App() {
+  // کلیدهای شخصی هوش مصنوعی را روی دستگاه (اندروید/iOS) زودتر بخوان تا
+  // پیش از اولین فراخوانی دستیار آماده باشند.
+  useEffect(() => {
+    void hydrateKeyStore();
+  }, []);
+
   // فونت‌های برنامه: در دستگاه از TTF، در وب از WOFF2 همان فونت کامل
   // (هیچ گلیفی حذف نشده؛ شکل حروف ک و ی دست‌نخورده است)
   const [fontsLoaded] = useFonts({

@@ -140,17 +140,23 @@ export async function removeKey(key: string): Promise<void> {
  * نوشتن با تأخیر — نسخهٔ سازگار با کدهای قبلی.
  * درخواست‌های پیاپی روی یک کلید ادغام می‌شوند و فقط آخرین مقدار نوشته می‌شود.
  */
-const pending = new Map<string, { value: unknown; timer: ReturnType<typeof setTimeout> }>();
+type PendingWrite = { value: unknown; timer: ReturnType<typeof setTimeout>; resolve: (ok: boolean) => void };
+const pending = new Map<string, PendingWrite>();
 
 export function saveJSON<T>(key: string, value: T, delayMs = 350): Promise<boolean> {
   const prev = pending.get(key);
-  if (prev) clearTimeout(prev.timer);
+  if (prev) {
+    // درخواست قبلی با درخواست تازه جایگزین شد؛ Promise قبلی باید بسته شود
+    // (پیش‌تر هرگز حل نمی‌شد و منتظر ماندن روی آن برنامه را معلق می‌کرد)
+    clearTimeout(prev.timer);
+    prev.resolve(false);
+  }
   return new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => {
       pending.delete(key);
       void saveJSONStrict(key, value).then(resolve);
     }, delayMs);
-    pending.set(key, { value, timer });
+    pending.set(key, { value, timer, resolve });
   });
 }
 
@@ -161,7 +167,7 @@ export async function flushWrites(): Promise<void> {
   await Promise.all(
     entries.map(([key, item]) => {
       clearTimeout(item.timer);
-      return saveJSONStrict(key, item.value);
+      return saveJSONStrict(key, item.value).then(item.resolve);
     })
   );
 }

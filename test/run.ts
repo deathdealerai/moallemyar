@@ -197,6 +197,9 @@ test('کلید تاریخ ورودی کاربر یکسان‌سازی می‌ش�
   // ارقام فارسی با جداکنندهٔ «-» (رفتار فعلی برنامه — بدون تغییر)
   assert.equal(toDateKeyDigits('۱۴۰۵-۰۹-۱۸'), '1405-09-18');
   assert.equal(toDateKeyDigits('1405-09-18'), '1405-09-18');
+  assert.equal(toDateKeyDigits('۱۴۰۵/۰۹/۱۸'), '1405-09-18');
+  assert.equal(toDateKeyDigits('1405.09.18'), '1405-09-18');
+  assert.equal(toDateKeyDigits('1405/9/8'), '1405-09-08');
   assert.equal(toDateKeyDigits(''), '');
   assert.equal(normalizeDateKey('', '1405-09-18'), '1405-09-18');
 });
@@ -258,6 +261,16 @@ test('خلاصهٔ حضور: «غیبت موجه» جدا شمرده می‌شو
   assert.equal(sum.percent, 50);
   const empty = schoolDaySummary({}, { c1: 2 }, '1405-09-23');
   assert.deepEqual({ p: empty.present, a: empty.absent, u: empty.unmarked, pct: empty.percent }, { p: 0, a: 0, u: 2, pct: 0 });
+});
+
+test('خلاصهٔ حضور: دانش‌آموز حذف‌شده از کلاس شمرده نمی‌شود', () => {
+  const st = { '1405-09-24': { c1: { a: 'present', b: 'absent', removed: 'absent' } } };
+  const sum = schoolDaySummary(st as any, { c1: ['a', 'b'] }, '1405-09-24');
+  assert.deepEqual(
+    { p: sum.present, a: sum.absent, u: sum.unmarked, t: sum.total },
+    { p: 1, a: 1, u: 0, t: 2 },
+  );
+  assert.equal(sum.present + sum.absent + sum.unmarked, sum.total);
 });
 
 /* ----------------------- منطق دامنه: امتحان‌ها ----------------------- */
@@ -343,6 +356,15 @@ test('میان‌برهای صفحهٔ اصلی: ترتیب/نمایش در ذخ
   assert.ok(home.includes('HomeQuickEditor'), 'ویرایشگر میان‌برها در صفحهٔ اصلی نیست');
   assert.ok(home.includes('بازنشانی به پیش‌فرض'), 'دکمهٔ بازنشانی ویرایشگر نیست');
   assert.ok(home.includes('quickActionRows(quick, width)'), 'چیدمان واکنش‌گرا باید حفظ شود');
+});
+
+test('ورود برنامه‌ریز: وضعیت «در حال اجرا» به doing تبدیل می‌شود', () => {
+  const grid = delimitedTextToGrid('عنوان,وضعیت,مهلت\nکار نمونه,در حال اجرا,1405/09/18');
+  const parsed = parseExternalTables([{ name: 'برنامه‌ریزی', grid }]);
+  assert.ok(parsed);
+  assert.equal(parsed!.data.plans.length, 1);
+  assert.equal(parsed!.data.plans[0].status, 'doing');
+  assert.equal(parsed!.data.plans[0].dueDate, '1405-09-18');
 });
 
 test('CSV کامل: همهٔ کلیدهای DataShape بدون حذف بخش‌های خالی رفت‌وبرگشت می‌کنند', () => {
@@ -726,7 +748,8 @@ test('ویرایش کلاس فقط نام و پایه را عوض می‌کند 
 /* ------------------ منطق دامنه: ساعت و به‌روزرسانی ------------------ */
 test('تجزیه و قالب‌بندی ساعت', () => {
   assert.deepEqual(parseTime('14:35'), [14, 35]);
-  assert.deepEqual(parseTime('۹:۰۵'), [0, 0]);
+  assert.deepEqual(parseTime('۹:۰۵'), [9, 5]);
+  assert.deepEqual(parseTime('۱۴:۳۵'), [14, 35]);
   assert.deepEqual(parseTime(''), [0, 0]);
   assert.equal(formatTime(8, 5), '08:05');
 });
@@ -2065,7 +2088,9 @@ test('دستیار ۰٫۸: همهٔ کلیدها نامعتبر ← خطای ص�
   (globalThis as any).fetch = async (url: any) => {
     const u = String(url);
     if (u.includes('pollinations')) { sawPollinations = true; return new Response('data: {"choices":[{"delta":{"content":"جواب بدون کلید"}}]}\n\n', { status: 200 }); }
-    return mode === 'bad' ? new Response('bad', { status: 400 }) : new Response('quota', { status: 429 });
+    return mode === 'bad'
+      ? new Response('{"error":{"message":"API key not valid. Please pass a valid API key."}}', { status: 400 })
+      : new Response('quota', { status: 429 });
   };
   const r1 = await askTeacherAI([{ role: 'user', content: 'سلام' }], { apiKeys: ['AIzaBAD1', 'AIzaBAD2'], onDelta: () => {} });
   assert.ok(!r1.ok && r1.code === 'key', JSON.stringify(r1));
@@ -2230,6 +2255,26 @@ test('معلم‌یار: میز کار، کارهای امروز را از حض�
   assert.deepEqual(kinds, ['attendance', 'exam', 'homework', 'plan']);
   assert.equal(homeworkIsComplete(data.homework[0], 1), false);
   assert.equal(homeworkIsComplete({ ...data.homework[0], deliveredIds: ['s1'] }, 1), true);
+});
+
+test('معلم‌یار: تاریخ‌های فارسی و جداکننده‌دار در کارهای امروز درست مقایسه می‌شوند', () => {
+  const today = '1405-09-18';
+  const data: any = {
+    classes: [{ id: 'c1', name: '۵ الف', grade: 'پنجم', students: [{ id: 's1', name: 'علی' }] }],
+    attendance: { [today]: { c1: { s1: 'present' } } },
+    exams: [
+      { id: 'past', subject: 'گذشته', date: '۱۴۰۵/۰۹/۱۷', done: false },
+      { id: 'today', subject: 'امروز', date: '۱۴۰۵/۰۹/۱۸', done: false },
+    ],
+    plans: [{ id: 'p1', title: 'کار', status: 'todo', dueDate: '۱۴۰۵/۰۹/۱۷' }],
+    homework: [{ id: 'h1', classId: 'c1', subject: 'ریاضی', title: 'تمرین', dueDate: '1405/09/10', deliveredIds: [] }],
+    meetings: [{ id: 'm1', parent: 'ولی', student: 'علی', date: '۱۴۰۵/۰۹/۱۸', topic: 'جلسه', done: false }],
+    grades: [],
+  };
+  const tasks = pendingTasks(data, today);
+  assert.deepEqual(tasks.map((t) => t.id).sort(), ['exam-today', 'hw-h1', 'meet-m1', 'plan-p1']);
+  assert.ok(!tasks.some((t) => t.id === 'exam-past'), 'آزمون گذشته نباید در کارهای امروز بیاید');
+  assert.equal(tasks.find((t) => t.id === 'plan-p1')!.subtitle, 'عقب‌افتاده از ۱۴۰۵/۰۹/۱۷');
 });
 
 test('معلم‌یار: میانگین و هشدار افت تحصیلی از روند نمرات عددی', () => {

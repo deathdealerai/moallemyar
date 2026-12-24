@@ -8,9 +8,11 @@
  * قالب ذخیره‌سازی همان «HH:MM» با ارقام لاتین است (سازگار با دادهٔ قبل).
  */
 
+import { toEn } from '../persian';
+
 /** «۱۰:۳۰» یا «10:30» یا «10.30» → [10, 30] */
 export function parseTime(value: string | undefined | null): [number, number] {
-  const m = String(value || '').trim().match(/^(\d{1,2})\s*[:.]\s*(\d{1,2})$/);
+  const m = toEn(String(value || '')).trim().match(/^(\d{1,2})\s*[:.]\s*(\d{1,2})$/);
   if (!m) return [0, 0];
   const h = Math.min(23, Math.max(0, Number(m[1])));
   const min = Math.min(59, Math.max(0, Number(m[2])));
@@ -24,7 +26,7 @@ export function formatTime(hour: number, minute: number): string {
 
 /** آیا رشته، ساعت معتبر است؟ */
 export function isValidTime(value: string): boolean {
-  return /^(\d{1,2})\s*[:.]\s*(\d{1,2})$/.test(String(value || '').trim());
+  return /^(\d{1,2})\s*[:.]\s*(\d{1,2})$/.test(toEn(String(value || '')).trim());
 }
 
 /**

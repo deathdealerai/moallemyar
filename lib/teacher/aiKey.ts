@@ -1,10 +1,12 @@
 /**
  * معلم‌یار — بانک کلیدهای Google Gemini با چرخش خودکار
  * طراحی و توسعه: مهدی همتی علمدارلو — © ۱۴۰۵
- * نکتهٔ امنیتی: کلیدها فقط روی دستگاه خود معلم (localStorage) می‌مانند؛
+ * نکتهٔ امنیتی: کلیدها فقط روی دستگاه خود معلم (localStorage یا AsyncStorage) می‌مانند؛
  * هرگز در مخزن عمومی GitHub یا نسخهٔ پشتیبان داده‌ها ذخیره نمی‌شوند.
  */
 
+
+import { kvGet, kvSet } from './keyStore';
 
 const LS_KEYS = 'moallemyar.gemini.keys';
 const LS_KEY_STATE = 'moallemyar.gemini.keyState';
@@ -15,21 +17,12 @@ let memKeys: string[] | null = null;
 let memState: Record<string, GeminiKeyState> | null = null;
 let memModel: string | null = null;
 
+/* ذخیره‌سازی پایدار: وب localStorage · نیتیو AsyncStorage (keyStore) */
 function lsGet(k: string): string | null {
-  try {
-    const v = (globalThis as any)?.localStorage?.getItem?.(k);
-    return typeof v === 'string' ? v : null;
-  } catch {
-    return null;
-  }
+  return kvGet(k);
 }
 function lsSet(k: string, v: string | null) {
-  try {
-    if (v == null || v === '') (globalThis as any)?.localStorage?.removeItem?.(k);
-    else (globalThis as any)?.localStorage?.setItem?.(k, v);
-  } catch {
-    /* حافظهٔ محلی در دسترس نیست — فقط mem */
-  }
+  kvSet(k, v);
 }
 
 export type GeminiKeyStatus = 'ok' | 'limit' | 'bad';
@@ -260,5 +253,13 @@ export function extraKeyPools(): Record<string, string> {
 
 /** فقط برای تست‌ها */
 export function resetExtraKeyMem() {
+  memExtra = null;
+}
+
+/** پس از بارگذاری کلیدهای ذخیره‌شده روی دستگاه (hydrateKeyStore) حافظهٔ ماژول از نو خوانده شود */
+export function reloadAiKeysFromStore() {
+  memKeys = null;
+  memState = null;
+  memModel = null;
   memExtra = null;
 }

@@ -26,6 +26,8 @@ type Res = {
 };
 
 export const config = { supportsResponseStreaming: true };
+/** مهلت کافی برای تحلیل سند و پاسخ جریانی */
+export const maxDuration = 60;
 
 const ANALYZE_SYSTEM =
   'تو دستیار تحلیل اسناد معلمی هستی. فقط بر اساس متن سند داده‌شده پاسخ بده، ' +
