@@ -16,6 +16,7 @@ import {
 import { toFa, todayKeyJ, weekDayNameOfKey, shortDateLabel, shiftKey } from '../lib/persian';
 import { shareText } from '../lib/share';
 import { useUndo } from '../components/kit/snackbar';
+import { ConfirmDeleteSheet, HoldToDeleteHint, LONG_PRESS_MS, useDeleteFlow } from '../components/kit/longPress';
 import { useTourTarget } from '../components/tour/registry';
 import {
   plannerCounts,
@@ -91,11 +92,24 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
     update((d) => ({ ...d, plans: cyclePlannerStatus(d.plans || [], task.id) }));
   };
 
-  const remove = (id: string) => {
-    const before = data;
-    update((d) => ({ ...d, plans: removePlannerTask(d.plans || [], id) }));
-    undo.show('برنامهٔ درسی حذف شد', () => update(() => before));
-  };
+  /**
+   * حذف کار با نگه‌داشتن ۳ ثانیه + تأیید + فرصت ۵ ثانیه‌ای بازگرداندن.
+   * کار دقیقاً به جای قبلی خودش (و با همان اولویت/وضعیت) برمی‌گردد.
+   */
+  const taskDelete = useDeleteFlow<PlannerTask>({
+    labelOf: (p) => p.title,
+    remove: (p) => {
+      const index = (data.plans || []).findIndex((x) => x.id === p.id);
+      update((d) => ({ ...d, plans: removePlannerTask(d.plans || [], p.id) }));
+      return () => update((d) => {
+        if ((d.plans || []).some((x) => x.id === p.id)) return d;
+        const next = [...(d.plans || [])];
+        next.splice(Math.max(0, Math.min(index, next.length)), 0, p);
+        return { ...d, plans: next };
+      });
+    },
+    message: (p) => `کار «${p.title}» حذف شد`,
+  });
 
   const openNew = () => { setForm(emptyTask()); setOpen(true); };
   const openEdit = (t: PlannerTask) => { setForm({ ...emptyTask(), ...t }); setOpen(true); };
@@ -156,6 +170,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
       />
 
       <View style={{ paddingHorizontal: 16, paddingTop: 12, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+        <HoldToDeleteHint label="برای حذف کار، ۳ ثانیه روی کارت آن نگه دارید" />
         <View ref={tStats} collapsable={false}>
         <Row gap={8} style={{ marginBottom: 10 }}>
           {statChip('layers-outline', 'کل کارها', counts.all, theme.primary)}
@@ -191,7 +206,9 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
             const st = statusOf(p.status);
             const late = p.status !== 'done' && p.dueDate && p.dueDate < today;
             return (
-              <Card key={p.id} style={{ marginBottom: 10, borderRightWidth: 4, borderRightColor: pr.color }} onPress={() => openEdit(p)}>
+              <Card key={p.id} style={{ marginBottom: 10, borderRightWidth: 4, borderRightColor: pr.color }} onPress={() => openEdit(p)}
+                onLongPress={() => taskDelete.ask(p)} delayLongPress={LONG_PRESS_MS}
+                accessibilityLabel={`کار ${p.title}`} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
                 <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <View style={{ flex: 1 }}>
                     <Row gap={6} style={{ alignItems: 'center', marginBottom: 4 }}>
@@ -228,7 +245,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
                     <Pressable onPress={() => cycleStatus(p)} hitSlop={8} accessibilityLabel="تغییر وضعیت">
                       <IconCircle name={st.icon} color={st.color} bg={st.color + '18'} size={18} />
                     </Pressable>
-                    <Pressable onPress={() => remove(p.id)} hitSlop={8} accessibilityLabel="حذف کار">
+                    <Pressable onPress={() => taskDelete.ask(p)} hitSlop={8} accessibilityLabel="حذف کار">
                       <Ionicons name="trash-outline" size={17} color={theme.danger} />
                     </Pressable>
                   </View>
@@ -239,6 +256,14 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
         </ScrollView>
       </FadeSlide>
 
+      <ConfirmDeleteSheet
+        visible={!!taskDelete.pending}
+        title="حذف کار"
+        name={taskDelete.pending?.title}
+        note="این کار از «کارهای من» حذف می‌شود؛ تا ۵ ثانیه فرصت بازگرداندن داری."
+        onCancel={taskDelete.cancel}
+        onConfirm={taskDelete.confirm}
+      />
       <FAB innerRef={tFab} onPress={openNew} bottom={104} label="افزودن کار" />
 
       {msg ? (
@@ -306,7 +331,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
         <Field label="توضیح ارزیابی (اختیاری)" value={form.evalNote || ''} onChangeText={(t) => setForm({ ...form, evalNote: t })} placeholder="کیفیت اجرا، نقاط قوت و نکات اصلاحی" multiline />
 
         <Button label={form.id ? 'ذخیرهٔ تغییرات' : 'ثبت کار'} icon="save-outline" onPress={saveForm} style={{ marginTop: 6 }} />
-        {form.id ? <Button label="حذف کار" icon="trash-outline" variant="danger" onPress={() => { remove(form.id); setOpen(false); }} style={{ marginTop: 10 }} /> : null}
+        {form.id ? <Button label="حذف کار" icon="trash-outline" variant="danger" onPress={() => { const target = form; setOpen(false); taskDelete.ask(target); }} style={{ marginTop: 10 }} /> : null}
       </Sheet>
 
       <DatePickerJalali visible={pickStart} value={form.startDate || today} onClose={() => setPickStart(false)} onPick={(k) => { setForm({ ...form, startDate: k }); setPickStart(false); }} title="شروع بازهٔ زمانی" />

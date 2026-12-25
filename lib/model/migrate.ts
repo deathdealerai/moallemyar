@@ -13,7 +13,7 @@ import type { DataShape } from './types';
 const AVATAR_ID_SET = ['male-serious', 'male-thoughtful', 'male-happy', 'female-serious', 'female-thoughtful', 'female-happy'];
 
 /** بخش‌هایی که «پیکربندی»اند و اگر نبودند، مقدار پیش‌فرض می‌گیرند */
-const CONFIG_KEYS = ['calendarSettings', 'academicYears', 'profile', 'schedulePeriods', 'teacherSchedulePeriods'] as const;
+const CONFIG_KEYS = ['calendarSettings', 'academicYears', 'profile', 'schedulePeriods', 'teacherSchedulePeriods', 'hiddenLibraryIds'] as const;
 /** بخش‌هایی که «رکورد کاربر»اند؛ برای کاربر قدیمی هرگز با داده‌ی نمونه پر نمی‌شوند */
 const RECORD_KEYS = [
   'classes', 'attendance', 'schedule', 'teacherSchedule', 'exams', 'meetings',

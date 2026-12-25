@@ -19,6 +19,7 @@ const SECTION_KEYS = [
   'exams', 'meetings', 'events', 'sms', 'documents',
   'calendarSettings', 'plans', 'moduleOrder', 'homeQuick', 'profile',
   'grades', 'homework', 'portfolio', 'lessonPlans', 'questions', 'teacherExams',
+  'hiddenLibraryIds',
   'sampleIds',
 ] as const;
 

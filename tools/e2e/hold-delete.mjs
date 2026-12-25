@@ -173,10 +173,8 @@ try {
   check('«بازگرداندن» آزمون را برمی‌گرداند', examsRestored === examsBefore, `${examsAfter} → ${examsRestored}`);
 
   /* ---------------- بخش سوم: تکلیف، جلسات، رویداد تقویم ---------------- */
-  const confirmVisible = async () => page.locator('[aria-label="حذف کن"]').first().isVisible().catch(() => false);
-
   /** چرخهٔ کامل یک فهرست: نگه‌داشتن → تأیید → حذف → بازگرداندن */
-  async function holdDeleteUndo(url, cardLocator, label) {
+  async function holdDeleteUndo(url, cardLocator, label, confirmLabel = 'حذف کن') {
     await openList(url);
     const card = cardLocator();
     const before = await card.count();
@@ -184,8 +182,8 @@ try {
 
     await hold(page, card.first(), HOLD_MS);
     await page.waitForTimeout(600);
-    check(`${label}: نگه‌داشتن ۳ ثانیه شیت تأیید می‌آورد`, await confirmVisible());
-    await page.locator('[aria-label="حذف کن"]').first().click({ timeout: 8000 });
+    check(`${label}: نگه‌داشتن ۳ ثانیه شیت تأیید می‌آورد`, await page.locator(`[aria-label="${confirmLabel}"]`).first().isVisible().catch(() => false));
+    await page.locator(`[aria-label="${confirmLabel}"]`).first().click({ timeout: 8000 });
     await page.waitForTimeout(800);
     const after = await cardLocator().count();
     check(`${label}: پس از تأیید حذف می‌شود`, after === before - 1, `${before} → ${after}`);
@@ -211,6 +209,29 @@ try {
 
   // ۵) رویداد تقویم (دادهٔ نمونهٔ امروز)
   await holdDeleteUndo('#/tab/1/Calendar', () => page.locator('[aria-label="بررسی تکالیف کلاس ۷ٰ١ الف"]'), 'رویداد تقویم');
+
+  // ۶) کارهای من (برنامه‌ریز — دادهٔ نمونه دارد)
+  await holdDeleteUndo('#/tab/1/Planner', () => page.locator('[aria-label^="کار "]'), 'کار برنامه‌ریز');
+
+  // ۷) قالب‌های پیامک (دادهٔ نمونه دارد)
+  await holdDeleteUndo('#/tab/1/Sms', () => page.locator('[aria-label^="قالب "]'), 'قالب پیامک');
+
+  // ۸) کتابخانه: پنهان‌کردن منبع با تأیید «پنهان کن» و بازگرداندن
+  const libCard = () => page.locator('[aria-label="شبکه رشد — بانک محتوای آموزشی درسی"]');
+  await holdDeleteUndo('#/tab/2/Library', libCard, 'منبع کتابخانه', 'پنهان کن');
+
+  // ۹) دکمهٔ «بازگرداندن منابع پنهان‌شده»: یک منبع پنهان می‌شود و از همان دکمه برمی‌گردد
+  await hold(page, libCard().first(), HOLD_MS);
+  await page.waitForTimeout(500);
+  await page.locator('[aria-label="پنهان کن"]').first().click({ timeout: 8000 });
+  await page.waitForTimeout(700);
+  const hiddenCount = await libCard().count();
+  check('کتابخانه: منبع پس از «پنهان کن» از فهرست می‌رود', hiddenCount === 0, `کارت‌ها: ${hiddenCount}`);
+  const restoreAllBtn = page.locator('[aria-label^="بازگرداندن "]').first();
+  check('کتابخانه: دکمهٔ «بازگرداندن منابع پنهان‌شده» ظاهر می‌شود', await restoreAllBtn.isVisible().catch(() => false));
+  await restoreAllBtn.click({ timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  check('کتابخانه: دکمهٔ بازگرداندن، منبع را به فهرست برمی‌گرداند', (await libCard().count()) === 1);
 } catch (err) {
   check('اجرای سناریو بدون خطا', false, String(err?.message || err).split('\n')[0]);
 } finally {

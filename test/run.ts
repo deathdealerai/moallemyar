@@ -5421,6 +5421,9 @@ test('حذف با نگه‌داشتن: ۳ ثانیه نگه‌داشتن، تأ�
     ['screens/teacher/Homework.tsx', 'تکلیف'],
     ['screens/Meetings.tsx', 'جلسه'],
     ['screens/Calendar.tsx', 'رویداد تقویم'],
+    ['screens/Planner.tsx', 'کار برنامه‌ریز'],
+    ['screens/teacher/Library.tsx', 'منبع کتابخانه'],
+    ['screens/Sms.tsx', 'قالب پیامک'],
   ] as const) {
     const src = readFileSync(file, 'utf8');
     assert.ok(src.includes('delayLongPress={LONG_PRESS_MS}'), `${label}: نگه‌داشتن ۳ ثانیه وصل نیست`);

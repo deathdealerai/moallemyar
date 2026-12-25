@@ -7,6 +7,7 @@ import { T, Card, Row, FAB, Sheet, Field, Button, EmptyState, useTheme, useLayou
 import { openExternalUrl } from '../lib/security/urls';
 import { copyText } from '../lib/clipboard';
 import { useUndo } from '../components/kit/snackbar';
+import { ConfirmDeleteSheet, HoldToDeleteHint, LONG_PRESS_MS, useDeleteFlow } from '../components/kit/longPress';
 import { useStore, uid, SmsTemplate } from '../lib/store';
 import { toFa } from '../lib/persian';
 
@@ -31,7 +32,24 @@ export function Sms({ onBack }: { onBack: () => void }) {
   const allSelected = !!cls && cls.students.length > 0 && cls.students.every((s) => selected[s.id]);
 
   const save = () => { if (!form.title.trim()) { snack.show('عنوان پیام را وارد کن.', undefined, { icon: 'alert-circle-outline', ms: 3000 }); return; } update((d) => { const exists = d.sms.some((e) => e.id === form.id); return { ...d, sms: exists ? d.sms.map((e) => (e.id === form.id ? form : e)) : [...d.sms, { ...form, id: uid() }] }; }); setOpen(false); };
-  const remove = (id: string) => update((d) => ({ ...d, sms: d.sms.filter((e) => e.id !== id) }));
+  /**
+   * حذف قالب پیامک با نگه‌داشتن ۳ ثانیه + تأیید + فرصت ۵ ثانیه‌ای بازگرداندن.
+   * قالب دقیقاً به جای قبلی خودش برمی‌گردد.
+   */
+  const smsDelete = useDeleteFlow<{ id: string; title: string; body: string }>({
+    labelOf: (s) => s.title,
+    remove: (s) => {
+      const index = data.sms.findIndex((x) => x.id === s.id);
+      update((d) => ({ ...d, sms: d.sms.filter((x) => x.id !== s.id) }));
+      return () => update((d) => {
+        if (d.sms.some((x) => x.id === s.id)) return d;
+        const next = [...d.sms];
+        next.splice(Math.max(0, Math.min(index, next.length)), 0, s as any);
+        return { ...d, sms: next };
+      });
+    },
+    message: (s) => `قالب «${s.title}» حذف شد`,
+  });
 
   const openSend = (s: SmsTemplate) => { setSend(s); setSelected({}); setClassId(data.classes[0]?.id ?? ''); };
   const toggleStudent = (id: string) => setSelected((p) => ({ ...p, [id]: !p[id] }));
@@ -70,13 +88,16 @@ export function Sms({ onBack }: { onBack: () => void }) {
         {shownSms.length === 0 ? <EmptyState icon="chatbubbles-outline" title={q ? 'نتیجه‌ای پیدا نشد' : 'قالبی ثبت نشده'} subtitle={q ? 'عبارت دیگری را امتحان کنید' : 'با دکمه + قالب پیامک بساز'} /> : (
           <>
           <SectionHeader icon="chatbubbles-outline" title="قالب‌های پیامک" subtitle={`${toFa(shownSms.length)} قالب`} />
+          <HoldToDeleteHint label="برای حذف قالب، ۳ ثانیه روی کارت آن نگه دارید" />
           {shownSms.map((s) => (
-          <Card key={s.id} style={{ marginBottom: 10, paddingVertical: 13 }}>
+          <Card key={s.id} style={{ marginBottom: 10, paddingVertical: 13 }}
+            onLongPress={() => smsDelete.ask(s)} delayLongPress={LONG_PRESS_MS}
+            accessibilityLabel={`قالب ${s.title}`} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
             <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
               <Row gap={10} style={{ flex: 1 }}><Ionicons name="mail-outline" size={20} color={theme.primary} /><T weight="700" style={{ flex: 1 }}>{s.title}</T></Row>
               <Row gap={12}>
                 <Pressable accessibilityLabel={`ویرایش قالب ${s.title}`} onPress={() => { setForm(s); setOpen(true); }} hitSlop={6}><Ionicons name="create-outline" size={19} color={theme.accent} /></Pressable>
-                <Pressable accessibilityLabel={`حذف قالب ${s.title}`} onPress={() => remove(s.id)} hitSlop={6}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
+                <Pressable accessibilityLabel={`حذف قالب ${s.title}`} onPress={() => smsDelete.ask(s)} hitSlop={6}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
               </Row>
             </Row>
             <T size={13} color={theme.subtext} style={{ marginBottom: 12, lineHeight: 22 }}>{s.body}</T>
@@ -86,6 +107,14 @@ export function Sms({ onBack }: { onBack: () => void }) {
           </>
         )}
       </ScrollView>
+      <ConfirmDeleteSheet
+        visible={!!smsDelete.pending}
+        title="حذف قالب پیامک"
+        name={smsDelete.pending?.title}
+        note="این قالب از فهرست پیامک‌ها حذف می‌شود؛ تا ۵ ثانیه فرصت بازگرداندن داری."
+        onCancel={smsDelete.cancel}
+        onConfirm={smsDelete.confirm}
+      />
       <FAB onPress={() => { setForm({ id: '', title: '', body: '' }); setOpen(true); }} />
 
       <Sheet visible={open} onClose={() => setOpen(false)} title={form.id ? 'ویرایش قالب' : 'قالب جدید'}>

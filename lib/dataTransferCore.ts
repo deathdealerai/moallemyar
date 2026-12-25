@@ -49,6 +49,7 @@ export const TRANSFER_SECTIONS: TransferSection[] = [
   { key: 'teacherExams', label: 'آزمون‌ساز', shape: 'array' },
   { key: 'moduleOrder', label: 'ترتیب بخش‌ها', shape: 'single' },
   { key: 'homeQuick', label: 'میان‌برهای صفحه اصلی', shape: 'single' },
+  { key: 'hiddenLibraryIds', label: 'منابع پنهان‌شدهٔ کتابخانه', shape: 'single' },
   { key: 'profile', label: 'پروفایل معلم', shape: 'single' },
   { key: 'sampleIds', label: 'شناسه داده‌های نمونه', shape: 'single' },
 ];
@@ -580,6 +581,7 @@ function cleanImportedSection(key: string, value: any): any {
   if (key === 'academicYear') return typeof value === 'string' ? value : undefined;
   if (key === 'moduleOrder') return Array.isArray(value) ? value.filter((v) => typeof v === 'string') : undefined;
   if (key === 'homeQuick') return Array.isArray(value) ? value.filter((v) => typeof v === 'string') : undefined;
+  if (key === 'hiddenLibraryIds') return Array.isArray(value) ? value.filter((v) => typeof v === 'string') : undefined;
   if (key === 'calendarSettings' || key === 'sampleIds') return isRecord(value) ? value : undefined;
   if (key === 'profile') {
     if (!isRecord(value)) return undefined;

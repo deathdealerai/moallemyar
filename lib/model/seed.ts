@@ -75,6 +75,7 @@ export function seed(): DataShape {
       { id: uid(), title: 'آماده‌سازی طرح درس هفتهٔ بعد', note: 'دستورکار: بررسی نتایج آزمون‌های مستمر و مباحث نیازمند تقویت', priority: 'high', status: 'doing', startDate: TODAY, dueDate: TOMORROW, rating: 0 },
       { id: uid(), title: 'تهیهٔ گزارش ماهانهٔ حضور و غیاب', priority: 'medium', status: 'todo', startDate: TOMORROW, dueDate: shift(5), rating: 0 },
     ],
+    hiddenLibraryIds: [],
     profile: { school: '', teacherName: 'مهدی همتی علمدارلو', level: 'دوره اول متوسطه', gender: 'male', avatarId: 'male-happy', degreeLevel: 'کارشناسی ارشد', degreeField: 'مدیریت آموزشی', degreeOrientation: '', officialYears: '', phone: '' },
   };
   // شناسنامهٔ دادهٔ نمونه — «حذف داده‌های نمونه» فقط همین‌ها را پاک می‌کند
