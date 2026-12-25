@@ -53,7 +53,13 @@
 - APK امضاشدهٔ CI: `moallemyar-1.1.16-29-release.apk`
 
 ## پیش‌نمایش
-`market/icon-masks-preview-1.1.16.png` — هر آیکون زیر ماسک واقعی سیستم‌عامل‌ها.
+- `market/icon-masks-preview-1.1.16.png` — آیکون‌های پروژه زیر ماسک واقعی سیستم‌عامل‌ها.
+- `market/apk-icons-1.1.16.png` — **آیکون‌های استخراج‌شده از خودِ فایل APK ۱٫۱٫۱۶** زیر ماسک‌ها
+  (تأیید می‌کند آنچه نصب می‌شود هم وسط‌چین و بدون بریدگی است).
+
+## بازرسی فایل نصبی
+- `versionName` داخل `AndroidManifest.xml` همان APK: **1.1.16**
+- آیکون‌های داخل APK (۴۸/۷۲/۹۶/۱۴۴/۱۹۲ و ۱۰۸dp تا ۴۳۲px): Δ حاشیه ≤ ۱px، بدون بریدگی زیر ماسک.
 
 ## فایل‌های تغییر‌یافته
 - تازه: `tools/icons/make_icons.py`, `tools/icons/verify_icons.py`, `tools/icons/preview_sheet.py`
