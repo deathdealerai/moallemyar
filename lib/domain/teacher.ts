@@ -258,11 +258,37 @@ export type ParsedAiQuestion = {
 const ANSWER_SECTION_RE = /^[\s#*•\-]*(?:پاسخ\s*نامه|پاسخنامه|کلید\s*(?:پاسخ|سؤال|سوال)|پاسخ\s*ها|پاسخ‌ها|پاسخ\s*های|پاسخ‌های|جواب\s*ها|جواب‌ها|جواب\s*های|راه\s*حل\s*ها|answers?|answer\s*key|solutions?)(?![\u0600-\u06FF])/i;
 /** سرتیترهایی که سؤال نیستند و باید رد شوند */
 const NOISE_LINE_RE = /^[\s#*•\-]*(?:بارم(?:‌|‌)?بندی|بارم|زمان\s*(?:آزمون|امتحان)|مدت\s*آزمون|نام\s*و\s*نام\s*خانوادگی|دستور\s*کار|توجه|راهنما|موفق\s*باشید|پایان|پایان\s*آزمون|✂|—{3,}|-{3,})(?![\u0600-\u06FF])/i;
-const QUESTION_LINE_RE = /^\s*(?:[\d۰-۹]{1,3})\s*[.)\-–ـ]\s*(.*)$/;
-/** گزینه‌های تستی: «الف)»، «ب )» و «گزینهٔ ۲)» — نه هر خطی که با یک حرف شروع شود */
-const OPTION_LINE_RE = /^\s*(?:الف|[بجدپتثچحخدرزسشصضطظعغفقکگلمنوهی]|گزینهٔ?\s*[۱-۹\d])\s*[)\-–.ـ:]\s*(.*)$/;
-const INLINE_ANSWER_RE = /(?:^|\s)[(【\[]?\s*(?:پاسخ|جواب|answer)\s*[:：]\s*([^)\]】]+)/i;
-/** نرمال‌سازی برای تطبیق سرتیترها: نیم‌فاصله و فاصله‌ها یکسان می‌شوند */
+/**
+ * پیش‌پردازش یک خط: تزئین‌های مارک‌داون و نشانه‌های ابتدای خط برداشته می‌شود.
+ * علت واقعی اشکال: دستیار خروجی را مارک‌داون می‌نویسد («**۱.**»، «### سؤال ۱»،
+ * «- ۱)»)، پس الگوی سادهٔ «خط با رقم شروع شود» بیشتر خروجی‌ها را از دست می‌داد و
+ * پیام «سؤال شماره‌دار پیدا نشد» می‌آمد.
+ */
+const stripDecor = (line: string) =>
+  line
+    .replace(/^\s*(?:[#>•*\-–—+|]\s*)+/, '')      // # ## > - * • | و …
+    .replace(/^\s*`+/, '')
+    .replace(/\*\*|__|`/g, '')                      // تأکید مارک‌داون
+    .trim();
+
+/** رقم فارسی/عربی → لاتین (برای تشخیص شماره) */
+const toAsciiDigits = (s: string) => (s || '')
+  .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+  .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+
+/** الگوهای آغاز سؤال: «۱.»، «۱)»، «۱-»، «۱ـ»، «(۱)»، «سؤال ۱:»، «سؤال شمارهٔ ۱ —»، و خطِ فقط-شماره */
+const QUESTION_START_RES: RegExp[] = [
+  /^(?:\(\s*)(\d{1,3})\s*[)）]\s*(.*)$/,                                  // (۱) متن
+  /^(\d{1,3})\s*[.)،؛:]\s*(.*)$/,                                        // ۱. متن
+  /^(\d{1,3})\s*[-–—ـ]\s*(.*)$/,                                         // ۱- متن
+  /^(?:سؤال|سوال|پرسش)\s*(?:شمارهٔ?|شماره)?\s*[:\-–—]?\s*(\d{1,3})\s*[.):\-–—ـ]?\s*(.*)$/, // سؤال ۱: متن
+  /^(\d{1,3})\s*$/,                                                      // شماره در خط جدا
+];
+
+/** گزینه‌های تستی: «الف)»، «ب )»، «گزینهٔ ۲)»، «A)»، «۱)» */
+const OPTION_LINE_RE = /^\s*(?:الف|[بجدپتثچحخدرزسشصضطظعغفقکگلمنوهی]|گزینهٔ?\s*[۱-۹\d]|[a-dA-D]|[۱-۹])\s*[)）\-–.ـ:]\s*(.*)$/;
+const INLINE_ANSWER_RE = /(?:^|\s)[(【\[]?\s*(?:پاسخ|جواب|answer)\s*[:：]\s*([^)\]}】]+)/i;
+/** نرمال‌سازی برای تطبیق سرتیترها */
 const matchKey = (line: string) => line.replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** متن را برای مقایسه/یافتن تکراری نرمال می‌کند */
@@ -278,14 +304,31 @@ export function normalizeQuestionText(text: string): string {
     .toLowerCase();
 }
 
+/** شمارهٔ سؤال از ابتدای خط (یا null) */
+function questionNumberOf(line: string): { no: number; rest: string } | null {
+  const plain = toAsciiDigits(stripDecor(line));
+  for (const re of QUESTION_START_RES) {
+    const m = re.exec(plain);
+    if (!m) continue;
+    const no = Number(m[1]);
+    if (!Number.isFinite(no)) continue;
+    const rest = (m[2] || '').trim();
+    // خطِ فقط-شماره یا شماره‌ای که متنش خیلی کوتاه است ولی خودش سرخط است
+    return { no, rest };
+  }
+  return null;
+}
+
 /**
  * سؤال‌های خروجی دستیار را به سؤال‌های آمادهٔ بانک سؤال تبدیل می‌کند.
- * قاعده‌های مهم (رفع اشکال واقعی):
+ * قاعده‌های مهم (رفع اشکال واقعی کاربر):
+ *  • مارک‌داون دستیار («**۱.**»، «### سؤال ۱»، «- ۱)»، «سؤال شمارهٔ ۱») هم شناخته می‌شود؛
  *  • بخش «پاسخ‌نامه/کلید پاسخ/پاسخ‌ها» هرگز به‌عنوان سؤال ثبت نمی‌شود؛
  *    اگر پاسخ شماره‌دار بود، به سؤال هم‌شمارهٔ خودش می‌چسبد؛
  *  • گزینه‌های «الف) ب) ج) د)»/«گزینهٔ ۱» جزو متن سؤال نمی‌مانند و در options می‌آیند؛
  *  • پاسخ درون‌خطی («… پاسخ: ب») جدا می‌شود؛
- *  • خط‌های ادامهٔ یک سؤال (غیر شماره‌دار) به همان سؤال می‌پیوندند.
+ *  • خط‌های ادامهٔ یک سؤال (غیر شماره‌دار) به همان سؤال می‌پیوندند؛
+ *  • اگر خروجی هیچ شماره‌ای نداشت، خط‌های پرسشی («…؟») به‌عنوان سؤال پذیرفته می‌شوند.
  */
 export function parseAiQuestions(body: string): ParsedAiQuestion[] {
   const lines = String(body || '').split(/\r?\n/);
@@ -295,18 +338,18 @@ export function parseAiQuestions(body: string): ParsedAiQuestion[] {
   let current: Draft | null = null;
   let currentNo = 0;
   let inAnswerSection = false;
+  /** شمارهٔ سؤالی که منتظر متنش هستیم (الگوی «خطِ فقط-شماره») */
+  let pendingNo = 0;
 
   const pushAnswerLine = (raw: string) => {
-    const m = QUESTION_LINE_RE.exec(raw);
-    if (m) {
-      const no = Number(String(/^\s*([\d۰-۹]{1,3})/.exec(raw)?.[1] || '').replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
-      const value = m[1].trim();
-      if (Number.isFinite(no) && value) answerByNumber.set(no, value);
+    const hit = questionNumberOf(raw);
+    if (hit) {
+      const value = hit.rest.replace(/^[:\-–—]\s*/, '').trim();
+      if (value) answerByNumber.set(hit.no, value);
       return;
     }
-    // پاسخ بدون شماره (مثل «پاسخ: …») به آخرین سؤال همان بخش می‌چسبد
     const inline = INLINE_ANSWER_RE.exec(raw);
-    const value = (inline?.[1] || raw.replace(/^[\s#*•\-]+/, '')).trim();
+    const value = (inline?.[1] || stripDecor(raw)).trim();
     if (!value) return;
     if (current && currentNo && !answerByNumber.has(currentNo)) answerByNumber.set(currentNo, value);
   };
@@ -314,28 +357,46 @@ export function parseAiQuestions(body: string): ParsedAiQuestion[] {
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) continue;
-    if (ANSWER_SECTION_RE.test(matchKey(line))) { inAnswerSection = true; current = null; continue; }
-    if (NOISE_LINE_RE.test(matchKey(line))) continue;
+    const key = matchKey(stripDecor(line));
+    if (ANSWER_SECTION_RE.test(key)) { inAnswerSection = true; current = null; pendingNo = 0; continue; }
+    // سرخط‌های غیرسؤالی (بارم‌بندی، زمان آزمون، …) سؤال جاری را می‌بندند تا
+    // خط‌های بعدیِ همان بخش به سؤال قبلی نچسبند.
+    if (NOISE_LINE_RE.test(key)) { current = null; currentNo = 0; pendingNo = 0; continue; }
 
     if (inAnswerSection) { pushAnswerLine(line); continue; }
 
-    const qm = QUESTION_LINE_RE.exec(line);
-    if (qm) {
-      const noRaw = /^\s*([\d۰-۹]{1,3})/.exec(line)?.[1] || '';
-      const no = Number(noRaw.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
-      const rest = qm[1].trim();
+    const hit = questionNumberOf(line);
+    if (hit && (hit.rest || /^\s*\(?\d{1,3}\)?\s*$/.test(toAsciiDigits(stripDecor(line))))) {
+      const rest = hit.rest;
       const inline = INLINE_ANSWER_RE.exec(rest);
       const answer = inline ? inline[1].trim() : '';
       const text = inline ? rest.replace(INLINE_ANSWER_RE, '').replace(/[()\[\]]+\s*$/, '').trim() : rest;
-      current = { text: text ? [text] : [], answer: answer ? [answer] : [], options: [] };
-      currentNo = Number.isFinite(no) ? no : 0;
+      if (!text) {
+        // «۱» تنها در یک خط: متن سؤال در خط بعدی می‌آید
+        pendingNo = hit.no;
+        current = null;
+        continue;
+      }
+      current = { text: [text], answer: answer ? [answer] : [], options: [] };
+      currentNo = hit.no;
+      pendingNo = 0;
       drafts.push(current);
       continue;
     }
 
-    const om = OPTION_LINE_RE.exec(line);
-    if (om && current) {
-      const opt = om[1].trim();
+    if (pendingNo && !current) {
+      // متنِ سؤالِ شماره‌ای که شماره‌اش در خط قبل تنها بود
+      current = { text: [stripDecor(line)], answer: [], options: [] };
+      currentNo = pendingNo;
+      pendingNo = 0;
+      drafts.push(current);
+      continue;
+    }
+
+    const om = OPTION_LINE_RE.exec(toAsciiDigits(stripDecor(line)).replace(/^(\d{1,3})\s*[.)]\s*/, ''));
+    const isNumberedLine = !!questionNumberOf(line);
+    if (!isNumberedLine && current && OPTION_LINE_RE.test(stripDecor(line))) {
+      const opt = (om?.[1] || '').trim();
       if (opt) current.options.push(opt);
       continue;
     }
@@ -344,24 +405,49 @@ export function parseAiQuestions(body: string): ParsedAiQuestion[] {
     if (current) {
       const inline = INLINE_ANSWER_RE.exec(line);
       if (inline && inline[1].trim()) current.answer.push(line.replace(INLINE_ANSWER_RE, '').trim() || inline[1].trim());
-      else current.text.push(line);
+      else current.text.push(stripDecor(line));
     }
   }
 
   const out: ParsedAiQuestion[] = [];
   drafts.forEach((draft, index) => {
     const no = index + 1;
-    const useNo = answerByNumber.has(no) ? no : 0;
+    const extra = answerByNumber.get(no) || answerByNumber.get(currentNo && drafts.length === 1 ? currentNo : no) || '';
     const answerParts = [...draft.answer];
-    const extra = (useNo ? answerByNumber.get(useNo) : '') || '';
-    if (extra) answerParts.push(extra);
+    if (extra && !answerParts.includes(extra)) answerParts.push(extra);
     const text = draft.text.join(' ').replace(/\s+/g, ' ').trim();
     if (!text) return;
     let type: ParsedAiQuestion['type'] = draft.options.length >= 2 ? 'چهارگزینه‌ای' : 'تشریحی';
     if (/گزینه|چهار\s*گزینه|\[\s*تستی\s*\]/i.test(text)) type = 'چهارگزینه‌ای';
     out.push({ text, answer: answerParts.join(' ').replace(/\s+/g, ' ').trim(), options: draft.options, type });
   });
+
+  if (!out.length) return fallbackQuestions(lines);
   return out.slice(0, 30);
+}
+
+/**
+ * آخرین خط دفاع: اگر خروجی هیچ شماره‌ای نداشت، خط‌های پرسشی پذیرفته می‌شوند.
+ * (کاربر شکایت داشت که دکمهٔ «افزودن به بانک سؤال» با خروجی بدون شماره کار نمی‌کرد.)
+ */
+function fallbackQuestions(lines: string[]): ParsedAiQuestion[] {
+  const out: ParsedAiQuestion[] = [];
+  for (const raw of lines) {
+    const line = stripDecor(raw);
+    if (!line) continue;
+    const key = matchKey(line);
+    if (ANSWER_SECTION_RE.test(key) || NOISE_LINE_RE.test(key)) continue;
+    if (!/[؟?]\s*$/.test(line)) continue;
+    if (line.length < 8) continue;
+    out.push({ text: line, answer: '', options: [], type: 'تشریحی' });
+    if (out.length >= 30) break;
+  }
+  return out;
+}
+
+/** آیا این خروجی دستیار، سؤال قابل افزودن دارد؟ (برای نمایش/پنهان‌کردن دکمه‌ها) */
+export function countAiQuestions(body: string): number {
+  try { return parseAiQuestions(body).length; } catch { return 0; }
 }
 
 export type WeakTopic = { subject: string; average: number; count: number };

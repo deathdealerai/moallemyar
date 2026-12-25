@@ -1,0 +1,16 @@
+import { chromium } from 'playwright';
+const b=await chromium.launch(); const p=await b.newPage({viewport:{width:420,height:900}});
+await p.addInitScript(()=>{ try{localStorage.setItem('moallemyar.tour.v1', JSON.stringify({done:true,at:Date.now()}));}catch{} });
+await p.goto('http://127.0.0.1:4173/#/tab/2/ExamBuilder',{waitUntil:'networkidle'}); await p.waitForTimeout(2000);
+await p.locator('[aria-label="بستن"]').first().click({timeout:4000,force:true}).catch(()=>{});
+await p.waitForTimeout(300);
+await p.locator('[aria-label="افزودن سؤال"]').first().click({timeout:6000}); await p.waitForTimeout(600);
+await p.locator('textarea').first().fill('سؤال آزمایشی برای ساخت آزمون.');
+await p.locator('[aria-label="ذخیره در بانک سؤال"]').first().click({timeout:6000}); await p.waitForTimeout(900);
+console.log('bank card present:', await p.getByText('سؤال آزمایشی برای ساخت آزمون.').count());
+await p.locator('[aria-label="＋ آزمون جدید"]').first().click({timeout:6000}); await p.waitForTimeout(800);
+console.log('inputs:', await p.locator('input').count(), 'textareas:', await p.locator('textarea').count());
+const btns = await p.locator('[role="button"]').evaluateAll(els=>els.map(e=>e.getAttribute('aria-label')||(e.textContent||'').slice(0,40)).filter(Boolean));
+console.log('sheet buttons:', btns.slice(-12));
+await p.screenshot({path:'.tmp/shot10.png'});
+await b.close();

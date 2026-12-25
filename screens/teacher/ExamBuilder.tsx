@@ -17,6 +17,7 @@ import { generateTeacherAI } from '../../lib/teacher/aiLocal';
 import { EducationalImportSheet } from './EducationalImportSheet';
 import { teacherExamDocument } from '../../lib/teacher/educationalDocuments';
 import { exportEducationalDocx, exportEducationalPdf } from '../../lib/teacher/educationalExport';
+import { ConfirmDeleteSheet, HoldToDeleteHint, LONG_PRESS_MS, useDeleteFlow } from '../../components/kit/longPress';
 
 const QTYPES: QuestionType[] = ['چهارگزینه‌ای', 'صحیح و غلط', 'جای‌خالی', 'پاسخ کوتاه', 'تشریحی', 'جورکردنی', 'تصویری'];
 const DIFFS = ['آسان', 'متوسط', 'دشوار'] as const;
@@ -100,6 +101,22 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
     setEOpen(false); flash('آزمون ساخته شد ✓');
   };
 
+  /**
+   * حذف آزمون با نگه‌داشتن ۳ ثانیه + تأیید + فرصت ۵ ثانیه‌ای بازگرداندن.
+   * سؤال‌های آزمون در بانک سؤال می‌مانند تا اشتباه معلم باعث از دست رفتنشان نشود.
+   */
+  const examDelete = useDeleteFlow<TeacherExam>({
+    labelOf: (e) => e.title,
+    remove: (e) => {
+      const snapshot = e;
+      update((d) => ({ ...d, teacherExams: (d.teacherExams || []).filter((x) => x.id !== snapshot.id) }));
+      return () => update((d) => (d.teacherExams || []).some((x) => x.id === snapshot.id)
+        ? d
+        : { ...d, teacherExams: [snapshot, ...(d.teacherExams || [])] });
+    },
+    message: (e) => `آزمون «${e.title}» حذف شد — سؤال‌هایش در بانک سؤال ماند`,
+  });
+
   const openGrading = (examId: string) => {
     setGradeOpenId(examId); setAnswers({}); setGraded(null); setApproved(false);
   };
@@ -141,10 +158,13 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
         </View>
 
         <SectionHeader icon="document-text-outline" title="آزمون‌های من" subtitle={`${toFa(exams.length)} آزمون`} />
+        {exams.length > 0 && <HoldToDeleteHint label="برای حذف آزمون، ۳ ثانیه روی کارت آن نگه دارید" />}
         {exams.length === 0 ? (
           <EmptyState icon="document-text-outline" title="آزمونی نساخته‌ای" subtitle="اول از بانک سؤال چند سؤال اضافه کن، بعد با «آزمون جدید» آن‌ها را کنار هم بچین" />
         ) : exams.map((e) => (
-          <Card key={e.id} style={{ marginBottom: 10, paddingVertical: 12 }} onPress={() => openGrading(e.id)} accessibilityLabel={e.title}>
+          <Card key={e.id} style={{ marginBottom: 10, paddingVertical: 12 }} onPress={() => openGrading(e.id)}
+            onLongPress={() => examDelete.ask(e)} delayLongPress={LONG_PRESS_MS}
+            accessibilityLabel={e.title} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
             <Row style={{ justifyContent: 'space-between' }}>
               <Row gap={12} style={{ flex: 1 }}>
                 <Ionicons name="document-text-outline" size={22} color={theme.primary} />
@@ -269,6 +289,14 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
           </>
         )}
       </Sheet>
+      <ConfirmDeleteSheet
+        visible={!!examDelete.pending}
+        title="حذف آزمون"
+        name={examDelete.pending?.title}
+        note={`این آزمون از «آزمون‌های من» حذف می‌شود${examDelete.pending ? ` (${toFa(examDelete.pending.questionIds.length)} سؤال)` : ''}؛ سؤال‌ها در بانک سؤال می‌مانند. تا ۵ ثانیه فرصت بازگرداندن داری.`}
+        onCancel={examDelete.cancel}
+        onConfirm={examDelete.confirm}
+      />
       <EducationalImportSheet
         visible={importOpen}
         onClose={() => setImportOpen(false)}

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
 import { T, Card, Row, FAB, Sheet, Field, Button, Dropdown, SelectRow, EmptyState, Pill, useTheme, useLayout, SectionHeader, FlashNote } from '../../components/ui';
+import { ConfirmDeleteSheet, HoldToDeleteHint, LONG_PRESS_MS, useDeleteFlow } from '../../components/kit/longPress';
 import { useStore, uid, type LessonPlanKind, type TeacherLessonPlan } from '../../lib/store';
 import { toFa, todayKeyJ, shortDateLabel } from '../../lib/persian';
 import { ALL_GRADES, subjectsForGrade } from '../../lib/teacher/taxonomy';
@@ -83,7 +84,24 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
     }));
     setOpen(false); flash('طرح درس ذخیره شد ✓');
   };
-  const remove = (id: string) => update((d) => ({ ...d, lessonPlans: (d.lessonPlans || []).filter((p) => p.id !== id) }));
+  /**
+   * حذف طرح درس با نگه‌داشتن ۳ ثانیه + تأیید + فرصت ۵ ثانیه‌ای بازگرداندن.
+   * آیتم دقیقاً به جای قبلی خودش برمی‌گردد (ترتیب لیست به‌هم نمی‌ریزد).
+   */
+  const planDelete = useDeleteFlow<TeacherLessonPlan>({
+    labelOf: (p) => `${p.subject} — پایهٔ ${p.grade}`,
+    remove: (p) => {
+      const index = (data.lessonPlans || []).findIndex((x) => x.id === p.id);
+      update((d) => ({ ...d, lessonPlans: (d.lessonPlans || []).filter((x) => x.id !== p.id) }));
+      return () => update((d) => {
+        if ((d.lessonPlans || []).some((x) => x.id === p.id)) return d;
+        const next = [...(d.lessonPlans || [])];
+        next.splice(Math.max(0, Math.min(index, next.length)), 0, p);
+        return { ...d, lessonPlans: next };
+      });
+    },
+    message: (p) => `طرح درس «${p.subject} — پایهٔ ${p.grade}» حذف شد`,
+  });
   const copyPlan = async (p: TeacherLessonPlan) => { flash((await copyText(p.body)) ? 'متن طرح درس کپی شد.' : 'کپی ممکن نشد.'); };
   const sharePlan = async (p: TeacherLessonPlan) => {
     const r = await shareText(`طرح درس ${p.subject}`, p.body);
@@ -125,8 +143,11 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
         ) : (
           <>
             <SectionHeader icon="school-outline" title="طرح درس‌های من" subtitle={`${toFa(plans.length)} طرح`} />
+            <HoldToDeleteHint label="برای حذف طرح درس، ۳ ثانیه روی کارت آن نگه دارید" />
             {plans.map((p) => (
-              <Card key={p.id} style={{ marginBottom: 11, paddingVertical: 13 }} onPress={() => setDetailId(p.id)}>
+              <Card key={p.id} style={{ marginBottom: 11, paddingVertical: 13 }} onPress={() => setDetailId(p.id)}
+                onLongPress={() => planDelete.ask(p)} delayLongPress={LONG_PRESS_MS}
+                accessibilityLabel={`طرح درس ${p.subject} پایهٔ ${p.grade}`} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Row gap={12} style={{ flex: 1 }}>
                     <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -147,7 +168,7 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
                   <Row gap={14}>
                     <Pressable onPress={() => copyPlan(p)} hitSlop={8} accessibilityLabel="کپی طرح درس"><Ionicons name="copy-outline" size={18} color={theme.primary} /></Pressable>
                     <Pressable onPress={() => sharePlan(p)} hitSlop={8} accessibilityLabel="اشتراک طرح درس با همکار"><Ionicons name="share-social-outline" size={18} color={theme.primary} /></Pressable>
-                    <Pressable onPress={() => remove(p.id)} hitSlop={8} accessibilityLabel="حذف طرح درس"><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
+                    <Pressable onPress={() => planDelete.ask(p)} hitSlop={8} accessibilityLabel="حذف طرح درس"><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
                   </Row>
                 </Row>
               </Card>
@@ -174,7 +195,7 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
                 style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="pencil-outline" size={19} color={theme.primary} />
               </Pressable>
-              <Pressable onPress={() => { remove(detail.id); setDetailId(null); flash('طرح درس حذف شد.'); }} accessibilityRole="button" accessibilityLabel="حذف طرح درس"
+              <Pressable onPress={() => { setDetailId(null); planDelete.ask(detail); }} accessibilityRole="button" accessibilityLabel="حذف طرح درس"
                 style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="trash-outline" size={19} color={theme.danger} />
               </Pressable>
@@ -225,8 +246,16 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
           </Row>
         )}
         <Button label="ذخیرهٔ طرح درس" icon="save-outline" onPress={save} />
-        {!!form.id && <View style={{ marginTop: 10 }}><Button label="حذف طرح درس" icon="trash-outline" variant="danger" onPress={() => { remove(form.id); setOpen(false); }} /></View>}
+        {!!form.id && <View style={{ marginTop: 10 }}><Button label="حذف طرح درس" icon="trash-outline" variant="danger" onPress={() => { const target = form; setOpen(false); planDelete.ask(target); }} /></View>}
       </Sheet>
+      <ConfirmDeleteSheet
+        visible={!!planDelete.pending}
+        title="حذف طرح درس"
+        name={planDelete.pending ? `${planDelete.pending.subject} — پایهٔ ${planDelete.pending.grade}` : ''}
+        note="این طرح درس از فهرست حذف می‌شود؛ تا ۵ ثانیه فرصت بازگرداندن داری و بعد از آن حذف قطعی است."
+        onCancel={planDelete.cancel}
+        onConfirm={planDelete.confirm}
+      />
       <EducationalImportSheet
         visible={importOpen}
         onClose={() => setImportOpen(false)}

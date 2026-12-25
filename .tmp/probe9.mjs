@@ -1,0 +1,27 @@
+import { chromium } from 'playwright';
+const b=await chromium.launch(); const p=await b.newPage({viewport:{width:420,height:900}});
+await p.addInitScript(()=>{ try{localStorage.setItem('moallemyar.tour.v1', JSON.stringify({done:true,at:Date.now()}));}catch{} });
+await p.goto('http://127.0.0.1:4173/#/tab/2/LessonPlans',{waitUntil:'networkidle'}); await p.waitForTimeout(2000);
+await p.locator('[aria-label="بستن"]').first().click({timeout:4000,force:true}).catch(()=>{});
+await p.waitForTimeout(400);
+await p.locator('[aria-label="طرح درس جدید"]').first().click({timeout:8000});
+await p.waitForTimeout(600);
+await p.locator('textarea').first().fill('طرح درس آزمایشی نگه‌داشتن.');
+await p.locator('[aria-label="ذخیرهٔ طرح درس"]').first().click({timeout:8000});
+await p.waitForTimeout(1200);
+const confirm = p.locator('[aria-label="حذف کن"]').first();
+async function hold(ms){ const c=p.locator('[aria-label^="طرح درس "]').first(); const bx=await c.boundingBox(); await p.mouse.move(bx.x+bx.width/2, bx.y+bx.height/2); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up(); }
+await hold(3400); await p.waitForTimeout(600);
+console.log('1st open:', await confirm.isVisible().catch(()=>false));
+await p.locator('[aria-label="انصراف"]').first().click({timeout:4000});
+await p.waitForTimeout(800);
+console.log('after cancel visible:', await confirm.isVisible().catch(()=>false));
+await hold(3400); await p.waitForTimeout(700);
+console.log('2nd open:', await confirm.isVisible().catch(()=>false));
+await p.screenshot({path:'.tmp/shot9.png'});
+const info = await confirm.evaluate(el=>{const r=el.getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height};}).catch(e=>String(e).slice(0,60));
+console.log('confirm rect:', info);
+await confirm.click({timeout:4000}).catch(e=>console.log('click fail:', e.message.split('\n').slice(0,6).join(' | ')));
+await p.waitForTimeout(800);
+console.log('cards after delete:', await p.locator('[aria-label^="طرح درس "]').count());
+await b.close();

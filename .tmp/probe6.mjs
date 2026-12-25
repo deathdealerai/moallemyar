@@ -1,0 +1,11 @@
+import { chromium } from 'playwright';
+const b=await chromium.launch(); const p=await b.newPage({viewport:{width:420,height:900}});
+await p.addInitScript(()=>{ try{localStorage.setItem('moallemyar.tour.v1', JSON.stringify({done:true,at:Date.now()}));}catch{} });
+await p.goto('http://127.0.0.1:4173/#/tab/2/LessonPlans',{waitUntil:'networkidle'}); await p.waitForTimeout(2500);
+await p.screenshot({path:'.tmp/shot5.png'});
+const fab = p.locator('[aria-label="طرح درس جدید"]').first();
+const box = await fab.boundingBox();
+console.log('fab box', box);
+const top = await p.evaluate(({x,y})=>{ const el=document.elementFromPoint(x,y); return el? `${el.tagName} ${el.className} aria=${el.getAttribute('aria-label')||''} html=${(el.outerHTML||'').slice(0,80)}`:'none'; }, {x:box.x+box.width/2, y:box.y+box.height/2});
+console.log('element at fab center:', top);
+await b.close();

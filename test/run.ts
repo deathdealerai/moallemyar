@@ -5360,3 +5360,70 @@ test('آیکون‌ها: فایل‌های نصبیِ هر پلتفرم حاضر
   const app = readFileSync('app.json', 'utf8');
   for (const key of ['"icon"', 'adaptiveIcon', 'favicon']) assert.ok(app.includes(key), `app.json: ${key} تنظیم نشده`);
 });
+
+/* ------------------------------------------------------------------ */
+/* کار ۵۰ — خواندن خروجی هوش مصنوعی در همهٔ قالب‌ها                    */
+/* ------------------------------------------------------------------ */
+
+test('دستیار: سؤال‌های مارک‌داون/شماره‌دار در همهٔ قالب‌های رایج خوانده می‌شوند', async () => {
+  const { parseAiQuestions } = await import('../lib/domain/teacher');
+  const samples: [string, string][] = [
+    ['ساده', '۱. سؤال اول چیست؟\nالف) یک\nب) دو\n۲. سؤال دوم چیست؟\nالف) سه\nب) چهار\n\nپاسخ‌نامه:\n۱. یک\n۲. سه'],
+    ['پررنگ مارک‌داون', '**۱.** سؤال اول چیست؟\n**الف)** یک\n**ب)** دو\n**۲.** سؤال دوم چیست؟\n**الف)** سه\n**ب)** چهار'],
+    ['سرتیتر ###', '### سؤال ۱\nمحاسبه کنید ۲+۲ چند است؟\n### سؤال ۲\nعدد اول بعد از ۷ کدام است؟'],
+    ['بولت -', '- ۱) سؤال اول چیست؟\nالف) یک\nب) دو\n- ۲) سؤال دوم چیست؟\nالف) سه\nب) چهار'],
+    ['واژهٔ سؤال', 'سؤال ۱: پایتخت ایران کجاست؟\nالف) تهران\nب) شیراز\nسؤال ۲: بزرگ‌ترین سیاره کدام است؟\nالف) مشتری\nب) زمین'],
+    ['خطِ فقط-شماره', '۱\nمحاسبه کنید: ۵×۳\n۲\nمحاسبه کنید: ۷+۸'],
+    ['رقم لاتین', '1. سؤال اول چیست؟\n2. سؤال دوم چیست؟'],
+  ];
+  for (const [label, text] of samples) {
+    const qs = parseAiQuestions(text);
+    assert.equal(qs.length, 2, `${label}: انتظار دو سؤال، دریافت ${qs.length}`);
+    assert.ok(qs.every((q) => q.text.length > 3), `${label}: متن سؤال خالی است`);
+    assert.ok(!qs.some((q) => /پاسخ\s*نامه|کلید پاسخ/.test(q.text)), `${label}: پاسخ‌نامه به‌عنوان سؤال ثبت شد`);
+  }
+  // گزینه‌ها و پاسخ هم شماره‌به‌شماره به سؤال خودش می‌چسبد
+  const first = parseAiQuestions(samples[0][1]);
+  assert.equal(first[0].options.length, 2, 'گزینه‌های سؤال اول خوانده نشد');
+  assert.equal(first[0].answer, 'یک', 'پاسخ سؤال اول از پاسخ‌نامه خوانده نشد');
+  assert.equal(first[0].type, 'چهارگزینه‌ای', 'نوع سؤال چهارگزینه‌ای تشخیص داده نشد');
+});
+
+test('دستیار: خروجی بدون شماره هم با خط‌های پرسشی پذیرفته می‌شود', async () => {
+  const { parseAiQuestions, countAiQuestions } = await import('../lib/domain/teacher');
+  const qs = parseAiQuestions('- چه چیزی از این درس یاد گرفتید؟\n- چرا این پدیده رخ می‌دهد؟\nبارم‌بندی: هر سؤال ۲ نمره');
+  assert.equal(qs.length, 2, 'خط‌های پرسشی خوانده نشدند');
+  assert.equal(countAiQuestions(''), 0, 'متن خالی نباید سؤال بدهد');
+});
+
+test('دستیار: دکمهٔ افزودن به بانک بر پایهٔ محتوای واقعی خروجی است و آزمون خالی ساخته نمی‌شود', () => {
+  const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
+  assert.ok(src.includes('countAiQuestions(text)'), 'شمارش سؤال از محتوای خروجی انجام نمی‌شود');
+  assert.ok(/parsedCount > 0/.test(src), 'دکمه‌ها مشروط به وجود سؤال نشده‌اند');
+  assert.ok(/if \(!parsed\.length\)/.test(src), 'نگهبان آزمون/بانک خالی نیست');
+  assert.ok(src.includes('examTitleFrom('), 'عنوان آزمون خوانا ساخته نمی‌شود');
+});
+
+/* ------------------------------------------------------------------ */
+/* کار ۵۰ — حذف با نگه‌داشتن ۳ ثانیه + تأیید + بازگرداندن ۵ ثانیه‌ای     */
+/* ------------------------------------------------------------------ */
+
+test('حذف با نگه‌داشتن: ۳ ثانیه نگه‌داشتن، تأیید پیش از حذف، بازگرداندن ۵ ثانیه‌ای', () => {
+  const kit = readFileSync('components/kit/longPress.tsx', 'utf8');
+  assert.ok(/LONG_PRESS_MS\s*=\s*3000/.test(kit), 'مدت نگه‌داشتن ۳ ثانیه نیست');
+  assert.ok(/UNDO_MS\s*=\s*5000/.test(kit), 'فرصت بازگرداندن ۵ ثانیه نیست');
+  assert.ok(kit.includes('ConfirmDeleteSheet'), 'شیت تأیید حذف وجود ندارد');
+  assert.ok(kit.includes('useDeleteFlow'), 'جریان حذف با بازگرداندن وجود ندارد');
+
+  for (const [file, label] of [['screens/teacher/ExamBuilder.tsx', 'آزمون'], ['screens/teacher/LessonPlans.tsx', 'طرح درس']] as const) {
+    const src = readFileSync(file, 'utf8');
+    assert.ok(src.includes('delayLongPress={LONG_PRESS_MS}'), `${label}: نگه‌داشتن ۳ ثانیه وصل نیست`);
+    assert.ok(src.includes('onLongPress='), `${label}: رویداد نگه‌داشتن وصل نیست`);
+    assert.ok(src.includes('<ConfirmDeleteSheet'), `${label}: تأیید حذف نمایش داده نمی‌شود`);
+    assert.ok(/useDeleteFlow</.test(src), `${label}: بازگرداندن حذف وصل نیست`);
+  }
+  const card = readFileSync('components/kit/layout.tsx', 'utf8');
+  assert.ok(card.includes('onLongPress'), 'Card از نگه‌داشتن پشتیبانی نمی‌کند');
+  const snack = readFileSync('components/kit/snackbar.tsx', 'utf8');
+  assert.ok(/opts\?\.ms \?\? 5000/.test(snack), 'اسنک‌بار پیش‌فرض ۵ ثانیه نیست');
+});

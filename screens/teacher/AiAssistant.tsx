@@ -23,7 +23,7 @@ import { Header } from '../../components/Header';
 import { T, Row, useTheme, useLayout, Pill, FlashNote } from '../../components/ui';
 import { ImageLightbox } from '../../components/ImageLightbox';
 import { useStore, uid } from '../../lib/store';
-import { parseAiQuestions, normalizeQuestionText } from '../../lib/domain/teacher';
+import { parseAiQuestions, countAiQuestions, normalizeQuestionText } from '../../lib/domain/teacher';
 import { todayKeyJ, toFa } from '../../lib/persian';
 import { askAI, analyzeAI } from '../../lib/teacher/aiClient';
 import type { ChatTurn, EngineName } from '../../lib/teacher/aiRemote';
@@ -870,7 +870,10 @@ export function AiAssistant() {
    */
   const addToBank = (text: string, prompt: string) => {
     const parsed = parseAiQuestions(text);
-    if (!parsed.length) { flash('در این خروجی سؤال شماره‌داری پیدا نشد.'); return; }
+    if (!parsed.length) {
+      flash('در این خروجی سؤالی پیدا نشد؛ از دستیار بخواه «آزمون با سؤال‌های شماره‌دار و پاسخ‌نامه» بسازد.');
+      return;
+    }
     const meta = metaFromPrompt(prompt);
     let added = 0;
     let skipped = 0;
@@ -901,8 +904,23 @@ export function AiAssistant() {
     );
   };
 
+  /**
+   * عنوان خوانا برای آزمونِ ساخته‌شده از خروجی دستیار.
+   * قبلاً عنوان همان ۵۰ کاراکتر اول پرامپت بود و در لیست بریده و ناخوانا می‌شد.
+   */
+  const examTitleFrom = (prompt: string, meta: { grade?: string; subject?: string; topic?: string } | null) => {
+    const base = [meta?.subject, meta?.grade ? `پایهٔ ${meta.grade}` : '', meta?.topic].filter(Boolean).join(' • ');
+    if (base) return `آزمون ${base}`;
+    const clean = prompt.replace(/^(?:یک|یه)?\s*(?:آزمون|امتحان)\s*/i, '').replace(/\s+/g, ' ').trim();
+    return `آزمون ${(clean || 'دستیار هوشمند').slice(0, 40)}`;
+  };
+
   const addToExams = (text: string, prompt: string) => {
     const parsed = parseAiQuestions(text);
+    if (!parsed.length) {
+      flash('در این خروجی سؤالی پیدا نشد؛ آزمون خالی ساخته نشد. از دستیار بخواه سؤال‌ها را شماره‌دار بنویسد.');
+      return;
+    }
     const meta = metaFromPrompt(prompt);
     update((d) => {
       const qs = parsed.map((q) => ({
@@ -915,13 +933,13 @@ export function AiAssistant() {
         ...d,
         questions: [...(d.questions || []), ...qs],
         teacherExams: [{
-          id: uid(), title: prompt.slice(0, 50) || 'آزمون دستیار هوشمند', grade: meta?.grade || '', subject: meta?.subject || '',
+          id: uid(), title: examTitleFrom(prompt, meta), grade: meta?.grade || '', subject: meta?.subject || '',
           chapter: meta?.topic || '', dateKey: todayKeyJ(), durationMin: meta?.minutes || 45,
           questionIds: qs.map((q) => q.id), year: d.academicYear,
         }, ...(d.teacherExams || [])],
       };
     });
-    flash('به «آزمون‌ساز (امتحانات)» اضافه شد ✓');
+    flash(`آزمون در «آزمون‌ساز» ساخته شد ✓ — ${toFa(parsed.length)} سؤال به بانک سؤال هم اضافه شد`);
   };
 
   const addToPlanner = (text: string, prompt: string) => {
@@ -1132,6 +1150,12 @@ export function AiAssistant() {
     const prompt = m.prompt || '';
     const imageOutput = m.kind === 'image' || !!m.image || !!m.infographic;
     const quizLike = /آزمون|امتحان|سؤال|سوال|تستی|چهارگزینه/.test(prompt);
+    /**
+     * تصمیم نمایش دکمه‌ها بر پایهٔ «محتوای واقعی خروجی» است نه حدس از متن پرامپت.
+     * اشکال واقعی: دکمهٔ «افزودن به بانک سؤال» روی خروجی‌ای نشان داده می‌شد که
+     * سؤال شماره‌دار نداشت و کاربر پیام خطا می‌گرفت.
+     */
+    const parsedCount = (quizLike || /سؤال|سوال/.test(text)) ? countAiQuestions(text) : 0;
     const lessonLike = /طرح درس|برنامهٔ تدریس|سناریو|درس‌نامه|تدریس|کاربرگ|محتوا/.test(prompt);
     const planLike = /برنامه|کارهای|اقدام|تحلیل|برنامه‌ریزی/.test(prompt);
     if (m.rejected) return (
@@ -1201,15 +1225,20 @@ export function AiAssistant() {
                 <Ionicons name="school-outline" size={14} color={theme.primary} /><T size={11.5} weight="700" color={theme.primary}>افزودن به طرح درس</T>
               </Pressable>
             )}
-            {quizLike && (
+            {quizLike && parsedCount > 0 && (
               <>
-                <Pressable onPress={() => addToBank(text, prompt)} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
-                  <Ionicons name="help-circle-outline" size={14} color={theme.primary} /><T size={11.5} weight="700" color={theme.primary}>افزودن به بانک سؤال</T>
+                <Pressable onPress={() => addToBank(text, prompt)} accessibilityLabel={`افزودن ${toFa(parsedCount)} سؤال به بانک سؤال`} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                  <Ionicons name="help-circle-outline" size={14} color={theme.primary} /><T size={11.5} weight="700" color={theme.primary}>افزودن به بانک سؤال ({toFa(parsedCount)})</T>
                 </Pressable>
-                <Pressable onPress={() => addToExams(text, prompt)} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                <Pressable onPress={() => addToExams(text, prompt)} accessibilityLabel="افزودن این آزمون به آزمون‌ساز" style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
                   <Ionicons name="document-text-outline" size={14} color={theme.primary} /><T size={11.5} weight="700" color={theme.primary}>افزودن به امتحانات (آزمون‌ساز)</T>
                 </Pressable>
               </>
+            )}
+            {quizLike && parsedCount === 0 && (
+              <View style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+                <T size={11} weight="600" color={theme.muted}>سؤال شماره‌داری در این خروجی نبود؛ دکمهٔ افزودن نمایش داده نمی‌شود</T>
+              </View>
             )}
             {planLike && (
               <Pressable onPress={() => addToPlanner(text, prompt)} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>

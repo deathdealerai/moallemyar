@@ -15,7 +15,18 @@ export function Row({ children, style, gap = 10 }: { children: React.ReactNode; 
   return <View style={[{ flexDirection: 'row-reverse', alignItems: 'center', gap }, style]}>{children}</View>;
 }
 
-export function Card({ children, style, onPress, flat, accessibilityLabel }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; flat?: boolean; /** برچسب خوانده‌شدن با صفحه‌خوان */ accessibilityLabel?: string }) {
+export function Card({ children, style, onPress, onLongPress, delayLongPress, flat, accessibilityLabel, accessibilityHint }: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  onPress?: () => void;
+  /** نگه‌داشتن طولانی (مثلاً حذف با ۳ ثانیه نگه‌داشتن) */
+  onLongPress?: () => void;
+  delayLongPress?: number;
+  flat?: boolean;
+  /** برچسب خوانده‌شدن با صفحه‌خوان */
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
+}) {
   const theme = useTheme();
   const inner = (
     <View
@@ -34,8 +45,16 @@ export function Card({ children, style, onPress, flat, accessibilityLabel }: { c
       {children}
     </View>
   );
-  if (onPress) return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.94 : 1, transform: [{ scale: pressed ? 0.995 : 1 }] })}>
+  if (onPress || onLongPress) return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      delayLongPress={delayLongPress ?? (onLongPress ? 3000 : undefined)}
+      style={({ pressed }) => ({ opacity: pressed ? 0.94 : 1, transform: [{ scale: pressed ? 0.995 : 1 }] })}
+    >
       {inner}
     </Pressable>
   );
