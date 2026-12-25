@@ -70,7 +70,10 @@ jobs:
       - name: نصب وابستگی‌ها
         run: npm ci --no-audit --no-fund
 
-      - name: دروازهٔ کیفیت (تایپ، ممیزی، تست)
+      - name: نصب ابزار بازرسی آیکون (Pillow)
+        run: python3 -m pip install --quiet --disable-pip-version-check pillow numpy
+
+      - name: دروازهٔ کیفیت (تایپ، ممیزی، آیکون، تست)
         run: npm run verify
 
       - name: تعیین شمارهٔ نسخه
