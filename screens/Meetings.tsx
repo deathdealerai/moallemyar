@@ -9,7 +9,7 @@ import { useStore, uid, ParentMeeting, AudioNote, filterYear } from '../lib/stor
 import { deleteAudioRef } from '../lib/audio';
 import { toFa, todayJalali, jalaliKey } from '../lib/persian';
 import { VoiceNoteSheet, AudioNoteRow } from '../components/VoiceNoteSheet';
-import { useUndo } from '../components/kit/snackbar';
+import { ConfirmDeleteSheet, HoldToDeleteHint, LONG_PRESS_MS, useDeleteFlow } from '../components/kit/longPress';
 
 /** «جلسات با اولیا» — جلسات فردی/کلاسی با اولیای دانش‌آموزان + یادداشت صوتی */
 export function Meetings({ onBack, embedded = false }: { onBack?: () => void; embedded?: boolean }) {
@@ -17,7 +17,6 @@ export function Meetings({ onBack, embedded = false }: { onBack?: () => void; em
   const insets = useSafeAreaInsets();
   const { data, update } = useStore();
   const { contentWidth, gutter } = useLayout();
-  const undo = useUndo();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [form, setForm] = useState<ParentMeeting>({ id: '', parent: '', student: '', className: '', scope: 'student', date: '', time: '', topic: '', done: false });
@@ -41,11 +40,29 @@ export function Meetings({ onBack, embedded = false }: { onBack?: () => void; em
   const doneList = filtered.filter((m) => m.done);
 
   const save = () => { if (form.scope === 'student' ? !form.parent.trim() : !form.className?.trim()) return; update((d) => { const exists = d.meetings.some((e) => e.id === form.id); return { ...d, meetings: exists ? d.meetings.map((e) => (e.id === form.id ? { ...e, ...form, year: form.year || d.academicYear } : e)) : [...d.meetings, { ...form, id: uid(), year: form.year || d.academicYear }] }; }); setOpen(false); };
-  const remove = (id: string) => {
-    const before = data;
-    update((d) => ({ ...d, meetings: d.meetings.filter((e) => e.id !== id) }));
-    undo.show('جلسه حذف شد', () => update(() => before));
-  };
+  /**
+   * حذف جلسه با نگه‌داشتن ۳ ثانیه + تأیید + فرصت ۵ ثانیه‌ای بازگرداندن.
+   * فایل‌های صوتی جلسه فقط پس از پایان فرصت بازگرداندن پاک می‌شوند؛ اگر معلم
+   * بازگرداند، یادداشت‌های صوتی سالم می‌مانند.
+   */
+  const meetingDelete = useDeleteFlow<ParentMeeting>({
+    labelOf: (m) => (m.scope === 'class' ? m.className || 'جلسهٔ کلاسی' : m.student || m.parent || 'جلسه'),
+    remove: (m) => {
+      const index = data.meetings.findIndex((e) => e.id === m.id);
+      update((d) => ({ ...d, meetings: d.meetings.filter((e) => e.id !== m.id) }));
+      return () => update((d) => {
+        if (d.meetings.some((e) => e.id === m.id)) return d;
+        const next = [...d.meetings];
+        next.splice(Math.max(0, Math.min(index, next.length)), 0, m);
+        return { ...d, meetings: next };
+      });
+    },
+    message: (m) => `جلسهٔ «${m.scope === 'class' ? m.className || 'کلاسی' : m.student || m.parent}» حذف شد`,
+    afterExpire: (m) => {
+      // حذف قطعی شد: فایل‌های صوتی جلسه هم پاک می‌شوند تا حافظهٔ دستگاه پر نشود
+      (m.audioNotes || []).forEach((a) => { if (a.uri) void deleteAudioRef(a.uri); });
+    },
+  });
   const toggle = (id: string) => update((d) => ({ ...d, meetings: d.meetings.map((e) => (e.id === id ? { ...e, done: !e.done } : e)) }));
 
   const addAudio = (meetingId: string, audio: AudioNote) =>
@@ -63,7 +80,10 @@ export function Meetings({ onBack, embedded = false }: { onBack?: () => void; em
     const notes = m.audioNotes || [];
     const isOpen = expanded === m.id;
     return (
-      <Card style={{ marginBottom: 10, paddingVertical: 13, opacity: m.done ? 0.72 : 1 }}>
+      <Card style={{ marginBottom: 10, paddingVertical: 13, opacity: m.done ? 0.72 : 1 }}
+        onLongPress={() => meetingDelete.ask(m)} delayLongPress={LONG_PRESS_MS}
+        accessibilityLabel={`جلسهٔ ${nameOf(m)}`}
+        accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
         <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
           <Row gap={12} style={{ flex: 1 }}>
             <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -74,7 +94,7 @@ export function Meetings({ onBack, embedded = false }: { onBack?: () => void; em
               <T size={12} color={theme.muted} numberOfLines={1} style={{ marginTop: 2 }}>{m.scope === 'class' ? 'جلسهٔ عمومی اولیای کلاس' : `دانش‌آموز: ${m.student}`}</T>
             </View>
           </Row>
-          <Pressable onPress={() => remove(m.id)} hitSlop={10} accessibilityLabel="حذف"><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
+          <Pressable onPress={() => meetingDelete.ask(m)} hitSlop={10} accessibilityLabel="حذف"><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
         </Row>
         {!!m.topic && <T size={13} color={theme.subtext} style={{ lineHeight: 22 }}>{m.topic}</T>}
         <Row style={{ justifyContent: 'space-between', marginTop: 10 }}>
@@ -129,6 +149,7 @@ export function Meetings({ onBack, embedded = false }: { onBack?: () => void; em
               <EmptyState icon="people-circle-outline" title={q ? 'نتیجه‌ای پیدا نشد' : 'جلسه‌ای ثبت نشده'} subtitle={q ? 'عبارت دیگری را امتحان کنید' : 'با دکمه + جلسهٔ جدید بسازید'} />
             ) : (
               <>
+                <HoldToDeleteHint label="برای حذف جلسه، ۳ ثانیه روی کارت آن نگه دارید" />
                 <SectionHeader icon="calendar-outline" title="در انتظار برگزاری" subtitle={`${toFa(pending.length)} جلسه`} />
                 {pending.length === 0 ? <T size={13} color={theme.muted} style={{ marginBottom: 6 }}>جلسهٔ برگزارنشده‌ای نیست.</T> : pending.map((m) => <MeetingCard key={m.id} m={m} />)}
                 {doneList.length > 0 && (
@@ -140,6 +161,14 @@ export function Meetings({ onBack, embedded = false }: { onBack?: () => void; em
               </>
             )}
           </ScrollView>
+          <ConfirmDeleteSheet
+            visible={!!meetingDelete.pending}
+            title="حذف جلسه"
+            name={meetingDelete.pending ? (meetingDelete.pending.scope === 'class' ? meetingDelete.pending.className || 'جلسهٔ کلاسی' : meetingDelete.pending.student || meetingDelete.pending.parent) : ''}
+            note="یادداشت‌های صوتی این جلسه پس از پایان فرصت بازگرداندن (۵ ثانیه) پاک می‌شوند."
+            onCancel={meetingDelete.cancel}
+            onConfirm={meetingDelete.confirm}
+          />
           <FAB onPress={() => { setForm({ id: '', parent: '', student: '', className: data.classes[0]?.name || '', scope: 'student', date: todayKey, time: '', topic: '', done: false }); setOpen(true); }} />
         </>
       

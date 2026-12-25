@@ -1,14 +1,13 @@
 /**
- * e2e کار ۵۰ — حذف با نگه‌داشتن ۳ ثانیه، تأیید پیش از حذف، بازگرداندن ۵ ثانیه‌ای
+ * e2e «حذف با نگه‌داشتن ۳ ثانیه» — تأیید پیش از حذف + فرصت ۵ ثانیه‌ای بازگرداندن
  *
- * سناریو (روی تولید یا dist محلی):
- *   ۱) رفتن به «طرح درس» و ساختن یک طرح با متن کوتاه
- *   ۲) نگه‌داشتن ۳ ثانیه روی کارت → شیت تأیید «حذف طرح درس» باز می‌شود
- *   ۳) زدن «حذف کن» → کارت می‌رود و اسنک‌بار «بازگرداندن» می‌آید
- *   ۴) زدن «بازگرداندن» → کارت دقیقاً برمی‌گردد
- *   ۵) نگه‌داشتن کوتاه (۱ ثانیه) → هیچ شیتی باز نمی‌شود (تست منفی)
+ * پوشش (پنج فهرست):
+ *   ۱) طرح درس   ۲) آزمون‌های من   ۳) تکلیف   ۴) جلسات   ۵) رویدادهای تقویم
+ * در هر فهرست: نگه‌داشتن ۳ ثانیه → شیت تأیید → «حذف کن» → اسنک‌بار «بازگرداندن» → بازگشت آیتم
+ * و یک تست منفی: نگه‌داشتن کوتاه نباید شیت تأیید بیاورد.
  *
- * اجرا: BASE=http://127.0.0.1:4173/ node tools/e2e/hold-delete-117.mjs
+ * اجرا: BASE=http://127.0.0.1:4173/ node tools/e2e/hold-delete.mjs
+ *      BASE=https://moallemyar-three.vercel.app/ node tools/e2e/hold-delete.mjs
  */
 import { chromium } from 'playwright';
 
@@ -22,6 +21,9 @@ const check = (name, ok, extra = '') => {
 
 /** نگه‌داشتن دست روی عنصر (ماوس/لمس) برای مدت مشخص */
 async function hold(page, locator, ms) {
+  // اگر کارت بیرون از کادر دید باشد، اول به دید می‌آید (وگرنه مختصات کلیک بی‌اثر است)
+  await locator.scrollIntoViewIfNeeded().catch(() => {});
+  await page.waitForTimeout(150);
   const box = await locator.boundingBox();
   if (!box) throw new Error('عنصر برای نگه‌داشتن پیدا نشد');
   const x = box.x + box.width / 2;
@@ -67,16 +69,23 @@ await page.addInitScript(() => {
   } catch { /* بی‌اهمیت */ }
 });
 
-try {
-  await page.goto(`${BASE}#/tab/2/LessonPlans`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(1800);
+/** باز کردن یک صفحهٔ فهرست و بستن لایه‌های مزاحم (بنر نصب/تور) تا کلیک‌ها بی‌مانع باشد */
+async function openList(url) {
+  await page.goto(`${BASE}${url}`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1700);
   await dismissOverlays(page);
+  for (let i = 0; i < 2; i += 1) {
+    const close = page.locator('[aria-label="بستن"]').first();
+    if (await close.isVisible().catch(() => false)) {
+      await close.click({ timeout: 3000, force: true }).catch(() => {});
+      await page.waitForTimeout(350);
+    }
+  }
+}
 
-  // بنر نصب روی FAB می‌افتد؛ اول بسته می‌شود (طبق سیاست: فقط «بستن»/«بعداً»)
-  await page.locator('[aria-label="بستن"]').first().click({ timeout: 4000, force: true }).catch(() => {});
-  await page.waitForTimeout(400);
-
+try {
   // ۱) ساخت یک طرح درس
+  await openList('#/tab/2/LessonPlans');
   await page.locator('[aria-label="طرح درس جدید"]').first().click({ timeout: 8000 });
   await page.waitForTimeout(600);
   const body = page.locator('textarea').first();
@@ -126,10 +135,7 @@ try {
   check('نگه‌داشتن ۰٫۹ ثانیه شیت تأیید را باز نمی‌کند', !(await confirmBtn.isVisible().catch(() => false)));
 
   /* ---------------- بخش دوم: همان رفتار برای «آزمون‌های من» ---------------- */
-  await page.goto(`${BASE}#/tab/2/ExamBuilder`, { waitUntil: 'networkidle' });
-  await page.waitForTimeout(1800);
-  await page.locator('[aria-label="بستن"]').first().click({ timeout: 4000, force: true }).catch(() => {});
-  await page.waitForTimeout(300);
+  await openList('#/tab/2/ExamBuilder');
 
   // یک سؤال به بانک اضافه می‌شود (بدون آن ساخت آزمون ممکن نیست)
   await page.locator('[aria-label="افزودن سؤال"]').first().click({ timeout: 6000 });
@@ -165,6 +171,46 @@ try {
   await page.waitForTimeout(800);
   const examsRestored = await page.locator('[aria-label="آزمون آزمایشی نگه‌داشتن"]').count();
   check('«بازگرداندن» آزمون را برمی‌گرداند', examsRestored === examsBefore, `${examsAfter} → ${examsRestored}`);
+
+  /* ---------------- بخش سوم: تکلیف، جلسات، رویداد تقویم ---------------- */
+  const confirmVisible = async () => page.locator('[aria-label="حذف کن"]').first().isVisible().catch(() => false);
+
+  /** چرخهٔ کامل یک فهرست: نگه‌داشتن → تأیید → حذف → بازگرداندن */
+  async function holdDeleteUndo(url, cardLocator, label) {
+    await openList(url);
+    const card = cardLocator();
+    const before = await card.count();
+    if (!before) { check(`${label}: آیتمی برای تست پیدا شد`, false); return; }
+
+    await hold(page, card.first(), HOLD_MS);
+    await page.waitForTimeout(600);
+    check(`${label}: نگه‌داشتن ۳ ثانیه شیت تأیید می‌آورد`, await confirmVisible());
+    await page.locator('[aria-label="حذف کن"]').first().click({ timeout: 8000 });
+    await page.waitForTimeout(800);
+    const after = await cardLocator().count();
+    check(`${label}: پس از تأیید حذف می‌شود`, after === before - 1, `${before} → ${after}`);
+    const undoBtn = page.locator('[aria-label="بازگرداندن"]').first();
+    check(`${label}: اسنک‌بار بازگرداندن ظاهر می‌شود`, await undoBtn.isVisible().catch(() => false));
+    await undoBtn.click({ timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(800);
+    const restored = await cardLocator().count();
+    check(`${label}: «بازگرداندن» آیتم را برمی‌گرداند`, restored === before, `${after} → ${restored}`);
+  }
+
+  // ۳) تکلیف (دادهٔ نمونه ندارد؛ اول یکی ساخته می‌شود)
+  await openList('#/tab/1/Homework');
+  await page.locator('[aria-label="تکلیف جدید"]').first().click({ timeout: 6000, force: true });
+  await page.waitForTimeout(600);
+  await page.locator('[aria-label="عنوان تکلیف"]').first().fill('تکلیف آزمایشی نگه‌داشتن');
+  await page.locator('[aria-label="ثبت تکلیف"]').first().click({ timeout: 6000 });
+  await page.waitForTimeout(900);
+  await holdDeleteUndo('#/tab/1/Homework', () => page.locator('[aria-label="تکلیف آزمایشی نگه‌داشتن"]'), 'تکلیف');
+
+  // ۴) جلسات (دادهٔ نمونه دارد)
+  await holdDeleteUndo('#/tab/1/Meetings', () => page.locator('[aria-label^="جلسهٔ "]'), 'جلسه');
+
+  // ۵) رویداد تقویم (دادهٔ نمونهٔ امروز)
+  await holdDeleteUndo('#/tab/1/Calendar', () => page.locator('[aria-label="بررسی تکالیف کلاس ۷ٰ١ الف"]'), 'رویداد تقویم');
 } catch (err) {
   check('اجرای سناریو بدون خطا', false, String(err?.message || err).split('\n')[0]);
 } finally {

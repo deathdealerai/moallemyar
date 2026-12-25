@@ -11,6 +11,7 @@ import { todayJalali, jMonths, jWeekShort, jMonthLength, toGregorian, toJalali, 
 import { syncAlarms, alarmsSupported } from '../lib/alarms';
 import { schoolDaySummary } from '../lib/domain/attendance';
 import { useUndo } from '../components/kit/snackbar';
+import { ConfirmDeleteSheet, HoldToDeleteHint, LONG_PRESS_MS, useDeleteFlow } from '../components/kit/longPress';
 
 const HOLIDAYS: Record<string, string> = {
   '01-01': 'عید نوروز', '01-02': 'عید نوروز', '01-03': 'عید نوروز', '01-04': 'عید نوروز',
@@ -97,11 +98,27 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
     }
     setOpen(false);
   };
-  const remove = (id: string) => {
-    const nextEvents = data.events.filter((e) => e.id !== id);
-    update((d) => ({ ...d, events: nextEvents }));
-    void syncAlarms(nextEvents, { vibrate: true, sound: true });
-  };
+  /**
+   * حذف رویداد/آلارم تقویم با نگه‌داشتن ۳ ثانیه + تأیید + فرصت ۵ ثانیه‌ای بازگرداندن.
+   * زمان‌بندی آلارم‌های سیستم‌عامل هم پس از هر تغییر (حذف و بازگردانی) دوباره هم‌گام می‌شود.
+   */
+  const eventDelete = useDeleteFlow<CalEvent>({
+    labelOf: (e) => e.title,
+    remove: (e) => {
+      const index = data.events.findIndex((x) => x.id === e.id);
+      const nextEvents = data.events.filter((x) => x.id !== e.id);
+      update((d) => ({ ...d, events: nextEvents }));
+      void syncAlarms(nextEvents, { vibrate: true, sound: true });
+      return () => update((d) => {
+        if (d.events.some((x) => x.id === e.id)) return d;
+        const next = [...d.events];
+        next.splice(Math.max(0, Math.min(index, next.length)), 0, e);
+        void syncAlarms(next, { vibrate: true, sound: true });
+        return { ...d, events: next };
+      });
+    },
+    message: (e) => `«${e.title}» از تقویم حذف شد`,
+  });
   const add = () => { setForm({ id: '', dateKey: selKey, title: '', type: 'event', time: '' }); setOpen(true); };
 
   const typeMeta: Record<string, { label: string; icon: string; color: string }> = {
@@ -246,22 +263,35 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
         )}
         {dayEvents.length === 0 && !selHoliday ? (
           <Card><Row gap={10}><Ionicons name="calendar-clear-outline" size={20} color={theme.muted} /><T color={theme.muted}>برای این روز موردی ثبت نشده است.</T></Row></Card>
-        ) : dayEvents.map((e) => {
+        ) : (<>
+          <HoldToDeleteHint label="برای حذف رویداد، ۳ ثانیه روی کارت آن نگه دارید" />
+          {dayEvents.map((e) => {
           const meta = typeMeta[e.type];
           return (
-            <Card key={e.id} style={{ marginBottom: 10 }}>
+            <Card key={e.id} style={{ marginBottom: 10 }}
+              onLongPress={() => eventDelete.ask(e)} delayLongPress={LONG_PRESS_MS}
+              accessibilityLabel={e.title} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
               <Row style={{ justifyContent: 'space-between' }}>
                 <Row gap={10} style={{ flex: 1 }}>
                   <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: meta.color + '22', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={meta.icon as any} size={20} color={meta.color} /></View>
                   <View style={{ flex: 1 }}><T weight="700">{e.title}</T><T size={12} color={theme.muted}>{meta.label}{e.time ? ` • ساعت ${toFa(e.time)}` : ''}</T></View>
                 </Row>
-                <Pressable onPress={() => remove(e.id)} hitSlop={8}><Ionicons name="trash-outline" size={20} color={theme.danger} /></Pressable>
+                <Pressable onPress={() => eventDelete.ask(e)} hitSlop={8} accessibilityLabel={`حذف ${e.title}`}><Ionicons name="trash-outline" size={20} color={theme.danger} /></Pressable>
               </Row>
             </Card>
           );
-        })}
+          })}
+        </>)}
         </View>
       </ScrollView>
+      <ConfirmDeleteSheet
+        visible={!!eventDelete.pending}
+        title="حذف از تقویم"
+        name={eventDelete.pending?.title}
+        note="این مورد از تقویم حذف می‌شود و زمان‌بندی آلارم آن لغو می‌گردد؛ تا ۵ ثانیه فرصت بازگرداندن داری."
+        onCancel={eventDelete.cancel}
+        onConfirm={eventDelete.confirm}
+      />
       <FAB innerRef={tFab} onPress={add} bottom={104} />
       {/* ---------- پاپ‌آپ گزارش روز (حضور و غیاب + کارها + رویدادها) ---------- */}
       <Sheet

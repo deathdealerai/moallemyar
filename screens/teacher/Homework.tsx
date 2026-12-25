@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { Header } from '../../components/Header';
 import { T, Card, Row, FAB, Sheet, Field, Button, Dropdown, EmptyState, Pill, useTheme, useLayout, SectionHeader, FlashNote } from '../../components/ui';
+import { ConfirmDeleteSheet, HoldToDeleteHint, LONG_PRESS_MS, useDeleteFlow } from '../../components/kit/longPress';
 import { DatePickerJalali } from '../../components/DatePickerJalali';
 import { useStore, uid, type Homework as HomeworkType } from '../../lib/store';
 import { toFa, todayKeyJ, shortDateLabel, weekDayNameOfKey } from '../../lib/persian';
@@ -43,7 +44,24 @@ export function Homework({ onBack }: { onBack: () => void }) {
     update((d) => ({ ...d, homework: [...(d.homework || []), { ...form, id: uid(), year: d.academicYear }] }));
     setOpen(false); flash('تکلیف ثبت شد ✓');
   };
-  const remove = (id: string) => update((d) => ({ ...d, homework: (d.homework || []).filter((h) => h.id !== id) }));
+  /**
+   * حذف تکلیف با نگه‌داشتن ۳ ثانیه + تأیید + فرصت ۵ ثانیه‌ای بازگرداندن.
+   * تکلیف با همهٔ وضعیت‌های تحویلش به جای قبلی خودش برمی‌گردد.
+   */
+  const hwDelete = useDeleteFlow<HomeworkType>({
+    labelOf: (h) => h.title,
+    remove: (h) => {
+      const index = (data.homework || []).findIndex((x) => x.id === h.id);
+      update((d) => ({ ...d, homework: (d.homework || []).filter((x) => x.id !== h.id) }));
+      return () => update((d) => {
+        if ((d.homework || []).some((x) => x.id === h.id)) return d;
+        const next = [...(d.homework || [])];
+        next.splice(Math.max(0, Math.min(index, next.length)), 0, h);
+        return { ...d, homework: next };
+      });
+    },
+    message: (h) => `تکلیف «${h.title}» حذف شد`,
+  });
   const toggleDelivered = (hw: HomeworkType, studentId: string) => {
     update((d) => ({
       ...d,
@@ -71,6 +89,7 @@ export function Homework({ onBack }: { onBack: () => void }) {
         ) : (
           <>
             <SectionHeader icon="book-outline" title="تکالیف کلاس‌ها" subtitle={`${toFa(sorted.length)} تکلیف`} />
+            {sorted.length > 0 && <HoldToDeleteHint label="برای حذف تکلیف، ۳ ثانیه روی کارت آن نگه دارید" />}
             {sorted.map((h) => {
               const c = clsOf(h.classId);
               const total = c?.students.length || 0;
@@ -79,7 +98,9 @@ export function Homework({ onBack }: { onBack: () => void }) {
               const overdue = !complete && h.dueDate < today;
               const dueToday = !complete && h.dueDate === today;
               return (
-                <Card key={h.id} style={{ marginBottom: 10, paddingVertical: 13 }} onPress={() => setTrackId(h.id)} accessibilityLabel={h.title}>
+                <Card key={h.id} style={{ marginBottom: 10, paddingVertical: 13 }} onPress={() => setTrackId(h.id)}
+                  onLongPress={() => hwDelete.ask(h)} delayLongPress={LONG_PRESS_MS}
+                  accessibilityLabel={h.title} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
                   <Row style={{ justifyContent: 'space-between' }}>
                     <Row gap={12} style={{ flex: 1 }}>
                       <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -97,7 +118,7 @@ export function Homework({ onBack }: { onBack: () => void }) {
                     </Row>
                     <Row gap={8}>
                       {complete ? <Pill label="کامل" color={theme.success} bg={theme.success + '1A'} /> : overdue ? <Pill label="عقب‌افتاده" color={theme.danger} bg={theme.danger + '1A'} /> : <Pill label="در انتظار" color={theme.warning} bg={theme.warning + '1A'} />}
-                      <Pressable onPress={() => remove(h.id)} hitSlop={8} accessibilityLabel="حذف تکلیف"><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
+                      <Pressable onPress={() => hwDelete.ask(h)} hitSlop={8} accessibilityLabel="حذف تکلیف"><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
                     </Row>
                   </Row>
                 </Card>
@@ -115,6 +136,14 @@ export function Homework({ onBack }: { onBack: () => void }) {
         </Card>
       </ScrollView>
 
+      <ConfirmDeleteSheet
+        visible={!!hwDelete.pending}
+        title="حذف تکلیف"
+        name={hwDelete.pending?.title}
+        note="این تکلیف با وضعیت تحویل دانش‌آموزان از فهرست حذف می‌شود؛ تا ۵ ثانیه فرصت بازگرداندن داری."
+        onCancel={hwDelete.cancel}
+        onConfirm={hwDelete.confirm}
+      />
       <FAB onPress={openNew} label="تکلیف جدید" />
       <Sheet visible={open} onClose={() => setOpen(false)} title="تکلیف جدید">
         <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>کلاس</T>

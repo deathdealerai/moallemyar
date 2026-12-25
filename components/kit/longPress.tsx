@@ -99,6 +99,8 @@ export function useDeleteFlow<T>(opts: {
   remove: (item: T) => () => void;
   /** پیام اسنک‌بار */
   message?: (item: T) => string;
+  /** پس از پایان ۵ ثانیه (اگر بازگردانی نشد) اجرا می‌شود — مثلاً پاک‌کردن فایل صوتی */
+  afterExpire?: (item: T) => void;
 }) {
   const undo = useUndo();
   const [pending, setPending] = React.useState<T | null>(null);
@@ -113,7 +115,7 @@ export function useDeleteFlow<T>(opts: {
     undo.show(
       opts.message ? opts.message(item) : `«${opts.labelOf(item)}» حذف شد`,
       restore,
-      { ms: UNDO_MS, actionLabel: 'بازگرداندن' },
+      { ms: UNDO_MS, actionLabel: 'بازگرداندن', onExpire: opts.afterExpire ? () => opts.afterExpire!(item) : undefined },
     );
   }, [pending, opts, undo]);
 

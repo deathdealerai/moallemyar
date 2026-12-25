@@ -12,9 +12,9 @@ import { T } from './typography';
 import { useTheme } from './hooks';
 
 type UndoFn = () => void;
-type ShowOpts = { actionLabel?: string; ms?: number; icon?: string };
+type ShowOpts = { actionLabel?: string; ms?: number; icon?: string; /** پس از پایان فرصت (بدون بازگرداندن) اجرا می‌شود */ onExpire?: () => void };
 
-type Snack = { id: number; message: string; onUndo?: UndoFn; actionLabel: string; icon: string; ms: number };
+type Snack = { id: number; message: string; onUndo?: UndoFn; onExpire?: () => void; actionLabel: string; icon: string; ms: number };
 
 const Ctx = createContext<{ show: (message: string, onUndo?: UndoFn, opts?: ShowOpts) => void }>({
   show: () => undefined,
@@ -43,8 +43,12 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
       clearTimer();
       const ms = Math.max(1500, opts?.ms ?? 5000);
       const id = nextId.current++;
-      setSnack({ id, message, onUndo, actionLabel: opts?.actionLabel ?? 'بازگرداندن', icon: opts?.icon ?? 'trash-outline', ms });
-      timer.current = setTimeout(() => setSnack((s) => (s && s.id === id ? null : s)), ms);
+      setSnack({ id, message, onUndo, onExpire: opts?.onExpire, actionLabel: opts?.actionLabel ?? 'بازگرداندن', icon: opts?.icon ?? 'trash-outline', ms });
+      timer.current = setTimeout(() => {
+        // فرصت بازگرداندن تمام شد: حذف قطعی می‌شود و کارهای پس از آن (مثل پاک‌کردن فایل صوتی) انجام می‌شود
+        setSnack((s) => (s && s.id === id ? null : s));
+        try { opts?.onExpire?.(); } catch { /* بی‌اهمیت */ }
+      }, ms);
     },
     [clearTimer],
   );

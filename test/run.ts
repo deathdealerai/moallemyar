@@ -5415,7 +5415,13 @@ test('حذف با نگه‌داشتن: ۳ ثانیه نگه‌داشتن، تأ�
   assert.ok(kit.includes('ConfirmDeleteSheet'), 'شیت تأیید حذف وجود ندارد');
   assert.ok(kit.includes('useDeleteFlow'), 'جریان حذف با بازگرداندن وجود ندارد');
 
-  for (const [file, label] of [['screens/teacher/ExamBuilder.tsx', 'آزمون'], ['screens/teacher/LessonPlans.tsx', 'طرح درس']] as const) {
+  for (const [file, label] of [
+    ['screens/teacher/ExamBuilder.tsx', 'آزمون'],
+    ['screens/teacher/LessonPlans.tsx', 'طرح درس'],
+    ['screens/teacher/Homework.tsx', 'تکلیف'],
+    ['screens/Meetings.tsx', 'جلسه'],
+    ['screens/Calendar.tsx', 'رویداد تقویم'],
+  ] as const) {
     const src = readFileSync(file, 'utf8');
     assert.ok(src.includes('delayLongPress={LONG_PRESS_MS}'), `${label}: نگه‌داشتن ۳ ثانیه وصل نیست`);
     assert.ok(src.includes('onLongPress='), `${label}: رویداد نگه‌داشتن وصل نیست`);
