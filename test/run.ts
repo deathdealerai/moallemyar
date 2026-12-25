@@ -5258,3 +5258,105 @@ void (async () => {
     process.exit(1);
   }
 })();
+
+/**
+ * آیکون‌ها (کار ۴۹): لوگو باید وسط باشد و هیچ پلتفرمی آن را نبرد.
+ * این تست PNG را بدون کتابخانهٔ بیرونی رمزگشایی می‌کند تا «چیدمان پیکسلی»
+ * مستقل از ابزارهای تصویریِ دیگر بررسی شود.
+ */
+function decodePng(file: string): { w: number; h: number; px: (x: number, y: number) => [number, number, number, number] } {
+  const buf = readFileSync(file);
+  assert.equal(buf.subarray(1, 4).toString('latin1'), 'PNG', `${file}: PNG نیست`);
+  let pos = 8, w = 0, h = 0, bitDepth = 0, colorType = 0;
+  const idat: Buffer[] = [];
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos); const type = buf.subarray(pos + 4, pos + 8).toString('latin1');
+    const data = buf.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4); bitDepth = data[8]; colorType = data[9]; }
+    else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    pos += 12 + len;
+  }
+  assert.equal(bitDepth, 8, `${file}: فقط PNG ۸بیتی پشتیبانی می‌شود`);
+  const channels = colorType === 6 ? 4 : colorType === 2 ? 3 : 0;
+  assert.ok(channels, `${file}: نوع رنگ پشتیبانی نمی‌شود (${colorType})`);
+  const raw = zlibInflate(Buffer.concat(idat));
+  const stride = w * channels;
+  const out = Buffer.alloc(h * stride);
+  for (let y = 0; y < h; y += 1) {
+    const filter = raw[y * (stride + 1)];
+    const row = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let x = 0; x < stride; x += 1) {
+      const a = x >= channels ? out[y * stride + x - channels] : 0;
+      const b = y > 0 ? out[(y - 1) * stride + x] : 0;
+      const c = x >= channels && y > 0 ? out[(y - 1) * stride + x - channels] : 0;
+      let v = row[x];
+      if (filter === 1) v += a; else if (filter === 2) v += b; else if (filter === 3) v += (a + b) >> 1;
+      else if (filter === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      out[y * stride + x] = v & 0xff;
+    }
+  }
+  return {
+    w, h,
+    px: (x, y) => {
+      const i = y * stride + x * channels;
+      return channels === 4 ? [out[i], out[i + 1], out[i + 2], out[i + 3]] : [out[i], out[i + 1], out[i + 2], 255];
+    },
+  };
+}
+
+function zlibInflate(b: Buffer): Buffer {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  return (require('node:zlib') as typeof import('node:zlib')).inflateSync(b);
+}
+
+test('آیکون‌ها: لوگو در هر PNG دقیقاً وسط است و به لبه نمی‌چسبد', () => {
+  const files = [
+    'assets/icon.png',
+    'assets/icon-256.png',
+    'assets/adaptive-icon.png',
+    'assets/favicon.png',
+    'web/icons/v4/icon-192.png',
+    'web/icons/v4/icon-512.png',
+    'web/icons/v4/icon-16.png',
+    'web/icons/v4/maskable-512.png',
+    'web/icons/v4/apple-touch-icon.png',
+  ];
+  for (const f of files) {
+    const img = decodePng(f);
+    const bg = img.px(1, 1);
+    let x0 = img.w, x1 = -1, y0 = img.h, y1 = -1;
+    for (let y = 0; y < img.h; y += 1) {
+      for (let x = 0; x < img.w; x += 1) {
+        const p = img.px(x, y);
+        const isLogo = p[3] > 24 && Math.abs(p[0] - bg[0]) + Math.abs(p[1] - bg[1]) + Math.abs(p[2] - bg[2]) > 40;
+        if (isLogo) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+    }
+    assert.ok(x1 > x0 && y1 > y0, `${f}: لوگو پیدا نشد`);
+    const dLR = Math.abs(x0 - (img.w - 1 - x1));
+    const dTB = Math.abs(y0 - (img.h - 1 - y1));
+    assert.ok(dLR <= 1 && dTB <= 1, `${f}: لوگو وسط نیست (Δافقی=${dLR}، Δعمودی=${dTB})`);
+    if (img.w <= 128) {
+      const margin = Math.min(x0, y0, img.w - 1 - x1, img.h - 1 - y1);
+      assert.ok(margin >= 2, `${f}: لوگو به لبه چسبیده (حاشیه ${margin}px)`);
+    }
+  }
+});
+
+test('آیکون‌ها: فایل‌های نصبیِ هر پلتفرم حاضرند و مانیفست به آن‌ها اشاره می‌کند', () => {
+  const android = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'];
+  for (const d of android) {
+    for (const n of ['ic_launcher.webp', 'ic_launcher_round.webp', 'ic_launcher_foreground.webp', 'ic_launcher_background.webp', 'ic_launcher_monochrome.webp']) {
+      assert.ok(existsSync(`android/app/src/main/res/mipmap-${d}/${n}`), `منبع اندروید کم است: mipmap-${d}/${n}`);
+    }
+  }
+  const adaptive = readFileSync('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml', 'utf8');
+  for (const tag of ['<background', '<foreground', '<monochrome']) assert.ok(adaptive.includes(tag), `ic_launcher.xml: ${tag} ندارد`);
+  const manifest = readFileSync('web/manifest.webmanifest', 'utf8');
+  const sizes = ['icon-16.png', 'icon-32.png', 'icon-48.png', 'icon-64.png', 'icon-96.png', 'icon-128.png', 'icon-152.png', 'icon-167.png', 'icon-180.png', 'icon-192.png', 'icon-256.png', 'icon-384.png', 'icon-512.png', 'maskable-192.png', 'maskable-512.png', 'apple-touch-icon.png'];
+  for (const s of sizes) assert.ok(existsSync(`web/icons/v4/${s}`), `آیکون وب کم است: ${s}`);
+  assert.ok(manifest.includes('maskable'), 'مانیفست آیکون maskable ندارد');
+  const app = readFileSync('app.json', 'utf8');
+  for (const key of ['"icon"', 'adaptiveIcon', 'favicon']) assert.ok(app.includes(key), `app.json: ${key} تنظیم نشده`);
+});
