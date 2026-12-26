@@ -5436,3 +5436,19 @@ test('حذف با نگه‌داشتن: ۳ ثانیه نگه‌داشتن، تأ�
   const snack = readFileSync('components/kit/snackbar.tsx', 'utf8');
   assert.ok(/opts\?\.ms \?\? 5000/.test(snack), 'اسنک‌بار پیش‌فرض ۵ ثانیه نیست');
 });
+
+/* ------------------------------------------------------------------ */
+/* کار ۵۱ — سالم‌بودن فایل نصبی: بازرسی مستقل امضای v2                 */
+/* ------------------------------------------------------------------ */
+
+test('APK: ابزار بازرسی مستقل v2 هست و CI پیش از انتشار آن را اجرا می‌کند', () => {
+  assert.ok(existsSync('tools/apk/verify_apk_v2.py'), 'ابزار بازرسی مستقل APK نیست');
+  const tool = readFileSync('tools/apk/verify_apk_v2.py', 'utf8');
+  for (const part of ['APK Sig Block 42', '0x7109871A', 'chunked_digest', 'testzip']) {
+    assert.ok(tool.includes(part), `ابزار بازرسی بخش «${part}» را ندارد`);
+  }
+  const wf = readFileSync('.github/workflows/android-apk.yml', 'utf8');
+  assert.ok(wf.includes('tools/apk/verify_apk_v2.py'), 'CI بازرسی مستقل v2 را اجرا نمی‌کند');
+  assert.ok(/sha256sum .*\.sha256/.test(wf), 'فایل checksum کنار APK ساخته نمی‌شود');
+  assert.ok(wf.includes('${{ steps.apk.outputs.file }}.sha256'), 'checksum در Release پیوست نمی‌شود');
+});

@@ -70,8 +70,8 @@ jobs:
       - name: نصب وابستگی‌ها
         run: npm ci --no-audit --no-fund
 
-      - name: نصب ابزار بازرسی آیکون (Pillow)
-        run: python3 -m pip install --quiet --disable-pip-version-check pillow numpy
+      - name: نصب ابزارهای بازرسی (Pillow + cryptography)
+        run: python3 -m pip install --quiet --disable-pip-version-check pillow numpy cryptography
 
       - name: دروازهٔ کیفیت (تایپ، ممیزی، آیکون، تست)
         run: npm run verify
@@ -175,8 +175,14 @@ jobs:
           OUT="moallemyar-${NAME}-${CODE}-release.apk"
           cp "$SRC" "$OUT"
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          echo "== تأیید امضا =="
+          echo "== تأیید امضا (apksigner) =="
           "$BT/apksigner" verify --verbose --print-certs "$OUT" | head -12
+          echo "== بازرسی مستقل v2 (ابزار داخلی پروژه) =="
+          # همان بررسی‌ای که خطای «CHUNKED_SHA256 mismatch» بازار را عیب‌یابی کرد:
+          # فایل باید با امضایش هم‌خوان باشد تا هنگام بارگذاری رد نشود.
+          python3 tools/apk/verify_apk_v2.py "$OUT"
+          sha256sum "$OUT" > "$OUT.sha256"
+          cat "$OUT.sha256"
           SIZE=$(du -h "$OUT" | cut -f1)
           SHA=$(sha256sum "$OUT" | cut -d' ' -f1)
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"
@@ -212,12 +218,18 @@ jobs:
 
             - نسخه: ${{ steps.ver.outputs.name }} (versionCode ${{ steps.ver.outputs.code }})
             - اندازه: ${{ steps.apk.outputs.size }}
-            - SHA-256: `${{ steps.apk.outputs.sha }}`
+            - SHA-256: `${{ steps.apk.outputs.sha }}` (فایل `.sha256` هم کنار همین APK پیوست است)
             - معماری: arm64-v8a + armeabi-v7a (همهٔ گوشی‌های اندروید روز)
             - امضا: کلید ثابت بازار (moallemyar-release.keystore)
 
             راهنمای بارگذاری در بازار: پنل توسعه‌دهنده ← برنامهٔ معلم‌یار ← نسخهٔ جدید ←
             همین فایل APK را بارگذاری کن. تا وقتی همین کلید بماند، به‌روزرسانی‌ها
             روی نصب‌های قبلی می‌نشیند.
-          files: ${{ steps.apk.outputs.file }}
+
+            ⚠ پیش از بارگذاری، SHA-256 فایل را با مقدار بالا مقایسه کن؛ اگر یکی نبود،
+            فایل در دانلود/انتقال ناقص شده است (بازار خطای
+            «CHUNKED_SHA256 digest mismatch» می‌دهد) و باید دوباره دانلود شود.
+          files: |
+            ${{ steps.apk.outputs.file }}
+            ${{ steps.apk.outputs.file }}.sha256
           fail_on_unmatched_files: true
