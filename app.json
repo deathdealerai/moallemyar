@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "ir.moallemaneha.moallemyar",
-      "versionCode": 32,
+      "versionCode": 33,
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
         "backgroundColor": "#4F7B7E",

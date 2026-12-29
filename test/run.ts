@@ -1436,6 +1436,10 @@ test('نسخهٔ نمایش‌داده‌شده در تنظیمات با نسخ�
   assert.ok(!/const APP_VERSION\s*=/.test(settingsSrc), 'عدد نسخهٔ جدا در Settings.tsx مانده است');
   assert.ok(!/نسخه ۱٫۰\./.test(settingsSrc), 'نسخهٔ ثابت فارسی در Settings.tsx مانده است');
   assert.ok(/from '\.\.\/lib\/updates'/.test(settingsSrc), 'Settings باید APP_VERSION را از lib/updates بگیرد');
+  // ۶ محل نسخه باید هم‌زمان بامپ شوند؛ یک‌بار app.json جا افتاد و بیلد بازار شکست.
+  const gradle = readFileSync('android/app/build.gradle', 'utf8');
+  assert.ok(gradle.includes(`versionName "${version}"`), 'versionName در build.gradle با APP_VERSION یکی نیست');
+  assert.ok(gradle.includes(`versionCode ${versionJson.versionCode}`), 'versionCode در build.gradle با version.json یکی نیست');
 });
 
 test('پیوندهای رسمی معلمانه‌ها در «مرجع واحد» ثبت شده‌اند', () => {
