@@ -10,6 +10,7 @@ import { useUndo } from '../components/kit/snackbar';
 import { ConfirmDeleteSheet, HoldToDeleteHint, LONG_PRESS_MS, useDeleteFlow } from '../components/kit/longPress';
 import { useStore, uid, SmsTemplate } from '../lib/store';
 import { toFa } from '../lib/persian';
+import { inkOn } from '../lib/theme';
 
 export function Sms({ onBack }: { onBack: () => void }) {
   const theme = useTheme();
@@ -96,8 +97,8 @@ export function Sms({ onBack }: { onBack: () => void }) {
             <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
               <Row gap={10} style={{ flex: 1 }}><Ionicons name="mail-outline" size={20} color={theme.primary} /><T weight="700" style={{ flex: 1 }}>{s.title}</T></Row>
               <Row gap={12}>
-                <Pressable accessibilityLabel={`ویرایش قالب ${s.title}`} onPress={() => { setForm(s); setOpen(true); }} hitSlop={6}><Ionicons name="create-outline" size={19} color={theme.accent} /></Pressable>
-                <Pressable accessibilityLabel={`حذف قالب ${s.title}`} onPress={() => smsDelete.ask(s)} hitSlop={6}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
+                <Pressable accessibilityLabel={`ویرایش قالب ${s.title}`} onPress={() => { setForm(s); setOpen(true); }} hitSlop={6} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="create-outline" size={19} color={theme.accent} /></Pressable>
+                <Pressable accessibilityLabel={`حذف قالب ${s.title}`} onPress={() => smsDelete.ask(s)} hitSlop={6} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
               </Row>
             </Row>
             <T size={13} color={theme.subtext} style={{ marginBottom: 12, lineHeight: 22 }}>{s.body}</T>
@@ -131,9 +132,9 @@ export function Sms({ onBack }: { onBack: () => void }) {
 
         {cls && (
           <Pressable onPress={toggleAll} style={{ marginBottom: 10 }}>
-            <Row gap={10} style={{ backgroundColor: allSelected ? theme.primary : theme.primarySoft, borderRadius: 12, padding: 12 }}>
-              <Ionicons name={allSelected ? 'checkbox' : 'square-outline'} size={22} color={allSelected ? '#fff' : theme.primary} />
-              <T weight="700" color={allSelected ? '#fff' : theme.primary} style={{ flex: 1 }}>انتخاب کل کلاس {cls.name}</T>
+            <Row gap={10} style={{ backgroundColor: allSelected ? theme.primary : theme.primarySoft, borderRadius: 10, padding: 12 }}>
+              <Ionicons name={allSelected ? 'checkbox' : 'square-outline'} size={22} color={allSelected ? inkOn(theme.primary, theme) : theme.primary} />
+              <T weight="700" color={allSelected ? inkOn(theme.primary, theme) : theme.primary} style={{ flex: 1 }}>انتخاب کل کلاس {cls.name}</T>
               <T size={12} color={allSelected ? 'rgba(255,255,255,0.85)' : theme.muted}>{toFa(cls.students.length)} نفر</T>
             </Row>
           </Pressable>

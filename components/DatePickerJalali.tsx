@@ -4,6 +4,7 @@ import { Ionicons } from '../lib/icons';
 import { T, useTheme } from './ui';
 import { toFa, toGregorian, jalaliWeekDay, jMonthLength, jMonths, jWeekShort, jalaliKey, todayJalali, parseKey, todayKeyJ } from '../lib/persian';
 import { clampJalaliYear, jalaliYearOptions, JALALI_YEAR_MIN, JALALI_YEAR_MAX } from '../lib/domain/dateKey';
+import { inkOn } from '../lib/theme';
 
 /**
  * انتخابگر تاریخ شمسی — نمایش ماهانه با هفتهٔ شروع‌شده از شنبه.
@@ -61,7 +62,7 @@ export function DatePickerJalali({ visible, value, onClose, onPick, title = 'ا�
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 20 }} onPress={onClose}>
-        <Pressable style={{ backgroundColor: theme.bg, borderRadius: 20, overflow: 'hidden', width: '100%', maxWidth: 420, alignSelf: 'center' }} onPress={() => {}}>
+        <Pressable style={{ backgroundColor: theme.bg, borderRadius: 18, overflow: 'hidden', width: '100%', maxWidth: 420, alignSelf: 'center' }} onPress={() => {}}>
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
             <T weight="800" size={15}>{title}</T>
             <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="بستن تقویم" style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
@@ -71,7 +72,7 @@ export function DatePickerJalali({ visible, value, onClose, onPick, title = 'ا�
 
           {/* سرصفحه: ماه و سال هر کدام قابل لمس برای انتخاب مستقیم */}
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 10 }}>
-            <Pressable onPress={prev} hitSlop={10} accessibilityRole="button" accessibilityLabel="ماه قبل" style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={prev} hitSlop={10} accessibilityRole="button" accessibilityLabel="ماه قبل" style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="chevron-forward" size={18} color={theme.subtext} />
             </Pressable>
 
@@ -96,7 +97,7 @@ export function DatePickerJalali({ visible, value, onClose, onPick, title = 'ا�
               </Pressable>
             </View>
 
-            <Pressable onPress={next} hitSlop={10} accessibilityRole="button" accessibilityLabel="ماه بعد" style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={next} hitSlop={10} accessibilityRole="button" accessibilityLabel="ماه بعد" style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="chevron-back" size={18} color={theme.subtext} />
             </Pressable>
           </View>
@@ -125,8 +126,8 @@ export function DatePickerJalali({ visible, value, onClose, onPick, title = 'ا�
                       accessibilityLabel={`سال ${y}`}
                       style={{ width: '25%', paddingVertical: 5, alignItems: 'center' }}
                     >
-                      <View style={{ width: '100%', paddingVertical: 9, borderRadius: 11, alignItems: 'center', backgroundColor: isSel ? theme.primary : theme.cardAlt, borderWidth: 1, borderColor: isSel ? theme.primary : theme.border }}>
-                        <T size={13} weight={isSel ? '800' : '600'} color={isSel ? '#fff' : theme.text}>{toFa(y)}</T>
+                      <View style={{ width: '100%', paddingVertical: 9, borderRadius: 10, alignItems: 'center', backgroundColor: isSel ? theme.primary : theme.cardAlt, borderWidth: 1, borderColor: isSel ? theme.primary : theme.border }}>
+                        <T size={13} weight={isSel ? '800' : '600'} color={isSel ? inkOn(theme.primary, theme) : theme.text}>{toFa(y)}</T>
                       </View>
                     </Pressable>
                   );
@@ -150,8 +151,8 @@ export function DatePickerJalali({ visible, value, onClose, onPick, title = 'ا�
                       accessibilityLabel={`ماه ${name}`}
                       style={{ width: '25%', paddingVertical: 5, alignItems: 'center' }}
                     >
-                      <View style={{ width: '100%', paddingVertical: 11, borderRadius: 11, alignItems: 'center', backgroundColor: isSel ? theme.primary : theme.cardAlt, borderWidth: 1, borderColor: isSel ? theme.primary : theme.border }}>
-                        <T size={12.5} weight={isSel ? '800' : '600'} color={isSel ? '#fff' : theme.text}>{name}</T>
+                      <View style={{ width: '100%', paddingVertical: 11, borderRadius: 10, alignItems: 'center', backgroundColor: isSel ? theme.primary : theme.cardAlt, borderWidth: 1, borderColor: isSel ? theme.primary : theme.border }}>
+                        <T size={12.5} weight={isSel ? '800' : '600'} color={isSel ? inkOn(theme.primary, theme) : theme.text}>{name}</T>
                       </View>
                     </Pressable>
                   );
@@ -185,11 +186,11 @@ export function DatePickerJalali({ visible, value, onClose, onPick, title = 'ا�
                       style={{ width: `${100 / 7}%`, height: 40, alignItems: 'center', justifyContent: 'center' }}
                     >
                       <View style={{
-                        width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
+                        width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
                         backgroundColor: isSel ? theme.primary : isToday ? theme.primarySoft : 'transparent',
                         borderWidth: isToday && !isSel ? 1 : 0, borderColor: theme.primary + '55',
                       }}>
-                        <T size={13} weight={isSel || isToday ? '800' : '500'} color={isSel ? '#fff' : isToday ? theme.primary : theme.text}>{toFa(d)}</T>
+                        <T size={13} weight={isSel || isToday ? '800' : '500'} color={isSel ? inkOn(theme.primary, theme) : isToday ? theme.primary : theme.text}>{toFa(d)}</T>
                       </View>
                     </Pressable>
                   );
@@ -197,7 +198,7 @@ export function DatePickerJalali({ visible, value, onClose, onPick, title = 'ا�
               </View>
 
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 14, paddingBottom: 12 }}>
-                <Pressable onPress={() => { onPick(todayKeyJ()); onClose(); }} style={{ backgroundColor: theme.primarySoft, borderRadius: 11, paddingHorizontal: 14, paddingVertical: 8 }}>
+                <Pressable onPress={() => { onPick(todayKeyJ()); onClose(); }} style={{ backgroundColor: theme.primarySoft, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 }}>
                   <T size={12} weight="700" color={theme.primary}>امروز</T>
                 </Pressable>
               </ScrollView>

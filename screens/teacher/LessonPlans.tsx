@@ -131,7 +131,7 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
         subtitle="روزانه • هفتگی • سالانه • سناریوی تدریس"
         right={(
           <Pressable onPress={() => setImportOpen(true)} accessibilityRole="button" accessibilityLabel="ورود طرح درس از فایل"
-            style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
+            style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
             <Ionicons name="cloud-download-outline" size={22} color="#fff" />
           </Pressable>
         )}
@@ -166,9 +166,9 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
                 <Row style={{ justifyContent: 'space-between', marginTop: 11 }}>
                   <T size={11.5} color={theme.subtext} numberOfLines={1} style={{ flex: 1, marginLeft: 10 }}>{p.body.replace(/\s+/g, ' ').slice(0, 90)}…</T>
                   <Row gap={14}>
-                    <Pressable onPress={() => copyPlan(p)} hitSlop={8} accessibilityLabel="کپی طرح درس"><Ionicons name="copy-outline" size={18} color={theme.primary} /></Pressable>
-                    <Pressable onPress={() => sharePlan(p)} hitSlop={8} accessibilityLabel="اشتراک طرح درس با همکار"><Ionicons name="share-social-outline" size={18} color={theme.primary} /></Pressable>
-                    <Pressable onPress={() => planDelete.ask(p)} hitSlop={8} accessibilityLabel="حذف طرح درس"><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
+                    <Pressable onPress={() => copyPlan(p)} hitSlop={8} accessibilityLabel="کپی طرح درس" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="copy-outline" size={18} color={theme.primary} /></Pressable>
+                    <Pressable onPress={() => sharePlan(p)} hitSlop={8} accessibilityLabel="اشتراک طرح درس با همکار" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="share-social-outline" size={18} color={theme.primary} /></Pressable>
+                    <Pressable onPress={() => planDelete.ask(p)} hitSlop={8} accessibilityLabel="حذف طرح درس" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
                   </Row>
                 </Row>
               </Card>
@@ -184,7 +184,7 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
           <View style={{ flex: 1, backgroundColor: theme.bg }}>
             <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 10, flexDirection: 'row-reverse', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: theme.border, backgroundColor: theme.card }}>
               <Pressable onPress={() => setDetailId(null)} accessibilityRole="button" accessibilityLabel="بستن نمای طرح درس"
-                style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="chevron-forward" size={22} color={theme.text} />
               </Pressable>
               <View style={{ flex: 1 }}>
@@ -192,11 +192,11 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
                 <T size={11.5} color={theme.muted} numberOfLines={1}>{detail.topic || detail.kind}</T>
               </View>
               <Pressable onPress={() => { const p = detail; setDetailId(null); openEdit(p); }} accessibilityRole="button" accessibilityLabel="ویرایش طرح درس"
-                style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="pencil-outline" size={19} color={theme.primary} />
               </Pressable>
               <Pressable onPress={() => { setDetailId(null); planDelete.ask(detail); }} accessibilityRole="button" accessibilityLabel="حذف طرح درس"
-                style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="trash-outline" size={19} color={theme.danger} />
               </Pressable>
             </View>

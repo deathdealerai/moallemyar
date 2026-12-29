@@ -118,7 +118,7 @@ export function Homework({ onBack }: { onBack: () => void }) {
                     </Row>
                     <Row gap={8}>
                       {complete ? <Pill label="کامل" color={theme.success} bg={theme.success + '1A'} /> : overdue ? <Pill label="عقب‌افتاده" color={theme.danger} bg={theme.danger + '1A'} /> : <Pill label="در انتظار" color={theme.warning} bg={theme.warning + '1A'} />}
-                      <Pressable onPress={() => hwDelete.ask(h)} hitSlop={8} accessibilityLabel="حذف تکلیف"><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
+                      <Pressable onPress={() => hwDelete.ask(h)} hitSlop={8} accessibilityLabel="حذف تکلیف" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
                     </Row>
                   </Row>
                 </Card>

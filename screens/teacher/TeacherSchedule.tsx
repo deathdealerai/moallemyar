@@ -16,6 +16,7 @@ import {
   clampTeacherPeriodCount, clearTeacherScheduleCell, teacherScheduleCell,
   teacherScheduleSessionCount, upsertTeacherScheduleCell,
 } from '../../lib/domain/teacherSchedule';
+import { inkOn } from '../../lib/theme';
 
 const DAY_COUNT = 6;
 const DAY_W = 76;
@@ -132,7 +133,7 @@ export function TeacherSchedule({ onBack }: { onBack: () => void }) {
     return (
       <View style={{ alignItems: 'center', maxWidth: CELL_W - 10 }}>
         {!!label && <T size={7.5} weight="700" color={theme.primary}>{label}</T>}
-        <T size={9.5} weight="800" color={theme.text} center numberOfLines={1}>{assignment?.subject || 'درس تعیین نشده'}</T>
+        <T size={10.5} weight="800" color={theme.text} center numberOfLines={1}>{assignment?.subject || 'درس تعیین نشده'}</T>
         {!!(assignment?.className || assignment?.school) && (
           <T size={8} color={theme.subtext} center numberOfLines={1}>{[assignment.className, assignment.school].filter(Boolean).join(' • ')}</T>
         )}
@@ -196,7 +197,7 @@ export function TeacherSchedule({ onBack }: { onBack: () => void }) {
             <View style={{ flexDirection: 'row-reverse' }}>
               <View style={{ width: DAY_W }}>
                 <View style={{ height: 42, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 9 }}>
-                  <T size={9} weight="700" color={theme.muted} center>روز / زنگ</T>
+                  <T size={10.5} weight="700" color={theme.muted} center>روز / زنگ</T>
                 </View>
                 {WEEK_DAYS.slice(0, DAY_COUNT).map((day) => (
                   <View key={day} style={{ height: CELL_H, marginTop: 4, justifyContent: 'center', alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 9 }}>
@@ -244,7 +245,7 @@ export function TeacherSchedule({ onBack }: { onBack: () => void }) {
           اطلاعات این جدول برای برنامهٔ شخصی معلم ذخیره می‌شود و برنامهٔ کلاس‌های نمای مدیر را تغییر نمی‌دهد.
         </T>
         <Pressable onPress={() => setSplit((value) => !value)} accessibilityRole="checkbox" accessibilityLabel="تقسیم زنگ به دو بخش ۴۵ دقیقه‌ای"
-          style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, padding: 11, marginBottom: 10, borderRadius: 13, backgroundColor: split ? theme.primarySoft : theme.cardAlt, borderWidth: 1, borderColor: split ? theme.primary : theme.border }}>
+          style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, padding: 11, marginBottom: 10, borderRadius: 14, backgroundColor: split ? theme.primarySoft : theme.cardAlt, borderWidth: 1, borderColor: split ? theme.primary : theme.border }}>
           <View style={{ width: 25, height: 25, borderRadius: 7, borderWidth: 2, borderColor: split ? theme.primary : theme.border, backgroundColor: split ? theme.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
             {split && <Ionicons name="checkmark" size={15} color="#fff" />}
           </View>
@@ -281,7 +282,7 @@ export function TeacherSchedule({ onBack }: { onBack: () => void }) {
           {Array.from({ length: 8 }, (_, index) => index + 1).map((value) => (
             <Pressable key={value} onPress={() => applyPeriods(value)} accessibilityRole="button" accessibilityLabel={`${toFa(value)} زنگ در برنامهٔ معلم`}
               style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: periodsDraft === value ? theme.primary : theme.card, borderWidth: 1, borderColor: periodsDraft === value ? theme.primary : theme.border }}>
-              <T size={12} weight="700" color={periodsDraft === value ? '#fff' : theme.subtext}>{toFa(value)}</T>
+              <T size={12} weight="700" color={periodsDraft === value ? inkOn(theme.primary, theme) : theme.subtext}>{toFa(value)}</T>
             </Pressable>
           ))}
         </Row>

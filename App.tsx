@@ -45,12 +45,17 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { describeStorageError } from './lib/storage';
 import { hydrateKeyStore } from './lib/teacher/keyStore';
 
+/**
+ * نوار پایین: برچسب نمایشی همیشه **یک کلمه** است (استاندارد تب‌بار — Duolingo/Material)،
+ * ولی برچسب دسترس‌پذیری همان نام کامل می‌ماند تا خوانندهٔ صفحه و آزمون‌ها نشکنند.
+ * پیش از این «کلاس‌های من» و «ابزارهای آموزشی» با «…» بریده می‌شدند.
+ */
 const TABS = [
-  { label: 'خانه', icon: 'home', iconOff: 'home-outline' },
-  { label: 'کلاس‌های من', icon: 'school', iconOff: 'school-outline' },
-  { label: 'ابزارهای آموزشی', icon: 'construct', iconOff: 'construct-outline' },
-  { label: 'دستیار هوشمند', icon: 'sparkles', iconOff: 'sparkles-outline' },
-  { label: 'بیشتر', icon: 'apps', iconOff: 'apps-outline' },
+  { label: 'خانه', short: 'خانه', icon: 'home', iconOff: 'home-outline' },
+  { label: 'کلاس‌های من', short: 'کلاس‌ها', icon: 'school', iconOff: 'school-outline' },
+  { label: 'ابزارهای آموزشی', short: 'ابزارها', icon: 'construct', iconOff: 'construct-outline' },
+  { label: 'دستیار هوشمند', short: 'دستیار', icon: 'sparkles', iconOff: 'sparkles-outline' },
+  { label: 'بیشتر', short: 'بیشتر', icon: 'apps', iconOff: 'apps-outline' },
 ];
 
 type StackEntry = { name: string; params?: any };
@@ -60,16 +65,14 @@ function TabItem({ index, item, active, theme, onPress, haptics, onTabKey }: { i
   const targetRef = useTourTarget(`tab-${index}`);
   const { width } = useWindowDimensions();
   const compact = width < 390;
-  const displayLabel = compact
-    ? (index === 1 ? 'کلاس‌ها' : index === 2 ? 'ابزارها' : index === 3 ? 'دستیار' : item.label)
-    : item.label;
+  const displayLabel = item.short;
   return (
     <Pressable
       ref={targetRef as any}
       onPress={onPress}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
-      accessibilityLabel={displayLabel}
+      accessibilityLabel={item.label}
       // نکته: مقدار aria-* باید بولی باشد؛ رشتهٔ 'true' در نیتیو باعث
       // UnexpectedNativeTypeException و بسته‌شدن برنامه می‌شد (رخداد ۱٫۱٫۹).
       {...({ 'aria-selected': active } as any)}
@@ -91,13 +94,13 @@ function TabItem({ index, item, active, theme, onPress, haptics, onTabKey }: { i
           gap: compact ? 2 : 3,
           paddingHorizontal: compact ? 2 : 10,
           paddingVertical: 5,
-          borderRadius: 16,
+          borderRadius: 14,
           backgroundColor: active ? theme.primarySoft : 'transparent',
           transform: [{ scale: active ? 1.02 : 1 }],
         }}
       >
         <Ionicons name={(active ? item.icon : item.iconOff) as any} size={21} color={active ? theme.primary : theme.muted} />
-        <T size={displayLabel.length > 10 ? 10 : compact ? 10.5 : 11.5} weight={active ? '800' : '500'} color={active ? theme.primary : theme.muted} numberOfLines={1} style={{ maxWidth: '100%' }}>{displayLabel}</T>
+        <T size={compact ? 10.5 : 11.5} weight={active ? '800' : '600'} color={active ? (theme.dark ? theme.primary : theme.primaryDeep) : theme.subtext} numberOfLines={1} style={{ maxWidth: '100%' }}>{displayLabel}</T>
       </Animated.View>
     </Pressable>
   );
@@ -254,7 +257,7 @@ function Shell() {
   if (!ready) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Image source={require('./assets/icon-256.png')} style={{ width: 96, height: 96, borderRadius: 24 }} contentFit="cover" />
+        <Image source={require('./assets/icon-256.png')} style={{ width: 96, height: 96, borderRadius: 22 }} contentFit="cover" />
         <T weight="800" size={20} style={{ marginTop: 12 }}>معلم‌یار</T>
         <T size={12} color={theme.subtext} style={{ marginTop: 4 }}>دستیار هوشمند معلمان ایران</T>
         <T size={11} color={theme.muted} style={{ marginTop: 10 }}>طراحی و توسعه: مهدی همتی علمدارلو ©</T>
@@ -317,7 +320,7 @@ function Shell() {
         {isDesktop && stack.length === 0 && (
           <View role="navigation" aria-label="منوی اصلی" style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 252, backgroundColor: theme.dark ? theme.card : '#FFFFFF', borderLeftWidth: 1, borderColor: theme.border, paddingTop: (insets.top || 8) + 16, paddingHorizontal: 14, paddingBottom: 16 }}>
             <View style={{ paddingHorizontal: 8, marginBottom: 18, flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }}>
-              <Image source={require('./assets/icon-256.png')} style={{ width: 46, height: 46, borderRadius: 12 }} contentFit="cover" accessibilityLabel="معلم‌یار" />
+              <Image source={require('./assets/icon-256.png')} style={{ width: 46, height: 46, borderRadius: 10 }} contentFit="cover" accessibilityLabel="معلم‌یار" />
               <View>
                 <T size={21} weight="800" color={theme.primary}>معلم‌یار</T>
                 <T size={11.5} color={theme.subtext} style={{ marginTop: 3 }}>دستیار هوشمند معلمان ایران</T>
@@ -350,7 +353,7 @@ function Shell() {
               width: barWidth,
               flexDirection: 'row-reverse',
               backgroundColor: theme.tabBar,
-              borderRadius: 24,
+              borderRadius: 22,
               borderWidth: 1,
               borderColor: theme.border,
               paddingVertical: 7,
@@ -438,7 +441,7 @@ function Shell() {
                 marginBottom: 8,
               })}
             >
-              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.primary + '1A', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: theme.primary + '1A', alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={sec.icon as any} size={20} color={theme.primary} />
               </View>
               <View style={{ flex: 1 }}>

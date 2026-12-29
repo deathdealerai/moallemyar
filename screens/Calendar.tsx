@@ -12,6 +12,7 @@ import { syncAlarms, alarmsSupported } from '../lib/alarms';
 import { schoolDaySummary } from '../lib/domain/attendance';
 import { useUndo } from '../components/kit/snackbar';
 import { ConfirmDeleteSheet, HoldToDeleteHint, LONG_PRESS_MS, useDeleteFlow } from '../components/kit/longPress';
+import { inkOn } from '../lib/theme';
 
 const HOLIDAYS: Record<string, string> = {
   '01-01': 'عید نوروز', '01-02': 'عید نوروز', '01-03': 'عید نوروز', '01-04': 'عید نوروز',
@@ -210,12 +211,12 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
               const hasAtt = Object.keys(data.attendance[cellKey] || {}).length > 0;
               return (
                 <Pressable key={idx} accessibilityLabel={`گزارش روز ${toFa(c)} ${jMonths[view.m - 1]} ${toFa(view.y)}`} onPress={() => { setSelected(c); setReportKey(jalaliKey(view.y, view.m, c)); }} style={{ width: `${100 / 7}%`, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
-                  <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: isSel ? theme.primary : isToday ? theme.primarySoft : 'transparent' }}>
-                    <T weight={isToday || isSel ? '800' : '500'} color={isSel ? '#fff' : (isFriday || hol) ? theme.danger : theme.text}>{toFa(c)}</T>
+                  <View style={{ width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: isSel ? theme.primary : isToday ? theme.primarySoft : 'transparent' }}>
+                    <T weight={isToday || isSel ? '800' : '500'} color={isSel ? inkOn(theme.primary, theme) : (isFriday || hol) ? theme.danger : theme.text}>{toFa(c)}</T>
                     {(hasEvent || hasAtt) && (
                       <View style={{ position: 'absolute', bottom: 3, flexDirection: 'row-reverse', gap: 2 }}>
-                        {hasEvent && <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: isSel ? '#fff' : theme.warning }} />}
-                        {hasAtt && <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: isSel ? '#fff' : theme.success }} />}
+                        {hasEvent && <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: isSel ? inkOn(theme.primary, theme) : theme.warning }} />}
+                        {hasAtt && <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: isSel ? inkOn(theme.primary, theme) : theme.success }} />}
                       </View>
                     )}
                   </View>
@@ -273,10 +274,10 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
               accessibilityLabel={e.title} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
               <Row style={{ justifyContent: 'space-between' }}>
                 <Row gap={10} style={{ flex: 1 }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: meta.color + '22', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={meta.icon as any} size={20} color={meta.color} /></View>
+                  <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: meta.color + '22', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={meta.icon as any} size={20} color={meta.color} /></View>
                   <View style={{ flex: 1 }}><T weight="700">{e.title}</T><T size={12} color={theme.muted}>{meta.label}{e.time ? ` • ساعت ${toFa(e.time)}` : ''}</T></View>
                 </Row>
-                <Pressable onPress={() => eventDelete.ask(e)} hitSlop={8} accessibilityLabel={`حذف ${e.title}`}><Ionicons name="trash-outline" size={20} color={theme.danger} /></Pressable>
+                <Pressable onPress={() => eventDelete.ask(e)} hitSlop={8} accessibilityLabel={`حذف ${e.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={20} color={theme.danger} /></Pressable>
               </Row>
             </Card>
           );

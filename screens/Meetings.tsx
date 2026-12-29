@@ -86,7 +86,7 @@ export function Meetings({ onBack, embedded = false }: { onBack?: () => void; em
         accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
         <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
           <Row gap={12} style={{ flex: 1 }}>
-            <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name={m.scope === 'class' ? 'people' : 'person'} size={19} color={theme.primary} />
             </View>
             <View style={{ flex: 1 }}>
@@ -94,12 +94,12 @@ export function Meetings({ onBack, embedded = false }: { onBack?: () => void; em
               <T size={12} color={theme.muted} numberOfLines={1} style={{ marginTop: 2 }}>{m.scope === 'class' ? 'جلسهٔ عمومی اولیای کلاس' : `دانش‌آموز: ${m.student}`}</T>
             </View>
           </Row>
-          <Pressable onPress={() => meetingDelete.ask(m)} hitSlop={10} accessibilityLabel="حذف"><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
+          <Pressable onPress={() => meetingDelete.ask(m)} hitSlop={10} accessibilityLabel="حذف" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
         </Row>
         {!!m.topic && <T size={13} color={theme.subtext} style={{ lineHeight: 22 }}>{m.topic}</T>}
         <Row style={{ justifyContent: 'space-between', marginTop: 10 }}>
           <Pill label={`${toFa(m.date)}${m.time ? ` • ${toFa(m.time)}` : ''}`} color={theme.subtext} bg={theme.cardAlt} />
-          <Pressable onPress={() => toggle(m.id)} hitSlop={6}>
+          <Pressable onPress={() => toggle(m.id)} hitSlop={6} style={{ minHeight: 40, minWidth: 44, justifyContent: 'center' }}>
             <Pill label={m.done ? 'انجام شد' : 'در انتظار'} color={m.done ? theme.success : theme.warning} bg={(m.done ? theme.success : theme.warning) + '18'} />
           </Pressable>
         </Row>

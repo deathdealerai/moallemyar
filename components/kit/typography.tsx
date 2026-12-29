@@ -25,7 +25,13 @@ export function T(props: { children: React.ReactNode; style?: StyleProp<TextStyl
   const scale = useFontScale();
   const { children, style, size = 15, weight = '400', color, center, numberOfLines, face = 'auto', selectable, ...rest } = props as any;
   // خانوادهٔ فونت بر اساس اندازهٔ پایه انتخاب می‌شود تا با بزرگ‌کردن متن، تیترها بدنه نشوند
-  const fontFamily = fontFamilyFor(size, weight, face);
+  // عددهای خالص (۱۹، ۶، ۳٫۵) هرگز با فونت نمایشی BTitr نوشته نمی‌شوند؛
+  // ارقام BTitr خط‌دار و تزئینی‌اند و در داشبورد ناخوانا می‌شوند.
+  const bare = typeof children === 'string' || typeof children === 'number' ? String(children).trim() : '';
+  const numericOnly = !!bare && /^[\d۰-۹٠-٩][\d۰-۹٠-٩.,٪%\s:+-]*$/.test(bare);
+  const fontFamily = numericOnly
+    ? (weight === '400' ? 'Vazirmatn' : weight === '500' ? 'VazirmatnMedium' : 'VazirmatnBold')
+    : fontFamilyFor(size, weight, face);
   const flat = StyleSheet.flatten(style as any) as TextStyle | undefined;
   const lineHeight = typeof flat?.lineHeight === 'number' ? flat.lineHeight * scale : flat?.lineHeight;
   return (

@@ -41,7 +41,7 @@ function FieldShell({ label, hint, icon, text, empty, onPress, placeholder }: {
           backgroundColor: theme.card,
           borderWidth: 1,
           borderColor: theme.border,
-          borderRadius: 12,
+          borderRadius: 10,
           paddingHorizontal: 14,
           minHeight: 48,
         }}

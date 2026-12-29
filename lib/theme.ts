@@ -36,6 +36,81 @@ export function primaryGradient(theme: Theme): [string, string] {
   return [contrastSafeColor(theme.primaryDeep), primaryActionColor(theme)];
 }
 
+/** تجزیهٔ رنگ hex/rgba به اجزای ۰–۲۵۵ و آلفا */
+function parseColor(value: string): { r: number; g: number; b: number; a: number } {
+  const raw = (value || '').trim();
+  if (raw.startsWith('#')) {
+    const hex = raw.slice(1);
+    const full = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex.slice(0, 6);
+    if (!/^[0-9a-f]{6}$/i.test(full)) return { r: 0, g: 0, b: 0, a: 1 };
+    const alpha = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1;
+    return { r: parseInt(full.slice(0, 2), 16), g: parseInt(full.slice(2, 4), 16), b: parseInt(full.slice(4, 6), 16), a: alpha };
+  }
+  const m = raw.match(/rgba?\(([^)]+)\)/);
+  if (m) {
+    const parts = m[1].split(',').map((x) => parseFloat(x));
+    return { r: parts[0] || 0, g: parts[1] || 0, b: parts[2] || 0, a: parts.length > 3 ? parts[3] : 1 };
+  }
+  return { r: 0, g: 0, b: 0, a: 1 };
+}
+
+const relativeLuminance = (c: { r: number; g: number; b: number }) => {
+  const f = [c.r, c.g, c.b].map((channel) => {
+    const v = channel / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return f[0] * 0.2126 + f[1] * 0.7152 + f[2] * 0.0722;
+};
+
+const contrastRatio = (a: { r: number; g: number; b: number }, b: { r: number; g: number; b: number }) => {
+  const [x, y] = [relativeLuminance(a), relativeLuminance(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+};
+
+const toHexColor = (c: { r: number; g: number; b: number }) =>
+  `#${[c.r, c.g, c.b].map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`;
+
+/**
+ * رنگ متن خوانا روی «پس‌زمینهٔ تُن‌دار» — همان چیزی که در قرص‌ها/نشان‌ها استفاده می‌کنیم
+ * (مثل bg: color + '18'). پیش‌تر متنِ نشان‌ها روی تُنِ ۹٪ خودش کنتراست ۲٫۶:۱ داشت و
+ * زیر استاندارد WCAG AA بود. این‌جا تُن روی سطح واقعی (کارت) ترکیب می‌شود و رنگ متن
+ * تا رسیدن به ۴٫۶:۱ تیره/روشن‌تر می‌شود؛ تهرنگ برند حفظ می‌ماند.
+ */
+export function readableOnTint(color: string, tint: string, backdrop: string, dark = false, minimum = 4.6): string {
+  const fg = parseColor(color);
+  const t = parseColor(tint);
+  const back = parseColor(backdrop);
+  const surface = {
+    r: t.r * t.a + back.r * (1 - t.a),
+    g: t.g * t.a + back.g * (1 - t.a),
+    b: t.b * t.a + back.b * (1 - t.a),
+  };
+  let out = { r: fg.r, g: fg.g, b: fg.b };
+  for (let i = 0; i < 40 && contrastRatio(out, surface) < minimum; i += 1) {
+    out = dark
+      ? { r: out.r + (255 - out.r) * 0.08, g: out.g + (255 - out.g) * 0.08, b: out.b + (255 - out.b) * 0.08 }
+      : { r: out.r * 0.9, g: out.g * 0.9, b: out.b * 0.9 };
+  }
+  return toHexColor(out);
+}
+
+/**
+ * جوهرِ خوانا روی یک سطح پُررنگ (دکمه/چیپِ فعال): سفید یا تیره — هرکدام کنتراست بیشتری داد.
+ * چرا لازم شد؟ در تم تیره رنگ اصلی روشن است و متن سفید روی آن ۲٫۱:۱ می‌شد (زیر WCAG AA)؛
+ * در تم روشن همان سطح تیره است و سفید درست است. این تابع هر دو حالت و همهٔ تم‌ها را پوشش می‌دهد.
+ */
+export function inkOn(fill: string, theme: Theme): string {
+  const surface = parseColor(fill);
+  const white = { r: 255, g: 255, b: 255 };
+  const darkInk = parseColor(theme.dark ? '#08181A' : '#0A2B29');
+  return contrastRatio(white, surface) >= contrastRatio(darkInk, surface) ? '#FFFFFF' : toHexColor(darkInk);
+}
+
+/** آیا این رنگ روشن است؟ (متن‌های روشن روی لایهٔ نیمه‌شفاف نباید تیره شوند) */
+export function isLightColor(value: string, threshold = 0.55): boolean {
+  return relativeLuminance(parseColor(value)) > threshold;
+}
+
 /** سایهٔ نرم یکسان برای همهٔ کارت‌ها */
 export function cardShadow(theme: Theme) {
   return theme.dark
@@ -72,13 +147,13 @@ export const lightTheme: Theme = {
   subtext: '#486163',
   muted: '#5A7073',   // تیره‌تر از نسخهٔ قبل تا کنتراست ۴٫۵:۱ روی سفید و پس‌زمینهٔ گرم رعایت شود
   border: '#E3EDEC',
-  primary: '#17837D',   // فیروزه‌ای ملایم — راهنمای اصلی رنگ
+  primary: '#127470',   // فیروزه‌ای ملایم — راهنمای اصلی رنگ (۴٫۸:۱ روی تُنِ ملایم، AA)
   primaryDeep: '#0F5F6B', // عمقی برای گرادیان/دکمه مهم (تمایل سورمه‌ای)
   primarySoft: '#E2F2F0',
-  accent: '#3FB0A9',
-  success: '#16A34A',
-  warning: '#D97706',
-  danger: '#E5484D',    // فقط موارد واقعاً فوری
+  accent: '#0F8078',    // ۴٫۸:۱ روی سفید — پیش‌تر ۲٫۶:۱ بود و متن نشان‌ها ناخوانا
+  success: '#0F7A38',   // ۵٫۴:۱
+  warning: '#A85A05',   // ۵٫۱:۱
+  danger: '#C42B31',    // ۵٫۶:۱ — فقط موارد واقعاً فوری
   tabBar: '#FFFFFF',
   shadow: '#1C3A38',
 };

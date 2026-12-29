@@ -147,7 +147,7 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(20,16,32,0.45)', alignItems: 'center', paddingTop: 64, paddingHorizontal: 14 }} onPress={onClose}>
         <Pressable
-          style={{ width: '100%', maxWidth: 640, backgroundColor: theme.bg, borderRadius: 20, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 16 }}
+          style={{ width: '100%', maxWidth: 640, backgroundColor: theme.bg, borderRadius: 18, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 16 }}
           onPress={() => undefined}
         >
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
@@ -188,14 +188,14 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
                       onPress={() => { onClose(); onOpen(page.target); }}
                       style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 11, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? theme.cardAlt : 'transparent' })}
                     >
-                      <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                         <Ionicons name={page.icon as any} size={19} color={theme.primary} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <T size={13} weight="800" numberOfLines={1}>{page.title}</T>
                         <T size={10.5} color={theme.subtext} numberOfLines={1} style={{ marginTop: 2 }}>{page.sub}</T>
                       </View>
-                      <T size={9.5} color={theme.muted}>{why}</T>
+                      <T size={10.5} color={theme.muted}>{why}</T>
                       <Ionicons name="return-down-back" size={15} color={theme.primary} />
                     </Pressable>
                   ))}
@@ -213,7 +213,7 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
                       onPress={() => { onClose(); onOpen(h.target); }}
                       style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 11, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? theme.cardAlt : 'transparent' })}
                     >
-                      <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                         <Ionicons name={h.icon as any} size={17} color={h.color} />
                       </View>
                       <View style={{ flex: 1 }}>

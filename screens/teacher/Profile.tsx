@@ -100,8 +100,8 @@ export function Profile({ onBack }: { onBack: () => void }) {
               const on = gradeSet.has(g);
               return (
                 <Pressable key={g} onPress={() => toggle(gradeSet, g, setGradeSet)} accessibilityRole="button" accessibilityLabel={`پایهٔ ${g}`}
-                  style={{ backgroundColor: on ? theme.primary : theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
-                  <T size={12} weight="700" color={on ? '#fff' : theme.subtext}>{g}{on ? ' ✓' : ''}</T>
+                  style={{ backgroundColor: on ? theme.primary : theme.cardAlt, borderRadius: 999, minHeight: 40, justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 8 }}>
+                  <T size={12} weight="700" color={on ? (theme.dark ? theme.bg : '#fff') : theme.subtext}>{g}{on ? ' ✓' : ''}</T>
                 </Pressable>
               );
             })}
@@ -115,8 +115,8 @@ export function Profile({ onBack }: { onBack: () => void }) {
               const on = subjectSet.has(s);
               return (
                 <Pressable key={s} onPress={() => toggle(subjectSet, s, setSubjectSet)} accessibilityRole="button" accessibilityLabel={`درس ${s}`}
-                  style={{ backgroundColor: on ? theme.primary : theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
-                  <T size={12} weight="700" color={on ? '#fff' : theme.subtext}>{s}{on ? ' ✓' : ''}</T>
+                  style={{ backgroundColor: on ? theme.primary : theme.cardAlt, borderRadius: 999, minHeight: 40, justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 8 }}>
+                  <T size={12} weight="700" color={on ? (theme.dark ? theme.bg : '#fff') : theme.subtext}>{s}{on ? ' ✓' : ''}</T>
                 </Pressable>
               );
             })}

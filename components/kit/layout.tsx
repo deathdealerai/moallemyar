@@ -7,7 +7,7 @@ import React from 'react';
 import { View, Pressable, StyleSheet, Animated, Platform, ViewStyle, StyleProp } from 'react-native';
 import { Ionicons } from '../../lib/icons';
 import { IconHorn, IconSchoolBuilding } from '../StickerIcons';
-import { R, SP, cardShadow } from '../../lib/theme';
+import { R, SP, cardShadow, isLightColor, readableOnTint } from '../../lib/theme';
 import { useTheme } from './hooks';
 import { T } from './typography';
 
@@ -84,7 +84,7 @@ export function SectionHeader({ title, subtitle, actionLabel, onAction, icon, st
             accessibilityRole="button"
             accessibilityLabel={actionLabel}
             accessibilityState={{ disabled: !onAction }}
-            style={({ pressed }) => ({ paddingHorizontal: 4, paddingVertical: 5, borderRadius: 10, opacity: pressed ? 0.72 : 1 })}
+            style={({ pressed }) => ({ minHeight: 36, justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 10, opacity: pressed ? 0.72 : 1 })}
           >
             <Row gap={2}>
               <T size={12} weight="700" color={theme.primary}>{actionLabel}</T>
@@ -103,7 +103,7 @@ export function SectionHeader({ title, subtitle, actionLabel, onAction, icon, st
 export function StatTile({ label, value, valueNode, icon, color, foot, footColor, style, compact = false }: { label: string; value?: string; valueNode?: React.ReactNode; icon: any; color: string; foot?: string; footColor?: string; style?: StyleProp<ViewStyle>; compact?: boolean }) {
   const theme = useTheme();
   const iconView = (
-    <View style={{ width: compact ? 38 : 40, height: compact ? 38 : 40, borderRadius: 13, backgroundColor: color + '16', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: compact ? 38 : 40, height: compact ? 38 : 40, borderRadius: 14, backgroundColor: color + '16', alignItems: 'center', justifyContent: 'center' }}>
       <Ionicons name={icon} size={20} color={color} />
     </View>
   );
@@ -144,7 +144,7 @@ export function ListRow({ icon, iconColor, title, subtitle, right, onPress, styl
   const body = (
     <Row gap={12} style={[{ backgroundColor: theme.card, borderRadius: R.md, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border, paddingHorizontal: 12, paddingVertical: 11 }, style]}>
       {icon ? (
-        <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: c + '14', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: c + '14', alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name={icon} size={18} color={c} />
         </View>
       ) : null}
@@ -175,9 +175,16 @@ export function IconCircle({ name, color, bg, size = 20 }: { name: any; color: s
 }
 
 export function Pill({ label, color, bg }: { label: string; color: string; bg: string }) {
+  const theme = useTheme();
+  // متنِ نشان روی تُنِ رنگی: اگر کنتراست کافی نبود، خودکار تیره/روشن می‌شود (WCAG AA).
+  // متن‌های روشن (سفید روی لایهٔ نیمه‌شفاف هدر) دست‌نخورده می‌مانند.
+  const translucent = /^#[0-9a-f]{8}$/i.test(bg) || /rgba\(/.test(bg);
+  const ink = translucent && !isLightColor(color)
+    ? readableOnTint(color, bg, theme.card, theme.dark)
+    : color;
   return (
-    <View style={{ backgroundColor: bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
-      <T size={12} weight="600" color={color}>{label}</T>
+    <View style={{ alignSelf: 'flex-start', backgroundColor: bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+      <T size={12} weight="700" color={ink}>{label}</T>
     </View>
   );
 }

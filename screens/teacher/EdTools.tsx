@@ -60,7 +60,7 @@ export function EdTools({ navigate, goTab }: { navigate: (n: string, p?: any) =>
                   accessibilityRole="button"
                   accessibilityLabel={item.title}
                   onPress={item.go}
-                  style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 76, flexDirection: 'row-reverse', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'flex-start', gap: 10, overflow: 'hidden', backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 19, paddingHorizontal: 11, paddingVertical: 10, opacity: pressed ? 0.92 : 1 })}
+                  style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 76, flexDirection: 'row-reverse', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'flex-start', gap: 10, overflow: 'hidden', backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, opacity: pressed ? 0.92 : 1 })}
                 >
                   <View style={{ width: 41, height: 41, flexShrink: 0, borderRadius: 14, backgroundColor: item.color + '18', alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name={item.icon as any} size={20} color={item.color} />
@@ -80,7 +80,7 @@ export function EdTools({ navigate, goTab }: { navigate: (n: string, p?: any) =>
           <Card key={t.title} style={{ marginBottom: 11, paddingVertical: 14 }} onPress={t.go} accessibilityLabel={t.title}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Row gap={12} style={{ flex: 1 }}>
-                <View style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name={t.icon as any} size={23} color={theme.primary} />
                 </View>
                 <View style={{ flex: 1 }}>

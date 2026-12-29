@@ -207,7 +207,7 @@ export function AudioNoteRow({
             accessibilityRole="button"
             disabled={!src}
             onPress={() => { try { if (status.playing) player.pause(); else player.play(); } catch {} }}
-            style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: 38, height: 38, borderRadius: 18, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}
           >
             <Ionicons name={status.playing ? 'pause' : 'play'} size={18} color={theme.primary} />
           </Pressable>
@@ -223,8 +223,7 @@ export function AudioNoteRow({
           </View>
         </Row>
         {onRemove && (
-          <Pressable onPress={onRemove} hitSlop={10} accessibilityLabel="حذف یادداشت صوتی">
-            <Ionicons name="trash-outline" size={18} color={theme.danger} />
+          <Pressable onPress={onRemove} hitSlop={10} accessibilityLabel="حذف یادداشت صوتی" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} />
           </Pressable>
         )}
       </Row>

@@ -63,7 +63,7 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <Card style={{ paddingVertical: 16 }}>
           <Row gap={14}>
-            <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 58, height: 58, borderRadius: 28, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
               <T weight="800" size={17} color={theme.primary}>{toFa(readiness)}٪</T>
             </View>
             <View style={{ flex: 1 }}>
@@ -92,7 +92,7 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
           {PORTFOLIO_CATEGORIES.map((c) => (
             <Pressable key={c} accessibilityRole="button" accessibilityLabel={c}
               onPress={() => setFilter(filter === c ? 'همه' : c)}
-              style={({ pressed }) => ({ width: '48%', backgroundColor: pressed || filter === c ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: filter === c ? theme.primary : theme.border, borderRadius: 16, padding: 12 })}>
+              style={({ pressed }) => ({ width: '48%', backgroundColor: pressed || filter === c ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: filter === c ? theme.primary : theme.border, borderRadius: 14, padding: 12 })}>
               <Row gap={8} style={{ justifyContent: 'space-between' }}>
                 <Row gap={8}><Ionicons name={CAT_ICON[c] as any} size={19} color={theme.primary} /><T size={12.5} weight="700" numberOfLines={1}>{c}</T></Row>
                 <Pill label={toFa(counts[c])} color={counts[c] ? theme.success : theme.warning} bg={(counts[c] ? theme.success : theme.warning) + '1A'} />
@@ -113,7 +113,7 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
           <Card key={i.id} style={{ marginBottom: 10, paddingVertical: 12 }} onPress={() => { setForm({ ...i }); setOpen(true); }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Row gap={12} style={{ flex: 1 }}>
-                <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name={CAT_ICON[i.category] as any} size={20} color={theme.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -124,7 +124,7 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
                   {!!i.note && <T size={12} color={theme.subtext} numberOfLines={2} style={{ marginTop: 3 }}>{i.note}</T>}
                 </View>
               </Row>
-              <Pressable onPress={() => remove(i.id)} hitSlop={10} accessibilityLabel="حذف مستند"><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
+              <Pressable onPress={() => remove(i.id)} hitSlop={10} accessibilityLabel="حذف مستند" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
             </Row>
           </Card>
         ))}

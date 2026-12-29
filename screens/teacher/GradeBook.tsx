@@ -22,6 +22,7 @@ const KIND_OPTIONS = [
 
 /** دفتر نمرات معلم — توصیفی برای ابتدایی، عددی برای متوسطه؛ با هشدار افت تحصیلی */
 import { useTourTarget } from '../../components/tour/registry';
+import { inkOn } from '../../lib/theme';
 export function GradeBook({ onBack }: { onBack: () => void }) {
   const theme = useTheme();
   const tMain = useTourTarget('gradebook-main');
@@ -120,7 +121,7 @@ export function GradeBook({ onBack }: { onBack: () => void }) {
                 <Card key={st.id} style={{ marginBottom: 10, paddingVertical: 12 }}>
                   <Row style={{ justifyContent: 'space-between' }}>
                     <Row gap={12} style={{ flex: 1 }}>
-                      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: theme.accent + '20', alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 40, height: 40, borderRadius: 18, backgroundColor: theme.accent + '20', alignItems: 'center', justifyContent: 'center' }}>
                         <T size={13} weight="800" color={theme.accent}>{(st.name || '?').trim().charAt(0)}</T>
                       </View>
                       <View style={{ flex: 1 }}>
@@ -133,8 +134,7 @@ export function GradeBook({ onBack }: { onBack: () => void }) {
                     </Row>
                     <Row gap={6}>
                       {decline && <Pill label="⚠ افت" color={theme.danger} bg={theme.danger + '1A'} />}
-                      <Pressable onPress={() => openEdit(st.id)} hitSlop={8} accessibilityLabel={`ثبت نمره ${st.name}`}>
-                        <Ionicons name="create-outline" size={20} color={theme.primary} />
+                      <Pressable onPress={() => openEdit(st.id)} hitSlop={8} accessibilityLabel={`ثبت نمره ${st.name}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="create-outline" size={20} color={theme.primary} />
                       </Pressable>
                     </Row>
                   </Row>
@@ -145,7 +145,7 @@ export function GradeBook({ onBack }: { onBack: () => void }) {
                         return (
                           <Pressable key={lvl} onPress={() => saveGrade(st.id, lvl)} accessibilityRole="button" accessibilityLabel={`${st.name}: ${lvl}`}
                             style={{ backgroundColor: active ? theme.primary : theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
-                            <T size={11.5} weight="700" color={active ? '#fff' : theme.subtext}>{lvl}</T>
+                            <T size={11.5} weight="700" color={active ? inkOn(theme.primary, theme) : theme.subtext}>{lvl}</T>
                           </Pressable>
                         );
                       })}
@@ -156,7 +156,7 @@ export function GradeBook({ onBack }: { onBack: () => void }) {
                       {gs.slice(0, 3).map((g) => (
                         <Row key={g.id} style={{ justifyContent: 'space-between', paddingVertical: 2 }}>
                           <T size={11.5} color={theme.muted}>{shortDateLabel(g.dateKey)} — {kind === 'descriptive' ? g.value : toFa(g.value)}{g.note ? ` • ${g.note}` : ''}</T>
-                          <Pressable onPress={() => removeGrade(g.id)} hitSlop={6} accessibilityLabel="حذف نمره"><Ionicons name="trash-outline" size={15} color={theme.danger} /></Pressable>
+                          <Pressable onPress={() => removeGrade(g.id)} hitSlop={6} accessibilityLabel="حذف نمره" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={15} color={theme.danger} /></Pressable>
                         </Row>
                       ))}
                     </View>
@@ -174,7 +174,7 @@ export function GradeBook({ onBack }: { onBack: () => void }) {
           <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
             {DESCRIPTIVE_LEVELS.map((lvl) => (
               <Pressable key={lvl} onPress={() => setValue(lvl)} style={{ backgroundColor: value === lvl ? theme.primary : theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
-                <T size={12} weight="700" color={value === lvl ? '#fff' : theme.subtext}>{lvl}</T>
+                <T size={12} weight="700" color={value === lvl ? inkOn(theme.primary, theme) : theme.subtext}>{lvl}</T>
               </Pressable>
             ))}
           </View>

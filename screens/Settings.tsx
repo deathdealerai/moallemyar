@@ -299,9 +299,9 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
             {modes.map((m) => {
               const active = themeMode === m.key;
               return (
-                <Pressable key={m.key} onPress={() => setThemeMode(m.key)} style={{ flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: active ? theme.primary : 'transparent', alignItems: 'center', gap: 4 }}>
-                  <Ionicons name={m.icon as any} size={20} color={active ? '#fff' : theme.muted} />
-                  <T size={12} weight="700" color={active ? '#fff' : theme.subtext}>{m.label}</T>
+                <Pressable key={m.key} onPress={() => setThemeMode(m.key)} style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: active ? theme.primary : 'transparent', alignItems: 'center', gap: 4 }}>
+                  <Ionicons name={m.icon as any} size={20} color={active ? (theme.dark ? theme.bg : '#fff') : theme.muted} />
+                  <T size={12} weight="700" color={active ? (theme.dark ? theme.bg : '#fff') : theme.subtext}>{m.label}</T>
                 </Pressable>
               );
             })}
@@ -317,7 +317,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
                   accessibilityRole="button"
                   accessibilityLabel={`اندازهٔ متن ${f.label}`}
                   onPress={() => setFontScaleMode(f.key)}
-                  style={{ flex: 1, paddingVertical: 10, borderRadius: 12, backgroundColor: active ? theme.primarySoft : 'transparent', alignItems: 'center', gap: 3 }}
+                  style={{ flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: active ? theme.primarySoft : 'transparent', alignItems: 'center', gap: 3 }}
                 >
                   <T size={f.preview} weight="800" color={active ? theme.primary : theme.subtext}>آ</T>
                   <T size={11.5} weight="700" color={active ? theme.primary : theme.muted}>{f.label}</T>
@@ -329,7 +329,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
         <View
           collapsable={false}
           onLayout={(e) => { sectionY.current.avatar = e.nativeEvent.layout.y; }}
-          style={glow === 'avatar' ? { borderRadius: 16, borderWidth: 2, borderColor: theme.primary, padding: 4, backgroundColor: theme.primarySoft + '66' } : undefined}
+          style={glow === 'avatar' ? { borderRadius: 14, borderWidth: 2, borderColor: theme.primary, padding: 4, backgroundColor: theme.primarySoft + '66' } : undefined}
         >
         {(['male', 'female'] as const).map((g) => (
           <View key={g} style={{ marginTop: 10, flexDirection: 'row-reverse', flexWrap: 'wrap', rowGap: 12, justifyContent: 'space-between' }}>
@@ -437,7 +437,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
         />
 
         <View style={{ alignItems: 'center', marginTop: 24 }}>
-          <Image source={require('../assets/icon-256.png')} style={{ width: 64, height: 64, borderRadius: 16, marginBottom: 10 }} accessibilityLabel="لوگوی معلم‌یار" />
+          <Image source={require('../assets/icon-256.png')} style={{ width: 64, height: 64, borderRadius: 14, marginBottom: 10 }} accessibilityLabel="لوگوی معلم‌یار" />
           <T size={13} weight="700" color={theme.muted}>معلم‌یار</T>
           <T size={12} color={theme.muted}>معلم‌یار • دستیار هوشمند معلمان ایران • نسخه {toFa(APP_VERSION)}</T>
           <T size={12} weight="700" color={theme.subtext} style={{ marginTop: 6 }}>طراحی و توسعه: مهدی همتی علمدارلو</T>
@@ -590,7 +590,7 @@ function ToggleRow({ theme, label, value, onChange }: { theme: any; label: strin
   return (
     <Pressable onPress={() => onChange(!value)} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
       <T size={13} weight="600">{label}</T>
-      <View style={{ width: 44, height: 26, borderRadius: 13, backgroundColor: value ? theme.primary : theme.border, padding: 3, alignItems: value ? 'flex-end' : 'flex-start' }}>
+      <View style={{ width: 44, height: 26, borderRadius: 14, backgroundColor: value ? theme.primary : theme.border, padding: 3, alignItems: value ? 'flex-end' : 'flex-start' }}>
         <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' }} />
       </View>
     </Pressable>

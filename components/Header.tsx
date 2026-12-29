@@ -47,7 +47,7 @@ export function Header({ title, subtitle, onBack, right, help, hideSearch, helpL
           <View style={{ flex: 1 }}>
             <T size={compact ? 18 : 22} weight="800" color="#fff" numberOfLines={1} accessibilityRole="header" {...({ "aria-level": 1 } as any)} style={{ lineHeight: compact ? 28 : 34 }}>{title}</T>
             {/* زیرعنوان در گوشی‌های باریک (۳۲۰–۳۹۰) نباید نصفه بریده شود */}
-            {subtitle ? <T size={12.5} color="rgba(255,255,255,0.86)" numberOfLines={2} style={{ marginTop: 1, lineHeight: 17 }}>{subtitle}</T> : null}
+            {subtitle ? <T size={12.5} color="#F1FAF9" numberOfLines={2} style={{ marginTop: 1, lineHeight: 17 }}>{subtitle}</T> : null}
           </View>
         </Row>
 
@@ -60,7 +60,7 @@ export function Header({ title, subtitle, onBack, right, help, hideSearch, helpL
               hitSlop={16}
               accessibilityRole="button"
               accessibilityLabel="جست‌وجوی سراسری"
-              style={{ width: actionSize, height: actionSize, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
+              style={{ width: actionSize, height: actionSize, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
             >
               <Ionicons name="search" size={compact ? 21 : 24} color="#fff" />
             </Pressable>
@@ -71,7 +71,7 @@ export function Header({ title, subtitle, onBack, right, help, hideSearch, helpL
               hitSlop={16}
               accessibilityRole="button"
               accessibilityLabel={helpLabel || 'راهنمای برنامه'}
-              style={{ width: actionSize, height: actionSize, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
+              style={{ width: actionSize, height: actionSize, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
             >
               <Ionicons name="help-circle-outline" size={compact ? 21 : 24} color="#fff" />
             </Pressable>
@@ -83,7 +83,7 @@ export function Header({ title, subtitle, onBack, right, help, hideSearch, helpL
               hitSlop={16}
               accessibilityRole="button"
               accessibilityLabel="باز کردن منو"
-              style={{ width: actionSize, height: actionSize, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
+              style={{ width: actionSize, height: actionSize, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
             >
               <Ionicons name="menu" size={compact ? 22 : 25} color="#fff" />
             </Pressable>

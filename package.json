@@ -1,6 +1,6 @@
 {
   "name": "moallemyar",
-  "version": "1.1.19",
+  "version": "1.1.20",
   "description": "معلم‌یار — دستیار هوشمند معلم ایرانی؛ میز کار معلم، کلاس و دانش‌آموزان، دستیار هوش مصنوعی آموزشی، رشد حرفه‌ای و ارتباط با والدین. طراحی و توسعه: مهدی همتی علمدارلو",
   "author": "Mahdi Hemmati Alamdarloo <moallemaneha>",
   "license": "UNLICENSED",
@@ -75,7 +75,9 @@
     "e2e:web:clicks": "node tools/e2e/clicks.mjs",
     "e2e:web:flows": "node tools/e2e/flows.mjs",
     "icons:make": "python3 tools/icons/make_icons.py",
-    "icons:verify": "python3 tools/icons/verify_icons.py"
+    "icons:verify": "python3 tools/icons/verify_icons.py",
+    "design:audit": "node tools/e2e/design-audit.mjs",
+    "design:gate": "node tools/e2e/design-audit.mjs --gate"
   },
   "overrides": {
     "@expo/fingerprint": {

@@ -144,7 +144,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
   };
 
   const statChip = (icon: string, label: string, value: number, color: string) => (
-    <View style={{ flex: 1, backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.border, paddingVertical: 12, alignItems: 'center', gap: 3 }}>
+    <View style={{ flex: 1, backgroundColor: theme.card, borderRadius: 14, borderWidth: 1, borderColor: theme.border, paddingVertical: 12, alignItems: 'center', gap: 3 }}>
       <Ionicons name={icon as any} size={18} color={color} />
       <T size={17} weight="800" color={color}>{toFa(value)}</T>
       <T size={11.5} color={theme.muted} numberOfLines={1}>{label}</T>
@@ -245,8 +245,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
                     <Pressable onPress={() => cycleStatus(p)} hitSlop={8} accessibilityLabel="تغییر وضعیت">
                       <IconCircle name={st.icon} color={st.color} bg={st.color + '18'} size={18} />
                     </Pressable>
-                    <Pressable onPress={() => taskDelete.ask(p)} hitSlop={8} accessibilityLabel="حذف کار">
-                      <Ionicons name="trash-outline" size={17} color={theme.danger} />
+                    <Pressable onPress={() => taskDelete.ask(p)} hitSlop={8} accessibilityLabel="حذف کار" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={17} color={theme.danger} />
                     </Pressable>
                   </View>
                 </Row>
@@ -295,14 +294,14 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
         <Row gap={10}>
           <View style={{ flex: 1 }}>
             <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>شروع بازه</T>
-            <Pressable onPress={() => setPickStart(true)} style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Pressable onPress={() => setPickStart(true)} style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
               <T size={12.5} weight="700">{form.startDate ? shortDateLabel(form.startDate) : 'انتخاب'}</T>
               <Ionicons name="calendar-outline" size={16} color={theme.muted} />
             </Pressable>
           </View>
           <View style={{ flex: 1 }}>
             <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>تاریخ اجرا / پایان</T>
-            <Pressable onPress={() => setPickDue(true)} style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Pressable onPress={() => setPickDue(true)} style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
               <T size={12.5} weight="700">{form.dueDate ? shortDateLabel(form.dueDate) : 'انتخاب'}</T>
               <Ionicons name="calendar-outline" size={16} color={theme.muted} />
             </Pressable>

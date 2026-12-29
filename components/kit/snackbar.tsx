@@ -86,7 +86,7 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
           <View
             style={{
               backgroundColor: '#241F33',
-              borderRadius: 16,
+              borderRadius: 14,
               paddingHorizontal: 14,
               paddingTop: 12,
               paddingBottom: 14,

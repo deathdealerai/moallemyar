@@ -81,7 +81,7 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
       <Row style={{ justifyContent: 'space-between' }}>
         <Row gap={12} style={{ flex: 1 }}>
           <Pressable onPress={() => toggle(e.id)} hitSlop={8} accessibilityLabel={e.done ? 'برگشت به برگزارنشده' : 'علامت‌زدن به‌عنوان برگزارشده'}>
-            <View style={{ width: 38, height: 38, borderRadius: 12, borderWidth: 2, borderColor: e.done ? theme.success : theme.border, backgroundColor: e.done ? theme.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 38, height: 38, borderRadius: 10, borderWidth: 2, borderColor: e.done ? theme.success : theme.border, backgroundColor: e.done ? theme.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
               {e.done ? <Ionicons name="checkmark" size={20} color="#fff" /> : <Ionicons name="document-text-outline" size={18} color={theme.muted} />}
             </View>
           </Pressable>
@@ -94,11 +94,9 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
         </Row>
         <Row gap={8}>
           <Pill label={e.type} color={theme.accent} bg={theme.accent + '18'} />
-          <Pressable onPress={() => shareExam(e)} hitSlop={10} accessibilityLabel="اشتراک‌گذاری امتحان">
-            <Ionicons name="share-social-outline" size={19} color={theme.primary} />
+          <Pressable onPress={() => shareExam(e)} hitSlop={10} accessibilityLabel="اشتراک‌گذاری امتحان" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="share-social-outline" size={19} color={theme.primary} />
           </Pressable>
-          <Pressable onPress={() => remove(e.id)} hitSlop={10} accessibilityLabel="حذف">
-            <Ionicons name="trash-outline" size={19} color={theme.danger} />
+          <Pressable onPress={() => remove(e.id)} hitSlop={10} accessibilityLabel="حذف" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} />
           </Pressable>
         </Row>
       </Row>
@@ -114,7 +112,7 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
           onBack={onBack}
           right={(
             <Pressable onPress={() => setImportOpen(true)} accessibilityRole="button" accessibilityLabel="ورود برنامهٔ آزمون از فایل"
-              style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
+              style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
               <Ionicons name="cloud-download-outline" size={22} color="#fff" />
             </Pressable>
           )}
@@ -168,7 +166,7 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
         <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>تاریخ برگزاری</T>
         <Pressable
           onPress={() => setPickDate(true)}
-          style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 13, marginBottom: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}
+          style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 13, marginBottom: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}
         >
           <T size={13} weight="700" color={form.date ? theme.text : theme.muted}>
             {form.date ? `${weekDayNameOfKey(form.date)} ${shortDateLabel(form.date)}` : 'انتخاب تاریخ'}
@@ -182,7 +180,7 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
             <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>وضعیت</T>
             <Pressable
               onPress={() => setForm({ ...form, done: !form.done })}
-              style={{ backgroundColor: form.done ? theme.success + '18' : theme.card, borderWidth: 1, borderColor: form.done ? theme.success : theme.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 13, flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}
+              style={{ backgroundColor: form.done ? theme.success + '18' : theme.card, borderWidth: 1, borderColor: form.done ? theme.success : theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 13, flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}
             >
               <Ionicons name={form.done ? 'checkmark-circle' : 'ellipse-outline'} size={17} color={form.done ? theme.success : theme.muted} />
               <T size={12.5} weight="700" color={form.done ? theme.success : theme.subtext}>{form.done ? 'برگزار شد' : 'برگزار نشده'}</T>

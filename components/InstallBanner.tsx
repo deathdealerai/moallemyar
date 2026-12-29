@@ -88,7 +88,7 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
           width: '100%',
           maxWidth: 520,
           backgroundColor: theme.card,
-          borderRadius: 20,
+          borderRadius: 18,
           borderWidth: 1,
           borderColor: theme.border,
           padding: 14,
@@ -100,7 +100,7 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
         }}
       >
         <Row gap={12} style={{ alignItems: 'center' }}>
-          <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="phone-portrait-outline" size={21} color={theme.primary} />
           </View>
           <View style={{ flex: 1 }}>
@@ -119,7 +119,7 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
         </Row>
 
         <PressableScale onPress={install} style={{ marginTop: 10 }} scaleTo={0.975} haptic="medium">
-          <Row gap={6} style={{ alignItems: 'center', justifyContent: 'center', backgroundColor: theme.dark ? theme.primaryDeep : theme.primary, borderRadius: 13, paddingVertical: 11 }}>
+          <Row gap={6} style={{ alignItems: 'center', justifyContent: 'center', backgroundColor: theme.dark ? theme.primaryDeep : theme.primary, borderRadius: 14, paddingVertical: 11 }}>
             <Ionicons name={iosHint && !hasPrompt ? 'information-circle-outline' : 'download-outline'} size={16} color="#fff" />
             <T size={12.5} weight="800" color="#fff">{iosHint && !hasPrompt ? 'راهنمای نصب' : 'نصب روی دستگاه'}</T>
           </Row>

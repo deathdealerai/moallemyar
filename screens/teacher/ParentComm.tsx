@@ -99,7 +99,7 @@ export function ParentComm({ navigate, goTab }: { navigate: (n: string, p?: any)
             </Row>
           </Card>
         ))}
-        <Pressable onPress={() => navigate('Meetings')} style={{ alignSelf: 'flex-start', marginTop: 4 }}>
+        <Pressable onPress={() => navigate('Meetings')} accessibilityRole="button" accessibilityLabel="افزودن جلسه یا ثبت نتیجهٔ ملاقات" hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: 4, minHeight: 40, justifyContent: 'center' }}>
           <T size={12} weight="700" color={theme.primary}>افزودن جلسه یا ثبت نتیجهٔ ملاقات ←</T>
         </Pressable>
       </ScrollView>

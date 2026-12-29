@@ -196,7 +196,7 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
                 accessibilityRole="button"
                 accessibilityLabel={isLast ? 'پایان آموزش' : 'گام بعدی'}
                 onPress={() => { if (isLast) finish({ permanent: false, finished: true }); else go(1); }}
-                style={({ pressed }) => ({ flex: 1, backgroundColor: pressed ? theme.primaryDeep : theme.primary, borderRadius: 13, paddingVertical: 11, alignItems: 'center', justifyContent: 'center', flexDirection: 'row-reverse', gap: 6 })}
+                style={({ pressed }) => ({ flex: 1, backgroundColor: pressed ? theme.primaryDeep : theme.primary, borderRadius: 14, paddingVertical: 11, alignItems: 'center', justifyContent: 'center', flexDirection: 'row-reverse', gap: 6 })}
               >
                 <T size={13} weight="800" color="#fff">{isLast ? 'پایان آموزش' : 'بعدی'}</T>
                 <Ionicons name={isLast ? 'checkmark' : 'chevron-back'} size={15} color="#fff" />
@@ -206,7 +206,7 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
                 accessibilityLabel="گام قبلی"
                 disabled={isFirst}
                 onPress={() => go(-1)}
-                style={({ pressed }) => ({ paddingHorizontal: 14, paddingVertical: 11, borderRadius: 13, backgroundColor: isFirst ? theme.cardAlt : (pressed ? theme.border : theme.cardAlt), opacity: isFirst ? 0.45 : 1, flexDirection: 'row-reverse', alignItems: 'center', gap: 5 })}
+                style={({ pressed }) => ({ paddingHorizontal: 14, paddingVertical: 11, borderRadius: 14, backgroundColor: isFirst ? theme.cardAlt : (pressed ? theme.border : theme.cardAlt), opacity: isFirst ? 0.45 : 1, flexDirection: 'row-reverse', alignItems: 'center', gap: 5 })}
               >
                 <Ionicons name="chevron-forward" size={14} color={theme.subtext} />
                 <T size={12.5} weight="700" color={theme.subtext}>قبلی</T>

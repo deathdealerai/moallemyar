@@ -26,8 +26,7 @@ export function SearchField({ value, onChangeText, placeholder = 'جستجو…'
         style={{ flex: 1, fontFamily: 'VazirmatnMedium', fontSize: 14, color: theme.text, textAlign: 'right', writingDirection: 'rtl', paddingVertical: 0 }}
       />
       {value ? (
-        <Pressable onPress={() => onChangeText('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="پاک کردن جست‌وجو">
-          <Ionicons name="close-circle" size={17} color={theme.muted} />
+        <Pressable onPress={() => onChangeText('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="پاک کردن جست‌وجو" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close-circle" size={17} color={theme.muted} />
         </Pressable>
       ) : null}
     </Row>
@@ -128,7 +127,7 @@ export function FAB({ onPress, icon = 'add', bottom = 24, label = 'افزودن'
   const scale = React.useRef(new Animated.Value(1)).current;
   const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: Platform.OS !== 'web', speed: 30, bounciness: 8 }).start();
   const SIZE = 58;
-  const RADIUS = 20;
+  const RADIUS = 22;
   return (
     <Animated.View
       ref={innerRef as any}
@@ -184,7 +183,7 @@ export function SelectRow({ options, value, onChange }: { options: { label: stri
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             accessibilityLabel={o.label}
-            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 12, backgroundColor: active ? contrastSafeColor(theme.primary) : theme.card, borderWidth: 1, borderColor: active ? contrastSafeColor(theme.primary) : theme.border }}
+            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10, backgroundColor: active ? contrastSafeColor(theme.primary) : theme.card, borderWidth: 1, borderColor: active ? contrastSafeColor(theme.primary) : theme.border }}
           >
             <T weight="600" size={14} color={active ? '#fff' : theme.subtext}>{o.label}</T>
           </Pressable>
@@ -212,7 +211,7 @@ export function Dropdown({ options, value, onChange, placeholder, title }: { opt
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 24 }} onPress={() => setOpen(false)}>
-          <Pressable style={{ backgroundColor: theme.bg, borderRadius: 20, maxHeight: '70%', overflow: 'hidden' }} onPress={() => {}}>
+          <Pressable style={{ backgroundColor: theme.bg, borderRadius: 18, maxHeight: '70%', overflow: 'hidden' }} onPress={() => {}}>
             <View style={{ padding: 16, borderBottomWidth: 1, borderBottomColor: theme.border }}><T weight="800" size={16} center>{title || 'انتخاب سال تحصیلی'}</T></View>
             <ScrollView>
               {options.map((o) => {

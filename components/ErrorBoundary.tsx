@@ -56,7 +56,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
       <View style={{ flex: 1, backgroundColor: '#F4F3FB', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Card style={{ width: '100%', maxWidth: 460 }}>
           <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-            <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: '#DC262618', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: '#DC262618', alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="warning-outline" size={30} color="#DC2626" />
             </View>
             <T weight="800" size={17} style={{ marginTop: 12, textAlign: 'center' }}>یک خطای پیش‌بینی‌نشده رخ داد</T>

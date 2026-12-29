@@ -102,7 +102,7 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
         shadowColor: '#000', shadowOpacity: st.dragging ? 0.16 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
       }}
     >
-      <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={it.icon as any} size={20} color={theme.primary} />
       </View>
       <T weight={isActive(it.action) ? '800' : '600'} size={15} color={isActive(it.action) ? theme.primary : theme.text} style={{ flex: 1 }} numberOfLines={1}>{it.label}</T>
@@ -144,7 +144,7 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
               accessibilityLabel="تنظیم آواتار و تم برنامه"
               style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, opacity: pressed ? 0.85 : 1 })}
             >
-              <Image source={avatarSource(data.profile.avatarId as any, data.profile.gender)} style={{ width: 64, height: 64, borderRadius: 32, borderWidth: 2, borderColor: 'rgba(255,255,255,0.5)' }} contentFit="cover" transition={250} />
+              <Image source={avatarSource(data.profile.avatarId as any, data.profile.gender)} style={{ width: 64, height: 64, borderRadius: 28, borderWidth: 2, borderColor: 'rgba(255,255,255,0.5)' }} contentFit="cover" transition={250} />
               <View style={{ flex: 1 }}>
                 <T size={17} weight="800" color="#fff">{data.profile.teacherName}</T>
                 <T size={13} color="rgba(255,255,255,0.85)" style={{ marginTop: 2 }}>{(data.profile.schools && data.profile.schools[0]) || data.profile.school || data.profile.teachingGrades || 'معلم'}</T>
@@ -170,7 +170,7 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
                       borderWidth: 1, borderColor: isActive(it.action) ? theme.primary + '55' : 'transparent',
                     })}
                   >
-                    <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                    <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                       <Ionicons name={it.icon as any} size={20} color={theme.primary} />
                     </View>
                     <T weight={isActive(it.action) ? '800' : '600'} size={15} color={isActive(it.action) ? theme.primary : theme.text} style={{ flex: 1 }}>{it.label}</T>
@@ -221,10 +221,10 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
 
       {orderOpen && (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 14, paddingBottom: insets.bottom + 14 }}>
-          <View style={{ backgroundColor: theme.card, borderRadius: 20, borderWidth: 1, borderColor: theme.border, padding: 14, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
+          <View style={{ backgroundColor: theme.card, borderRadius: 18, borderWidth: 1, borderColor: theme.border, padding: 14, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <T size={14} weight="800">چینش «سایر امکانات»</T>
-              <Pressable onPress={() => setOrderOpen(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="بستن"><Ionicons name="close" size={20} color={theme.muted} /></Pressable>
+              <Pressable onPress={() => setOrderOpen(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="بستن" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={20} color={theme.muted} /></Pressable>
             </Row>
             <Card style={{ marginBottom: 12, backgroundColor: theme.primarySoft }}>
               <Row gap={8} style={{ alignItems: 'center' }}>

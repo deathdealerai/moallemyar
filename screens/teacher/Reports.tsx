@@ -129,8 +129,8 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
         <View style={{ flexDirection: 'row-reverse', gap: 8, marginBottom: 10 }}>
           {(['کوتاه', 'نیم‌سال', 'پایان سال'] as const).map((period) => (
             <Pressable key={period} onPress={() => setReportPeriod(period)} accessibilityRole="button" accessibilityLabel={`گزارش ${period}`}
-              style={{ flex: 1, alignItems: 'center', borderRadius: 12, borderWidth: 1, borderColor: reportPeriod === period ? theme.primary : theme.border, backgroundColor: reportPeriod === period ? theme.primary : theme.card, paddingVertical: 9 }}>
-              <T size={11.5} weight="800" color={reportPeriod === period ? '#fff' : theme.subtext}>{period}</T>
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40, borderRadius: 10, borderWidth: 1, borderColor: reportPeriod === period ? theme.primary : theme.border, backgroundColor: reportPeriod === period ? theme.primary : theme.card, paddingVertical: 9 }}>
+              <T size={11.5} weight="800" color={reportPeriod === period ? (theme.dark ? theme.bg : '#fff') : theme.subtext}>{period}</T>
             </Pressable>
           ))}
         </View>

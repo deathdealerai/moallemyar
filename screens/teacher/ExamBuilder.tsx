@@ -139,7 +139,7 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
         subtitle="بانک سؤال • پاسخ‌نامه • بارم‌بندی • تصحیح"
         right={(
           <Pressable onPress={() => setImportOpen(true)} accessibilityRole="button" accessibilityLabel="ورود آزمون و بانک سؤال از فایل"
-            style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
+            style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
             <Ionicons name="cloud-download-outline" size={22} color="#fff" />
           </Pressable>
         )}
@@ -176,11 +176,9 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
                 </View>
               </Row>
               <Pill label="تصحیح/تحلیل" color={theme.accent} bg={theme.accent + '18'} />
-              <Pressable onPress={() => void exportExam(e, 'docx')} disabled={!!exportBusy} hitSlop={8} accessibilityRole="button" accessibilityLabel={`ذخیرهٔ Word آزمون ${e.title}`}>
-                <Ionicons name="document-text-outline" size={19} color={theme.primary} />
+              <Pressable onPress={() => void exportExam(e, 'docx')} disabled={!!exportBusy} hitSlop={8} accessibilityRole="button" accessibilityLabel={`ذخیرهٔ Word آزمون ${e.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="document-text-outline" size={19} color={theme.primary} />
               </Pressable>
-              <Pressable onPress={() => void exportExam(e, 'pdf')} disabled={!!exportBusy} hitSlop={8} accessibilityRole="button" accessibilityLabel={`ذخیرهٔ PDF آزمون ${e.title}`}>
-                <Ionicons name="document-outline" size={19} color={theme.primary} />
+              <Pressable onPress={() => void exportExam(e, 'pdf')} disabled={!!exportBusy} hitSlop={8} accessibilityRole="button" accessibilityLabel={`ذخیرهٔ PDF آزمون ${e.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="document-outline" size={19} color={theme.primary} />
               </Pressable>
             </Row>
           </Card>
@@ -201,7 +199,7 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
                 {!!x.answer && <T size={11.5} color={theme.success} style={{ marginTop: 3 }}>پاسخ کلیدی: {x.answer}</T>}
                 {!!x.options?.length && <T size={11.5} color={theme.subtext} style={{ marginTop: 3 }}>{x.options.map((o, i) => `${toFa(i + 1)}) ${o}`).join('  ·  ')}</T>}
               </View>
-              <Pressable onPress={() => removeQuestion(x.id)} hitSlop={8} accessibilityLabel="حذف سؤال"><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
+              <Pressable onPress={() => removeQuestion(x.id)} hitSlop={8} accessibilityLabel="حذف سؤال" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
             </Row>
             <View style={{ marginTop: 8 }}><Pill label={x.type} color={theme.accent} bg={theme.accent + '18'} /></View>
           </Card>

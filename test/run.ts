@@ -4628,9 +4628,10 @@ test('ظاهر جدید: فیروزهٔ ملایم + پسزمینهٔ گرم + �
   const bgb = parseInt(bg.slice(4, 6), 16);
   const bgg = parseInt(bg.slice(2, 4), 16);
   assert.ok(br >= 248 && bgg >= 248 && bgb <= bgg, `پسزمینه باید گرم و روشن باشد؛ یافت شد ${lightTheme.bg}`);
-  assert.equal(lightTheme.success, '#16A34A', 'سبز موفقیت نباید عوض شود');
-  assert.equal(lightTheme.warning, '#D97706', 'نارنجی هشدار نباید عوض شود');
-  assert.equal(lightTheme.danger, '#E5484D', 'قرمز فقط فوری — ثابت بماند');
+  // از ۱٫۱٫۲۰ رنگ‌ها برای عبور از WCAG AA تیره‌تر شده‌اند (۲٫۶:۱ → ۴٫۸:۱)
+  assert.equal(lightTheme.success, '#0F7A38', 'سبز موفقیت: تُنِ AA');
+  assert.equal(lightTheme.warning, '#A85A05', 'نارنجی هشدار: تُنِ AA');
+  assert.equal(lightTheme.danger, '#C42B31', 'قرمز فوری: تُنِ AA');
   assert.notEqual(darkTheme.primary, '#9A8CF0', 'تم تیره هم باید فیروزهای شده باشد');
 
   // ۲) تیک ظریف: FlashNote در barrel و جایگزین متن خام پیامها
@@ -5451,4 +5452,63 @@ test('APK: ابزار بازرسی مستقل v2 هست و CI پیش از انت
   assert.ok(wf.includes('tools/apk/verify_apk_v2.py'), 'CI بازرسی مستقل v2 را اجرا نمی‌کند');
   assert.ok(/sha256sum .*\.sha256/.test(wf), 'فایل checksum کنار APK ساخته نمی‌شود');
   assert.ok(wf.includes('${{ steps.apk.outputs.file }}.sha256'), 'checksum در Release پیوست نمی‌شود');
+});
+
+/* ------------------------------------------------------------------ */
+/* کار ۵۳ — «چهار فیلتر طراحی»: سلیقه، استاندارد، برند، Playwright      */
+/* ------------------------------------------------------------------ */
+
+test('طراحی: مقیاس گوشه‌ها، تایپوگرافی و رنگ‌های AA در کد رعایت شده', () => {
+  const files = [...readdirSync('screens', { recursive: true }).filter((f: any) => String(f).endsWith('.tsx')).map((f: any) => `screens/${f}`),
+    ...readdirSync('components', { recursive: true }).filter((f: any) => String(f).endsWith('.tsx')).map((f: any) => `components/${f}`),
+    'App.tsx'];
+  const offScale: string[] = [];
+  for (const file of files) {
+    const src = readFileSync(file, 'utf8');
+    for (const m of src.matchAll(/borderRadius:\s*(\d{1,3})(?![\d.])/g)) {
+      const n = Number(m[1]);
+      if (n > 9 && n < 30 && ![10, 14, 18, 22, 28].includes(n)) offScale.push(`${file}:${n}`);
+    }
+  }
+  assert.deepEqual(offScale, [], `شعاع گوشهٔ خارج از مقیاس: ${offScale.slice(0, 8).join(', ')}`);
+});
+
+test('طراحی: عددهای خالص با فونت نمایشی BTitr نوشته نمی‌شوند', () => {
+  const typo = readFileSync('components/kit/typography.tsx', 'utf8');
+  assert.ok(typo.includes('numericOnly'), 'محافظ فونت عددها نیست');
+  assert.ok(/numericOnly\s*\?\s*\(weight === '400'/.test(typo.replace(/\s+/g, ' ')), 'عددها به Vazirmatn برنمی‌گردند');
+});
+
+test('دسترس‌پذیری: «جوهر روی سطح رنگی» و «متن خوانا روی تُن» وجود دارد', () => {
+  const theme = readFileSync('lib/theme.ts', 'utf8');
+  for (const part of ['export function inkOn', 'export function readableOnTint', 'export function isLightColor']) {
+    assert.ok(theme.includes(part), `تابع ${part} نیست`);
+  }
+  const layout = readFileSync('components/kit/layout.tsx', 'utf8');
+  assert.ok(layout.includes("alignSelf: 'flex-start'"), 'قرص (Pill) باید خودش را نکشد (alignSelf)');
+  assert.ok(layout.includes('readableOnTint'), 'قرص از رنگ خوانا روی تُن استفاده نمی‌کند');
+});
+
+test('دسترس‌پذیری وب: حلقهٔ فوکوس و احترام به «کاهش حرکت» در بیلد تزریق می‌شود', () => {
+  const sh = readFileSync('inject-offline.sh', 'utf8');
+  assert.ok(sh.includes('moallemyar-a11y'), 'بلوک CSS دسترس‌پذیری تزریق نمی‌شود');
+  assert.ok(sh.includes(':focus-visible'), 'حلقهٔ فوکوس نیست');
+  assert.ok(sh.includes('prefers-reduced-motion'), 'کاهش حرکت پشتیبانی نمی‌شود');
+});
+
+test('نوار تب: برچسب نمایشی یک‌کلمه و برچسب دسترس‌پذیری کامل', () => {
+  const app = readFileSync('App.tsx', 'utf8');
+  const tabs = app.slice(app.indexOf('const TABS'), app.indexOf('type StackEntry'));
+  const shorts = [...tabs.matchAll(/short: '([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(shorts, ['خانه', 'کلاس‌ها', 'ابزارها', 'دستیار', 'بیشتر']);
+  for (const s of shorts) assert.ok(s.length <= 7, `برچسب «${s}» برای نوار تب بلند است`);
+  assert.ok(app.includes('accessibilityLabel={item.label}'), 'برچسب دسترس‌پذیری باید نام کامل بماند');
+});
+
+test('بازرسی طراحی با Playwright: اسکریپت و گیت آماده است', () => {
+  assert.ok(existsSync('tools/e2e/design-audit.mjs'), 'اسکریپت بازرسی طراحی نیست');
+  const audit = readFileSync('tools/e2e/design-audit.mjs', 'utf8');
+  for (const part of ['truncatedTabs', 'tinyTargets', 'ALLOWED_RADII', 'ALLOWED_FONTS', '--gate', 'prefers-reduced-motion' in {} ? '' : 'worstRatio']) {
+    if (part) assert.ok(audit.includes(part), `بازرسی بخش «${part}» را ندارد`);
+  }
 });

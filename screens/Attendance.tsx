@@ -2,7 +2,7 @@ import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { View, ScrollView, Pressable, Platform, Linking, FlatList, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../lib/icons';
-import { primaryActionColor } from '../lib/theme';
+import { primaryActionColor, inkOn } from '../lib/theme';
 import { useTourTarget } from '../components/tour/registry';
 import { Header } from '../components/Header';
 import { T, Card, Row, Button, Sheet, useTheme, useLayout, SelectRow } from '../components/ui';
@@ -172,7 +172,7 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {!embedded && <Header onBack={onBack} title="حضور و غیاب" subtitle="ثبت روزانه حضور دانش‌آموزان" right={<Pressable onPress={openVoice} hitSlop={10} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="mic" size={22} color="#fff" /></Pressable>} />}
+      {!embedded && <Header onBack={onBack} title="حضور و غیاب" subtitle="ثبت روزانه حضور دانش‌آموزان" right={<Pressable onPress={openVoice} hitSlop={10} style={{ width: 40, height: 40, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="mic" size={22} color="#fff" /></Pressable>} />}
       {/* فهرست دانش‌آموزان با FlatList — نسخهٔ ۱٫۰٫۱۰:
           قبلاً همهٔ ردیف‌ها یک‌جا رندر می‌شدند و در کلاس‌های پرجمعیت کند می‌شد */}
       <FlatList
@@ -187,7 +187,7 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
           <>
             <Row style={{ justifyContent: 'space-between', marginBottom: 12 }}>
               <Pressable accessibilityRole="button" accessibilityLabel="روز قبل" onPress={() => setOffset((o) => o - 1)} style={{ padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chevron-forward" size={22} color={theme.primary} /></Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="رفتن به امروز" onPress={() => setOffset(0)}><T weight="700" color={offset === 0 ? theme.primary : theme.text}>{offset === 0 ? 'امروز' : label}</T></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="رفتن به امروز" onPress={() => setOffset(0)} hitSlop={8} style={{ minHeight: 44, minWidth: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' }}><T weight="700" color={offset === 0 ? theme.primary : theme.text}>{offset === 0 ? 'امروز' : label}</T></Pressable>
               <Pressable accessibilityRole="button" accessibilityLabel="روز بعد" onPress={() => setOffset((o) => o + 1)} style={{ padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chevron-back" size={22} color={theme.primary} /></Pressable>
             </Row>
 
@@ -197,7 +197,7 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
 
             <Pressable ref={tVoice} collapsable={false} accessibilityRole="button" accessibilityLabel="ثبت غیبت با صدا" onPress={openVoice} style={{ marginBottom: 12 }}>
               <Row gap={10} style={{ backgroundColor: theme.primarySoft, borderRadius: 14, padding: 12 }}>
-                <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: primaryActionColor(theme), alignItems: 'center', justifyContent: 'center' }}><Ionicons name="mic" size={22} color="#fff" /></View>
+                <View style={{ width: 40, height: 40, borderRadius: 18, backgroundColor: primaryActionColor(theme), alignItems: 'center', justifyContent: 'center' }}><Ionicons name="mic" size={22} color="#fff" /></View>
                 <View style={{ flex: 1 }}><T weight="700" color={theme.primary}>ثبت غیبت با صدا</T><T size={12} color={theme.subtext}>نام دانش‌آموز را بگویید تا بدون جستجو ثبت شود</T></View>
                 <Ionicons name="chevron-back" size={20} color={theme.primary} />
               </Row>
@@ -205,7 +205,7 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
 
             <View ref={tCounts} collapsable={false} style={{ flexDirection: 'row-reverse', gap: 8, marginBottom: 12 }}>
               {STATUSES.map((s) => (
-                <View key={s.key} style={{ flex: 1, backgroundColor: theme.card, borderRadius: 12, borderWidth: 1, borderColor: theme.border, paddingVertical: 10, alignItems: 'center' }}>
+                <View key={s.key} style={{ flex: 1, backgroundColor: theme.card, borderRadius: 10, borderWidth: 1, borderColor: theme.border, paddingVertical: 10, alignItems: 'center' }}>
                   <T weight="800" size={18} color={s.color}>{toFa(counts[s.key])}</T>
                   <T size={11.5} color={theme.muted}>{s.label}</T>
                 </View>
@@ -214,8 +214,8 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
 
             <View ref={tQuick} collapsable={false}>
             <Row style={{ marginBottom: 12 }} gap={8}>
-              <Pressable accessibilityRole="button" accessibilityLabel="همه حاضر" onPress={() => markAll('present')} style={{ flex: 1, backgroundColor: theme.primarySoft, paddingVertical: 11, borderRadius: 12, alignItems: 'center' }}><T weight="700" color={theme.primary} size={13}>همه حاضر</T></Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="همه غایب" onPress={() => markAll('absent')} style={{ flex: 1, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, paddingVertical: 11, borderRadius: 12, alignItems: 'center' }}><T weight="700" color={theme.subtext} size={13}>همه غایب</T></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="همه حاضر" onPress={() => markAll('present')} style={{ flex: 1, backgroundColor: theme.primarySoft, paddingVertical: 11, borderRadius: 10, alignItems: 'center' }}><T weight="700" color={theme.primary} size={13}>همه حاضر</T></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="همه غایب" onPress={() => markAll('absent')} style={{ flex: 1, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, paddingVertical: 11, borderRadius: 10, alignItems: 'center' }}><T weight="700" color={theme.subtext} size={13}>همه غایب</T></Pressable>
             </Row>
             </View>
 
@@ -228,7 +228,7 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
               onPress={openReport}
               style={{ marginBottom: 12, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }}
             >
-              <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="share-social-outline" size={18} color={theme.primary} />
               </View>
               <View style={{ flex: 1 }}>
@@ -246,7 +246,7 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
               {/* نام در سطر خودش می‌آید و دکمه‌های وضعیت زیر آن؛ در گوشی ۳۲۰px
                   هم نام کامل دیده می‌شود و هم پنج دکمه جای انگشت دارند. */}
               <Row gap={10} style={{ marginBottom: 10 }}>
-                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}><T size={13} weight="700" color={theme.subtext}>{toFa(i + 1)}</T></View>
+                <View style={{ width: 34, height: 34, borderRadius: 18, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}><T size={13} weight="700" color={theme.subtext}>{toFa(i + 1)}</T></View>
                 <T weight="700" size={14} numberOfLines={1} style={{ flex: 1, minWidth: 0, alignSelf: 'center' }}>{st.name}</T>
               </Row>
               <Row gap={6} style={{ flexShrink: 0 }}>
@@ -259,9 +259,9 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
                       accessibilityLabel={`${s.label} — ${st.name}`}
                       accessibilityState={{ selected: active }}
                       onPress={() => setStatus(st.id, s.key)}
-                      style={{ flex: 1, height: statusBox, borderRadius: 11, backgroundColor: active ? s.color : theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}
+                      style={{ flex: 1, height: statusBox, borderRadius: 10, backgroundColor: active ? s.color : theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}
                     >
-                      <Ionicons name={s.icon as any} size={19} color={active ? '#fff' : theme.muted} />
+                      <Ionicons name={s.icon as any} size={19} color={active ? inkOn(s.color, theme) : theme.muted} />
                     </Pressable>
                   );
                 })}
@@ -292,9 +292,9 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
                 accessibilityLabel={`گزارش ${label}`}
                 accessibilityState={{ selected: active }}
                 onPress={() => setReportMode(m)}
-                style={{ flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center', backgroundColor: active ? theme.primary : theme.card, borderWidth: 1, borderColor: active ? theme.primary : theme.border }}
+                style={{ flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center', backgroundColor: active ? theme.primary : theme.card, borderWidth: 1, borderColor: active ? theme.primary : theme.border }}
               >
-                <T size={12} weight={active ? '800' : '600'} color={active ? '#fff' : theme.subtext}>{label}</T>
+                <T size={12} weight={active ? '800' : '600'} color={active ? inkOn(theme.primary, theme) : theme.subtext}>{label}</T>
               </Pressable>
             );
           })}
@@ -414,7 +414,7 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
                 <Card key={m.id} style={{ marginBottom: 9, paddingVertical: 11 }}>
                   <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                     <Row gap={9} style={{ flex: 1 }}>
-                      <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 34, height: 34, borderRadius: 18, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                         <Ionicons name="person" size={17} color={theme.primary} />
                       </View>
                       <View style={{ flex: 1 }}>
@@ -461,7 +461,7 @@ function ManualSearch({ students, onPick, theme }: { students: { id: string; nam
   const res = students.filter((s) => s.name.includes(q) || q === '').slice(0, 6);
   return (
     <View style={{ marginBottom: 12 }}>
-      <View style={{ backgroundColor: theme.cardAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }}>
+      <View style={{ backgroundColor: theme.cardAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }}>
         <Ionicons name="search" size={18} color={theme.muted} />
         <View style={{ flex: 1 }}>
           <TextInputFa value={q} onChangeText={setQ} theme={theme} placeholder="جستجوی نام دانش‌آموز" />

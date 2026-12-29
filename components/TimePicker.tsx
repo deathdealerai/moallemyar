@@ -12,7 +12,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Pressable, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { Ionicons } from '../lib/icons';
-import { primaryActionColor } from '../lib/theme';
+import { primaryActionColor, inkOn } from '../lib/theme';
 import { T, useTheme } from './ui';
 import { toFa } from '../lib/persian';
 import { parseTime, formatTime, resolveTime } from '../lib/domain/time';
@@ -41,16 +41,17 @@ function dialPosition(angleDeg: number, radius: number) {
 function DialNumber({ label, angle, radius, selected, onPress, color, selectedBg }: {
   label: string; angle: number; radius: number; selected: boolean; onPress: () => void; color: string; selectedBg: string;
 }) {
+  const theme = useTheme();
   const { x, y } = dialPosition(angle, radius);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={{ position: 'absolute', left: x - 21, top: y - 21, width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' }}
+      style={{ position: 'absolute', left: x - 21, top: y - 21, width: 42, height: 42, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}
     >
-      <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? selectedBg : 'transparent' }}>
-        <T size={15} weight={selected ? '800' : '500'} color={selected ? '#fff' : color}>{label}</T>
+      <View style={{ width: 40, height: 40, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? selectedBg : 'transparent' }}>
+        <T size={15} weight={selected ? '800' : '500'} color={selected ? inkOn(selectedBg, theme) : color}>{label}</T>
       </View>
     </Pressable>
   );
@@ -149,7 +150,7 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
                 keyboardType="numbers-and-punctuation"
                 style={{
                   fontFamily: 'VazirmatnMedium', backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border,
-                  borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, color: theme.text,
+                  borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, color: theme.text,
                   textAlign: 'center', writingDirection: 'ltr', fontSize: 18,
                 }}
               />
@@ -189,7 +190,7 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
                 setManual(true);
               }}
               hitSlop={8}
-              style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}
             >
               <Ionicons name={manual ? 'time-outline' : 'keypad-outline'} size={19} color={theme.subtext} />
             </Pressable>
@@ -197,7 +198,7 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
               <Pressable onPress={onClose} hitSlop={8} style={{ paddingHorizontal: 14, paddingVertical: 9 }}>
                 <T size={13} weight="700" color={theme.subtext}>انصراف</T>
               </Pressable>
-              <Pressable onPress={submit} style={{ backgroundColor: primaryActionColor(theme), borderRadius: 12, paddingHorizontal: 20, paddingVertical: 10 }}>
+              <Pressable onPress={submit} style={{ backgroundColor: primaryActionColor(theme), borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10 }}>
                 <T size={13} weight="800" color="#fff">تأیید</T>
               </Pressable>
             </View>

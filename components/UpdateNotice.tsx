@@ -79,7 +79,7 @@ export function UpdateNotice() {
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 22 }} onPress={later}>
         <Pressable style={{ backgroundColor: theme.bg, borderRadius: 22, padding: 20, width: '100%', maxWidth: 420, alignSelf: 'center' }} onPress={() => {}}>
           <View style={{ alignItems: 'center', marginBottom: 12 }}>
-            <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
+            <View style={{ width: 62, height: 62, borderRadius: 28, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
               <Ionicons name="cloud-download-outline" size={30} color={theme.primary} />
             </View>
             <T size={17} weight="800" center>به‌روزرسانی در دسترس است</T>

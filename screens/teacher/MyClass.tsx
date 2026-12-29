@@ -99,7 +99,7 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
                     return (
                       <Row key={st.id} style={{ justifyContent: 'space-between', paddingVertical: 7 }}>
                         <Row gap={10} style={{ flex: 1 }}>
-                          <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: theme.accent + '20', alignItems: 'center', justifyContent: 'center' }}>
+                          <View style={{ width: 34, height: 34, borderRadius: 18, backgroundColor: theme.accent + '20', alignItems: 'center', justifyContent: 'center' }}>
                             <T size={12} weight="800" color={theme.accent}>{(st.name || '?').trim().charAt(0)}</T>
                           </View>
                           <View style={{ flex: 1 }}>
@@ -112,8 +112,7 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
                         <Row gap={6}>
                           {decline && <Pill label="⚠ افت تحصیلی" color={theme.danger} bg={theme.danger + '1A'} />}
                           <Pressable hitSlop={8} accessibilityLabel={`پرونده ${st.name}`}
-                            onPress={() => navigate('People', { classId: c.classId, studentId: st.id })}>
-                            <Ionicons name="folder-open-outline" size={20} color={theme.primary} />
+                            onPress={() => navigate('People', { classId: c.classId, studentId: st.id })} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="folder-open-outline" size={20} color={theme.primary} />
                           </Pressable>
                         </Row>
                       </Row>
