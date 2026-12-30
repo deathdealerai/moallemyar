@@ -5,6 +5,7 @@ import { Ionicons } from '../lib/icons';
 import { Header } from '../components/Header';
 import { T, Card, Row, FAB, Sheet, Field, Button, EmptyState, Pill, useTheme, useLayout, SelectRow } from '../components/ui';
 import { DateField } from '../components/Fields';
+import { ConfirmDeleteSheet, useDeleteFlow } from '../components/kit/longPress';
 import { openExternalUrl } from '../lib/security/urls';
 import { useStore, uid, Student, StudentRecord, StudentRecordType, RECORD_META, STUDENT_FLAGS, StudentFlags, DatedNote, SchoolClass } from '../lib/store';
 import { toFa, todayJalali, jalaliKey, formatJalali } from '../lib/persian';
@@ -186,11 +187,28 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
     update((d) => ({ ...d, classes: addClass(d.classes, { id, name, grade: cGrade, students: [] }) }));
     setClassId(id); setCName(''); setCGrade(''); setCOpen(false);
   };
-  const removeClass = (id: string) => {
-    const before = data;
-    update((d) => ({ ...d, classes: d.classes.filter((c) => c.id !== id) }));
-    undo.show('کلاس حذف شد', () => update(() => before));
-  };
+  /**
+   * حذف کلاس — ایراد گزارش‌شدهٔ معلم (۱٫۱٫۲۱):
+   *   «وقتی حداقل دو کلاس داشته باشیم گزینهٔ حذف هست؛ وقتی یکی بماند، علامت حذف می‌رود.»
+   * پیش‌تر شرط `data.classes.length > 1` بود؛ حالا حذف همیشه در دسترس است، ولی با
+   * **تأیید پیش از حذف** و **۵ ثانیه فرصت بازگرداندن** (همان الگوی بقیهٔ فهرست‌ها)،
+   * چون با حذف کلاس، دانش‌آموزان و پروندهٔ همان کلاس هم از فهرست خارج می‌شوند.
+   */
+  const classDelete = useDeleteFlow<SchoolClass>({
+    labelOf: (c) => c.name,
+    remove: (c) => {
+      const snapshot = data;
+      const rest = data.classes.filter((x) => x.id !== c.id);
+      const nextId = rest[0]?.id || '';
+      update((d) => ({ ...d, classes: d.classes.filter((x) => x.id !== c.id) }));
+      setClassId((current) => (current === c.id ? nextId : current));
+      return () => {
+        update(() => snapshot);
+        setClassId(c.id);
+      };
+    },
+    message: (c) => `کلاس «${c.name}» حذف شد`,
+  });
 
   // ---- وارد کردن اطلاعات دانش‌آموزان (XLSX / CSV) ----
   const openExcelImport = async () => {
@@ -278,9 +296,19 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       {!embedded && <Header title="کلاس‌ها و دانش‌آموزان" subtitle="مدیریت کلاس‌ها، دانش‌آموزان و پروندهٔ تحصیلی" onBack={onBack} />}
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
-          <Row gap={8} style={{ marginBottom: 6 }}>
-            <View style={{ flex: 1 }}><SelectRow options={data.classes.map((c) => ({ label: c.name, value: c.id }))} value={classId} onChange={setClassId} /></View>
-          </Row>
+          {data.classes.length > 0 ? (
+            <Row gap={8} style={{ marginBottom: 6 }}>
+              <View style={{ flex: 1 }}><SelectRow options={data.classes.map((c) => ({ label: c.name, value: c.id }))} value={classId} onChange={setClassId} /></View>
+            </Row>
+          ) : (
+            /* آخرین کلاس هم قابل حذف است؛ پس این حالت واقعاً رخ می‌دهد و باید راه بازگشت داشته باشد */
+            <EmptyState
+              icon="easel-outline"
+              title="هنوز کلاسی نداری"
+              subtitle="کلاس بساز، بعد دانش‌آموزان را اضافه کن یا فایل اکسل/عکس فهرست را وارد کن."
+              action={<Button label="ساخت کلاس جدید" icon="add" onPress={openNewClass} />}
+            />
+          )}
           <View ref={tToolbar as any} collapsable={false}>
         <Row gap={8} style={{ marginBottom: 12 }}>
             <Pressable onPress={openNewClass} style={{ flex: 1, backgroundColor: theme.primarySoft, paddingVertical: 11, borderRadius: 10, alignItems: 'center', flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}><Ionicons name="add" size={18} color={theme.primary} /><T weight="700" color={theme.primary} size={13}>کلاس جدید</T></Pressable>
@@ -297,7 +325,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                     <Pressable accessibilityRole="button" accessibilityLabel="ویرایش کلاس" onPress={() => openEditClass(cls)} hitSlop={8} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="create-outline" size={20} color={theme.primary} />
                     </Pressable>
                   ) : null}
-                  {data.classes.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel="حذف کلاس" onPress={() => removeClass(classId)} hitSlop={6} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>}
+                  <Pressable accessibilityRole="button" accessibilityLabel="حذف کلاس" onPress={() => cls && classDelete.ask(cls)} hitSlop={8} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
                 </Row>
               </Row>
               <Row gap={8}>
@@ -346,7 +374,26 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
 
       <FAB
         bottom={104}
-        onPress={() => { setSForm({ id: '', name: '', fatherName: '', parentPhone: '', nationalId: '', birthDate: '', flags: {} }); setSOpen(true); }}
+        label="افزودن"
+        onPress={() => {
+          if (!cls) { openNewClass(); return; }
+          setSForm({ id: '', name: '', fatherName: '', parentPhone: '', nationalId: '', birthDate: '', flags: {} });
+          setSOpen(true);
+        }}
+      />
+
+      {/* تأیید حذف کلاس — همیشه در دسترس، حتی برای آخرین کلاس */}
+      <ConfirmDeleteSheet
+        visible={!!classDelete.pending}
+        title="حذف کلاس"
+        name={classDelete.pending?.name}
+        note={
+          data.classes.length <= 1
+            ? 'این آخرین کلاس است. دانش‌آموزان، حضور و غیاب و نمرات ثبت‌شدهٔ همین کلاس از فهرست خارج می‌شوند. تا ۵ ثانیه فرصت بازگرداندن داری؛ بعد از آن حذف قطعی می‌شود.'
+            : 'دانش‌آموزان و پروندهٔ همین کلاس از فهرست خارج می‌شوند. تا ۵ ثانیه فرصت بازگرداندن داری؛ بعد از آن حذف قطعی می‌شود.'
+        }
+        onCancel={classDelete.cancel}
+        onConfirm={classDelete.confirm}
       />
 
       {/* student edit sheet */}

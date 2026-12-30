@@ -5516,3 +5516,30 @@ test('بازرسی طراحی با Playwright: اسکریپت و گیت آماد
     if (part) assert.ok(audit.includes(part), `بازرسی بخش «${part}» را ندارد`);
   }
 });
+
+/* ------------------------------------------------------------------ */
+/* کار ۵۴ — حذف کلاس، حتی وقتی آخرین کلاس است (ایراد گزارش‌شده)        */
+/* ------------------------------------------------------------------ */
+
+test('کلاس: حذف همیشه در دسترس است (حتی آخرین کلاس) و با تأیید انجام می‌شود', () => {
+  const src = readFileSync('screens/People.tsx', 'utf8');
+  assert.ok(!/classes\.length > 1\s*&&/.test(src), 'شرط قدیمی «بیش از یک کلاس» مانده است — دکمهٔ حذف ناپدید می‌شود');
+  assert.ok(src.includes('accessibilityLabel="حذف کلاس"'), 'دکمهٔ حذف کلاس نیست');
+  assert.ok(src.includes('classDelete.ask(cls)'), 'حذف کلاس از جریان تأیید (ask) نمی‌گذرد');
+  assert.ok(src.includes('<ConfirmDeleteSheet'), 'شیت تأیید حذف کلاس رندر نمی‌شود');
+  assert.ok(src.includes('useDeleteFlow<SchoolClass>'), 'جریان حذف با بازگرداندن برای کلاس نیست');
+  // تأیید و بازگرداندن: پیام اسنک + بازگردانی اسنپ‌شات
+  assert.ok(/message: \(c\) => `کلاس «\$\{c\.name\}» حذف شد`/.test(src), 'پیام اسنک حذف کلاس نیست');
+  assert.ok(src.includes('return () => {\n        update(() => snapshot);'), 'بازگردانی اسنپ‌شات برای undo نیست');
+  // حالت خالی وقتی هیچ کلاسی نمانده
+  assert.ok(src.includes('هنوز کلاسی نداری'), 'حالت خالی بدون کلاس نیست');
+  assert.ok(src.includes('ساخت کلاس جدید'), 'راه ساخت کلاس در حالت خالی نیست');
+});
+
+test('کلاس: بازآزمون Playwright برای سناریوی حذف کلاس وجود دارد', () => {
+  assert.ok(existsSync('tools/e2e/class-delete.mjs'), 'اسکریپت e2e حذف کلاس نیست');
+  const e2e = readFileSync('tools/e2e/class-delete.mjs', 'utf8');
+  for (const part of ['حذف کلاس', 'حذف کن', 'بازگرداندن', 'هنوز کلاسی نداری', 'صفر کلاس']) {
+    assert.ok(e2e.includes(part), `بازآزمون بخش «${part}» را ندارد`);
+  }
+});
