@@ -306,14 +306,24 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
               icon="easel-outline"
               title="هنوز کلاسی نداری"
               subtitle="کلاس بساز، بعد دانش‌آموزان را اضافه کن یا فایل اکسل/عکس فهرست را وارد کن."
-              action={<Button label="ساخت کلاس جدید" icon="add" onPress={openNewClass} />}
+              action={(
+                <Row gap={8} style={{ justifyContent: 'center' }}>
+                  <Button label="ساخت کلاس جدید" icon="add" onPress={openNewClass} />
+                  <Pressable accessibilityLabel="وارد کردن اطلاعات" onPress={openExcelImport} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card }}>
+                    <Ionicons name="cloud-upload-outline" size={17} color={theme.subtext} />
+                    <T weight="700" size={12.5} color={theme.subtext}>{iBusy ? 'در حال خواندن…' : 'وارد کردن اطلاعات'}</T>
+                  </Pressable>
+                </Row>
+              )}
             />
           )}
+          {data.classes.length > 0 && (
           <View ref={tToolbar as any} collapsable={false}>
         <Row gap={8} style={{ marginBottom: 12 }}>
             <Pressable onPress={openNewClass} style={{ flex: 1, backgroundColor: theme.primarySoft, paddingVertical: 11, borderRadius: 10, alignItems: 'center', flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}><Ionicons name="add" size={18} color={theme.primary} /><T weight="700" color={theme.primary} size={13}>کلاس جدید</T></Pressable>
             <Pressable accessibilityLabel="وارد کردن اطلاعات" onPress={openExcelImport} style={{ flex: 1, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, paddingVertical: 11, borderRadius: 10, alignItems: 'center', flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}><Ionicons name="cloud-upload-outline" size={18} color={theme.subtext} /><T weight="700" color={theme.subtext} size={13}>{iBusy ? 'در حال خواندن…' : 'وارد کردن اطلاعات'}</T></Pressable>
           </Row></View>
+          )}
 
           {/* class stats card */}
           {cls && (
@@ -343,7 +353,8 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
             </Card>
           )}
 
-          {!cls || cls.students.length === 0 ? <EmptyState icon="person-add-outline" title="دانش‌آموزی ثبت نشده" subtitle="با دکمه + یا ورود از اکسل اضافه کنید" /> : (
+          {/* وقتی هیچ کلاسی نیست، حالت خالی کلاس کافی است؛ تکرار «دانش‌آموزی ثبت نشده» گیج‌کننده بود */}
+          {!cls ? null : cls.students.length === 0 ? <EmptyState icon="person-add-outline" title="دانش‌آموزی ثبت نشده" subtitle="با دکمه + یا ورود از اکسل اضافه کنید" /> : (
             <View ref={tList as any} collapsable={false}>
               <T size={12} color={theme.muted} style={{ marginBottom: 8 }}>برای مشاهده سوابق روی نام بزنید • برای تعیین نماینده ۳ ثانیه نگه دارید</T>
               {cls.students.map((st, i) => {
