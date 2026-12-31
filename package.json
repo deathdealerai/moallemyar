@@ -46,9 +46,11 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
+    "@types/pngjs": "^6.0.5",
     "@types/react": "~19.2.2",
     "eslint": "^9.39.5",
     "eslint-config-expo": "^57.0.2",
+    "pngjs": "^7.0.0",
     "prettier": "^3.10.3",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3"
@@ -78,7 +80,14 @@
     "icons:verify": "python3 tools/icons/verify_icons.py",
     "design:audit": "node tools/e2e/design-audit.mjs",
     "design:gate": "node tools/e2e/design-audit.mjs --gate",
-    "e2e:web:class-delete": "node tools/e2e/class-delete.mjs"
+    "e2e:web:class-delete": "node tools/e2e/class-delete.mjs",
+    "release:check": "node tools/release/version-sync.mjs",
+    "release:set": "node tools/release/version-sync.mjs",
+    "build:desktop": "node scripts/release/build-desktop.mjs",
+    "e2e:desktop": "node tools/e2e/desktop-server.mjs",
+    "e2e:pdf:web": "node tools/e2e/report-pdf-web.mjs",
+    "test:image:live": "tsx tools/e2e/image-live.ts",
+    "test:infographic": "node tools/e2e/infographic-bbox.mjs"
   },
   "overrides": {
     "@expo/fingerprint": {

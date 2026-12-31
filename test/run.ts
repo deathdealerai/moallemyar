@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { toJalali, toGregorian, toEn, jalaliKey, todayKeyJ } from '../lib/persian';
 import { alarmDate, upcomingAlarms } from '../lib/alarmMath';
 import { filterYear, inYear } from '../lib/yearFilter';
@@ -5327,6 +5327,44 @@ test('تشخیص کلاس: رقم فارسی/عربی، ی و ك عربی، و �
   assert.equal(targetLabel({ kind: 'existing', id: 'b' }, classes), 'کلاس «نهم ۲»');
 });
 
+test('کد دانش‌آموزی از کد ملی جدا خوانده می‌شود (کار ۵۹)', async () => {
+  const { headerRole, parseStudentGrid, cleanStudentCode } = await import('../lib/smartParse');
+  const { mergeImportedStudents } = await import('../lib/domain/students');
+
+  // سرستون دفتر آمار مدرسه: کد دانش‌آموزی، نه کد ملی
+  assert.equal(headerRole('کد دانش‌آموزی'), 'scode');
+  assert.equal(headerRole('کد دانش آموز'), 'scode');
+  assert.equal(headerRole('شماره دانش‌آموزی'), 'scode');
+  assert.equal(headerRole('کد ملی'), 'nid', 'کد ملی همچنان ستون خودش را دارد');
+  assert.equal(headerRole('student code'), 'scode');
+
+  assert.equal(cleanStudentCode('۲۴۰۰۴۳۹۷۳۷'), '2400439737');
+  assert.equal(cleanStudentCode('09123456789'), undefined, 'شمارهٔ همراه کد دانش‌آموزی نیست');
+  assert.equal(cleanStudentCode('12'), undefined);
+
+  const grid = [
+    ['ردیف', 'نام خانوادگی و نام', 'نام پدر', 'کد دانش‌آموزی', 'کد ملی'],
+    ['۱', 'اسعدی رضا', 'نادر', '2400439737', ''],
+    ['۲', 'اکبری مهدیار', 'عباس', '2400450706', '0012345678'],
+  ];
+  const parsed = parseStudentGrid(grid);
+  assert.equal(parsed.students.length, 2);
+  assert.equal(parsed.students[0].studentCode, '2400439737', 'کد دانش‌آموزی باید در فیلد خودش بنشیند');
+  assert.equal(parsed.students[0].nationalId, undefined, 'کد دانش‌آموزی نباید کد ملی شود');
+  assert.equal(parsed.students[1].nationalId, '0012345678', 'کد ملی ۱۰ رقمی همچنان خوانده می‌شود');
+
+  // همان کد دانش‌آموزی = همان دانش‌آموز (نه ثبت دوباره)
+  const existing = [{ id: 's1', name: 'رضا اسعدی', studentCode: '2400439737' }];
+  const merged = mergeImportedStudents(existing, [{ name: 'رضا اسعدی', studentCode: '2400439737', fatherName: 'نادر' }], () => 'new');
+  assert.equal(merged.added.length, 0, 'کد دانش‌آموزی تکراری نباید دانش‌آموز تازه بسازد');
+  assert.equal(merged.duplicates, 1);
+  assert.equal(merged.updates[0].patch.fatherName, 'نادر', 'فیلد خالی باید پر شود');
+
+  // و کد متفاوت با نام متفاوت = دانش‌آموز تازه
+  const merged2 = mergeImportedStudents(existing, [{ name: 'سارا کریمی', studentCode: '2400442800' }], () => 'new2');
+  assert.equal(merged2.added.length, 1);
+});
+
 void (async () => {
   for (const t of tests) {
     try {
@@ -5701,4 +5739,171 @@ test('رنگ‌های وضعیت از توکن تم می‌آیند، نه هگ�
   assert.ok(!lightBlocks.includes("success: '#16A34A'"), 'success روشن باید ≥۴٫۵:۱ باشد');
   const banner = readFileSync('components/InstallBanner.tsx', 'utf8');
   assert.ok(banner.includes('inkOn(') && banner.includes('primaryActionColor('), 'دکمهٔ نصب باید جوهر کنتراست‌سنج داشته باشد');
+});
+
+// ───────────────────────── کار ۵۹ / بند ۲ و ۵ ─────────────────────────
+// پرامپت فارسی → انگلیسی پیش از موتور تصویر، و سنجهٔ «تصویر خالی/تکراری».
+// این دو مسیر تا پیش از این هیچ آزمون خودکاری نداشتند.
+
+test('پرامپت فارسی باید پیش از موتور تصویر ترجمه شود (نه فقط فارسی)', async () => {
+  const { needsTranslation, translatePromptToEnglish, buildEnginePrompt } = await import('../server/ai/promptEn');
+  assert.equal(needsTranslation('اینفوگرافیک چرخهٔ آب برای پایهٔ هفتم'), true, 'فارسی باید نیازمند ترجمه باشد');
+  assert.equal(needsTranslation('water cycle infographic for grade 7'), false, 'انگلیسی نباید ترجمه شود');
+  assert.equal(needsTranslation('ABC 12'), false, 'متن بی‌حرف فارسی نیاز به ترجمه ندارد');
+
+  const prev = globalThis.fetch;
+  const prevEnv = process.env.GEMINI_API_KEYS;
+  process.env.GEMINI_API_KEYS = 'test-key-1';
+  const seen: string[] = [];
+  (globalThis as any).fetch = async (url: string, init: any) => {
+    seen.push(String(url));
+    const body = JSON.parse(init.body);
+    assert.ok(String(body.contents[0].parts[0].text).includes('چرخهٔ آب'), 'متن فارسی باید به مدل ترجمه برود');
+    return {
+      ok: true,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: 'Educational infographic of the water cycle, grade 7' }] } }] }),
+    } as any;
+  };
+  try {
+    const en = await translatePromptToEnglish('اینفوگرافیک چرخهٔ آب برای پایهٔ هفتم');
+    assert.equal(en, 'Educational infographic of the water cycle, grade 7');
+    assert.ok(seen[0].includes('gemini'), 'ترجمه باید با مدل Gemini انجام شود');
+    assert.ok(seen[0].includes('flash-lite'), 'مدل ترجمه باید ارزان باشد');
+    const merged = buildEnginePrompt('اینفوگرافیک چرخهٔ آب برای پایهٔ هفتم', en!);
+    assert.ok(merged.includes('water cycle'), 'پرامپت موتور باید انگلیسی داشته باشد');
+    assert.ok(merged.includes('چرخهٔ آب'), 'متن اصلی هم برای حفظ جزئیات باید بماند');
+    assert.equal(buildEnginePrompt('فقط فارسی', null), 'فقط فارسی', 'بدون ترجمه، پرامپت اصلی می‌رود');
+  } finally {
+    (globalThis as any).fetch = prev;
+    if (prevEnv === undefined) delete process.env.GEMINI_API_KEYS;
+    else process.env.GEMINI_API_KEYS = prevEnv;
+  }
+});
+
+test('ترجمهٔ نیمه‌کاره/خطادار پذیرفته نشود و بی‌صدا به پرامپت اصلی برگردد', async () => {
+  const { translatePromptToEnglish } = await import('../server/ai/promptEn');
+  const prev = globalThis.fetch;
+  const prevEnv = process.env.GEMINI_API_KEYS;
+  process.env.GEMINI_API_KEYS = 'test-key-2';
+  try {
+    // ۱) مدل، متن فارسی برگرداند → ترجمه معتبر نیست
+    (globalThis as any).fetch = async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'چرخهٔ آب' }] } }] }) }) as any;
+    assert.equal(await translatePromptToEnglish('چرخهٔ آب'), null, 'خروجی دارای حروف فارسی باید رد شود');
+    // ۲) پاسخ خالی
+    (globalThis as any).fetch = async () => ({ ok: true, json: async () => ({}) }) as any;
+    assert.equal(await translatePromptToEnglish('چرخهٔ آب'), null, 'پاسخ خالی باید رد شود');
+    // ۳) خطای شبکه
+    (globalThis as any).fetch = async () => { throw new Error('offline'); };
+    assert.equal(await translatePromptToEnglish('چرخهٔ آب'), null, 'خطای شبکه نباید تصویرسازی را بشکند');
+    // ۴) بدون کلید: بدون شبکه هم null می‌دهد و پرامپت اصلی می‌رود
+    delete process.env.GEMINI_API_KEYS;
+    process.env.KEYS_FEED_URL = 'http://127.0.0.1:9/none.json';
+    assert.equal(await translatePromptToEnglish('چرخهٔ آب'), null, 'بدون کلید، ترجمه انجام نمی‌شود');
+  } finally {
+    (globalThis as any).fetch = prev;
+    delete process.env.KEYS_FEED_URL;
+    if (prevEnv === undefined) delete process.env.GEMINI_API_KEYS;
+    else process.env.GEMINI_API_KEYS = prevEnv;
+  }
+});
+
+test('سنجهٔ تصویر: خالی و تکراری تشخیص داده شود (شاهد: فایل‌های واقعی کاربر)', async () => {
+  const { PNG } = await import('pngjs');
+  const { imageStats, averageHash, hashDistance, isBlank, isDuplicate, BLANK_INK_SHARE } = await import('../tools/e2e/imageQuality');
+
+  // صفحهٔ سفید خالص = خالی
+  const white = new PNG({ width: 64, height: 64 });
+  white.data.fill(255);
+  const whiteBuf = PNG.sync.write(white);
+  const ws = imageStats(whiteBuf);
+  assert.equal(ws.colors, 1);
+  assert.ok(ws.inkShare < BLANK_INK_SHARE);
+  assert.equal(isBlank(ws), true, 'صفحهٔ سفید باید «خالی» شناخته شود');
+
+  // تصویر با محتوا (شطرنجی رنگی) = خالی نیست
+  const art = new PNG({ width: 64, height: 64 });
+  for (let y = 0; y < 64; y += 1) {
+    for (let x = 0; x < 64; x += 1) {
+      const i = (y * 64 + x) * 4;
+      art.data[i] = (x * 4) % 256;
+      art.data[i + 1] = (y * 4) % 256;
+      art.data[i + 2] = ((x + y) * 2) % 256;
+      art.data[i + 3] = 255;
+    }
+  }
+  const artBuf = PNG.sync.write(art);
+  const as = imageStats(artBuf);
+  assert.ok(as.inkShare > BLANK_INK_SHARE, 'تصویر پر باید جوهر داشته باشد');
+  assert.equal(isBlank(as), false);
+
+  // تکرار: همان تصویر = فاصلهٔ صفر؛ دو تصویر متفاوت = فاصلهٔ زیاد
+  assert.equal(hashDistance(averageHash(artBuf), averageHash(artBuf)), 0);
+  assert.equal(isDuplicate(averageHash(artBuf), averageHash(artBuf)), true, 'خروجی یکسان باید تکراری شناخته شود');
+  assert.equal(isDuplicate(averageHash(artBuf), averageHash(whiteBuf)), false, 'سفید و رنگی تکراری نیستند');
+
+  // شاهد واقعی: تصاویر خود کاربر باید از سنجهٔ «خالی» رد شوند
+  for (const f of ['uploads/image-2.png', 'uploads/image-3.png']) {
+    if (!existsSync(f)) continue;
+    const buf = readFileSync(f);
+    const st = imageStats(buf);
+    assert.ok(st.inkShare > BLANK_INK_SHARE, `${f} نباید خالی باشد`);
+    assert.equal(isBlank(st), false);
+  }
+  // شاهد واقعی: خروجی زندهٔ آزمون تصویر (اگر موجود باشد) خالی/تکراری نباشد
+  for (const f of ['test-artifacts/img-live/img-1.png', 'test-artifacts/img-live/img-2.png']) {
+    if (!existsSync(f)) continue;
+    const st = imageStats(readFileSync(f));
+    assert.equal(isBlank(st), false, `${f} خالی است`);
+  }
+  const p1 = 'test-artifacts/img-live/img-1.png';
+  const p2 = 'test-artifacts/img-live/img-2.png';
+  if (existsSync(p1) && existsSync(p2)) {
+    const d = hashDistance(averageHash(readFileSync(p1)), averageHash(readFileSync(p2)));
+    assert.ok(d >= 8, `دو پرامپت مختلف باید تصویر متفاوت بدهند (فاصله ${d})`);
+  }
+});
+
+// ───────────────────────── کار ۵۹ / بند ۶ ─────────────────────────
+// قاعدهٔ کاربر: هیچ نسخه‌ای تک‌سکویی منتشر نمی‌شود و آپدیت‌ها هم‌زمان در
+// اندروید، iOS، ویندوز و وب‌اپ می‌آیند. این آزمون همان قاعده را در مخزن قفل می‌کند.
+
+test('نسخه در همهٔ محل‌ها هم‌تراز است (اندروید/iOS/ویندوز/وب)', async () => {
+  const { checkVersions, readVersions } = await import('../tools/release/version-sync.mjs');
+  const res = checkVersions(readVersions());
+  assert.deepEqual(res.problems, [], `ناهم‌ترازی نسخه: ${res.problems.join(' | ')}`);
+  assert.ok(res.name && res.code, 'نام و کد نسخه باید خوانده شود');
+  assert.ok(Number(res.code) > 0, 'کد نسخه باید عدد مثبت باشد');
+});
+
+test('گردش‌کار انتشار چهارسکویی کامل است و انتشار بدون هر چهار سکو انجام نمی‌شود', () => {
+  const p = '.github/workflows/release-all.yml';
+  assert.ok(existsSync(p), 'گردش‌کار انتشار چهارسکویی باید باشد');
+  const yml = readFileSync(p, 'utf8');
+  for (const job of ['android:', 'ios:', 'windows:', 'webapp:', 'publish:']) {
+    assert.ok(yml.includes(`\n  ${job}`), `کار «${job}» در گردش‌کار نیست`);
+  }
+  assert.ok(
+    yml.includes('needs: [preflight, android, ios, windows, webapp]'),
+    'انتشار باید به هر چهار سکو وابسته باشد (اگر یکی بسازد نشد، منتشر نشود)',
+  );
+  for (const pat of ['*-android.apk', '*-ios-unsigned.ipa', '*-windows-setup.exe', '*-webapp.zip']) {
+    assert.ok(yml.includes(pat), `بررسی حضور خروجی ${pat} در انتشار نیست`);
+  }
+  assert.ok(yml.includes('runs-on: macos-14'), 'ساخت iOS روی رانر مک‌اواس لازم است');
+  assert.ok(yml.includes('runs-on: windows-latest'), 'ساخت نصب‌کنندهٔ ویندوز روی رانر ویندوز لازم است');
+  // گردش‌کار APK تنها نباید با برچسب اجرا شود تا دو انتشار موازی نسازد
+  const apk = readFileSync('.github/workflows/android-apk.yml', 'utf8');
+  const onBlock = apk.split('concurrency:')[0];
+  assert.ok(!/tags:\s*\n\s*- 'v\*'/.test(onBlock), 'APK تنها نباید با برچسب v* اجرا شود (انتشار دوتایی)');
+});
+
+test('بستهٔ ویندوز: پوستهٔ دسکتاپ همان باندل وب را سرو می‌کند و نسخه‌اش هم‌تراز است', () => {
+  const serve = readFileSync('desktop/serve.js', 'utf8');
+  assert.ok(serve.includes('/api/'), 'پوستهٔ دسکتاپ باید درخواست‌های API را پروکسی کند');
+  assert.ok(serve.includes('index.html'), 'مسیرهای SPA باید به index.html برگردند');
+  assert.ok(serve.includes('startsWith(path.resolve(rootDir))'), 'محافظت از عبور از ریشه لازم است');
+  const d = JSON.parse(readFileSync('desktop/package.json', 'utf8'));
+  const app = JSON.parse(readFileSync('app.json', 'utf8')).expo;
+  assert.equal(d.version, app.version, 'نسخهٔ بستهٔ ویندوز باید با app.json یکی باشد');
+  assert.ok(d.build?.win?.target?.[0]?.target === 'nsis', 'نصب‌کنندهٔ ویندوز باید NSIS باشد');
 });

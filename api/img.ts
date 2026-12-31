@@ -22,6 +22,7 @@ function env(name: string): string {
 
 import { cloudflareAccount, CF_IMAGE_MODEL } from '../lib/teacher/cloudflareAi';
 import { rateLimit } from '../server/ai/rateLimit';
+import { buildEnginePrompt, translatePromptToEnglish } from '../server/ai/promptEn';
 const CF_MODEL = CF_IMAGE_MODEL;
 const SF_MODEL = 'black-forest-labs/FLUX.1-schnell';
 
@@ -100,15 +101,41 @@ async function viaSiliconflow(prompt: string): Promise<ImgResult> {
 }
 
 /** پشتیبان بدون کلید: Pollinations — URL سمت سرور ساخته و دانلود می‌شود */
+/**
+ * پشتیبان بدون کلید (Pollinations). این موتور گاهی با 404/429 پاسخ می‌دهد
+ * (صف شلوغ یا پرامپت بلند)؛ آزمون زندهٔ کار ۵۹ نشان داد یک تلاش کافی نیست،
+ * پس سه تلاش با فاصله و پرامپت کوتاه‌شده انجام می‌شود.
+ */
 async function viaPollinations(prompt: string): Promise<ImgResult> {
-  const seed = Math.floor(Math.random() * 1e9);
-  const p = encodeURIComponent(prompt.slice(0, 1500));
-  const url = `https://image.pollinations.ai/prompt/${p}?width=1024&height=1024&nologo=true&seed=${seed}`;
-  const img = await fetch(url, { signal: AbortSignal.timeout(60000) });
-  if (!img.ok) throw new Error('pollinations: HTTP ' + img.status);
-  const buf = Buffer.from(await img.arrayBuffer());
-  const mime = (img.headers.get('content-type') || 'image/jpeg').split(';')[0];
-  return { engine: 'pollinations', mime, b64: buf.toString('base64') };
+  // سه تلاش با پرامپت ساده‌شونده: پرامپت کامل → فقط انگلیسی → کوتاه.
+  // آزمون زندهٔ ۲۳ آذر: این موتور رایگان گاهی 402 (سهمیه) یا 500 می‌دهد؛
+  // با تلاش دوباره و پرامپت کوتاه‌تر، نرخ موفقیت بالاتر می‌رود.
+  const englishOnly = prompt.split('\n(Original request:')[0];
+  const variants = [prompt.slice(0, 900), englishOnly.slice(0, 400), englishOnly.slice(0, 200)];
+  let lastErr = '';
+  for (let attempt = 0; attempt < variants.length; attempt += 1) {
+    const seed = Math.floor(Math.random() * 1e9);
+    const p = encodeURIComponent(variants[attempt]);
+    const url = `https://image.pollinations.ai/prompt/${p}?width=1024&height=1024&nologo=true&seed=${seed}`;
+    try {
+      const img = await fetch(url, { signal: AbortSignal.timeout(60000) });
+      if (!img.ok) {
+        lastErr = 'pollinations: HTTP ' + img.status;
+        if (img.status === 429 || img.status === 402) await new Promise((r) => setTimeout(r, 3000));
+        continue;
+      }
+      const buf = Buffer.from(await img.arrayBuffer());
+      if (buf.length < 2000) {
+        lastErr = 'pollinations: empty-body';
+        continue;
+      }
+      const mime = (img.headers.get('content-type') || 'image/jpeg').split(';')[0];
+      return { engine: 'pollinations', mime, b64: buf.toString('base64') };
+    } catch (e) {
+      lastErr = String((e as Error)?.message || e);
+    }
+  }
+  throw new Error(lastErr || 'pollinations: failed');
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -176,13 +203,25 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
+  // پرامپت فارسی پیش از موتور به انگلیسی برگردانده می‌شود (کار ۵۹)؛
+  // آزمون نشان داد همین کار تصویر را از «بی‌ربط» به «درست» می‌برد.
+  const userGeminiKey = typeof parsed.userGeminiKey === 'string' ? parsed.userGeminiKey.trim().slice(0, 200) : undefined;
+  const englishPrompt = await translatePromptToEnglish(prompt, userGeminiKey || undefined);
+  const enginePrompt = buildEnginePrompt(prompt, englishPrompt);
+
   const errors: string[] = [];
   for (const engine of [viaCloudflare, viaSiliconflow, viaPollinations]) {
     try {
-      const out = await engine(prompt);
+      const out = await engine(enginePrompt);
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.end(JSON.stringify({ ok: true, engine: out.engine, mime: out.mime, b64: out.b64 }));
+      res.end(JSON.stringify({
+        ok: true,
+        engine: out.engine,
+        mime: out.mime,
+        b64: out.b64,
+        ...(englishPrompt ? { promptEn: englishPrompt } : {}),
+      }));
       return;
     } catch (e) {
       errors.push(String((e && (e as Error).message) || e));

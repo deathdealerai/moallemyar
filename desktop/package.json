@@ -1,0 +1,37 @@
+{
+  "name": "moallemyar-desktop",
+  "productName": "Moallemyar",
+  "version": "1.1.23",
+  "description": "معلم‌یار — نسخهٔ ویندوز (پوستهٔ دسکتاپ همان برنامهٔ وب)",
+  "main": "main.js",
+  "author": "مهدی همتی علمدارلو",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "ir.moallemaneha.moallemyar",
+    "productName": "Moallemyar",
+    "directories": { "output": "out", "buildResources": "assets" },
+    "files": ["main.js", "serve.js", "web/**/*", "package.json"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "assets/icon.ico",
+      "artifactName": "moallemyar-${version}-windows-setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "معلم‌یار",
+      "installerLanguages": ["fa_IR"],
+      "language": "1065"
+    }
+  }
+}

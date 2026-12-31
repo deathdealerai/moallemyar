@@ -18,12 +18,14 @@ export type ParsedStudent = {
   lastName?: string;
   fatherName?: string;
   parentPhone?: string;
+  /** کد دانش‌آموزی مدرسه */
+  studentCode?: string;
   nationalId?: string;
   birthDate?: string;
   className?: string;
 };
 
-export type ColRole = 'row' | 'name' | 'first' | 'last' | 'father' | 'nid' | 'phone' | 'birth' | 'class' | 'other';
+export type ColRole = 'row' | 'name' | 'first' | 'last' | 'father' | 'scode' | 'nid' | 'phone' | 'birth' | 'class' | 'other';
 
 export const ROLE_LABEL: Record<ColRole, string> = {
   row: 'ردیف',
@@ -31,6 +33,7 @@ export const ROLE_LABEL: Record<ColRole, string> = {
   first: 'نام',
   last: 'نام خانوادگی',
   father: 'نام پدر',
+  scode: 'کد دانش‌آموزی',
   nid: 'کد ملی',
   phone: 'تلفن همراه',
   birth: 'تاریخ تولد',
@@ -180,6 +183,15 @@ export function headerRole(raw: string): ColRole {
   const family = fuzzyIncludes(t, 'خانوادگی') || fuzzyIncludes(t, 'فامیل') || fuzzyIncludes(t, 'شهرت') || fuzzyIncludes(t, 'لقب') || fuzzyIncludes(t, 'سرمایه');
   const nameTok = fuzzyIncludes(t, 'نام') || fuzzyIncludes(t, 'اسم') || fuzzyIncludes(t, 'نسم');
 
+  // «کد دانش‌آموزی» ستون مستقل خودش را دارد (کار ۵۹): با کد ملی خلط نشود
+  if (
+    (fuzzyIncludes(t, 'کد') || fuzzyIncludes(t, 'شماره') || t.includes('دانش')) &&
+    (fuzzyIncludes(t, 'دانش') || fuzzyIncludes(t, 'آموز') || t.includes('آموزی') || fuzzyIncludes(t, 'هنرجو'))
+  ) {
+    return 'scode';
+  }
+  if (/(studentcode|studentid|studentno|studentnumber|schoolcode|registration)/.test(t)) return 'scode';
+
   // ستون‌هایی که «کد» یا «نمره» هستند و نباید با تلفن/کد ملی اشتباه شوند
   if (
     (fuzzyIncludes(t, 'کد') && (fuzzyIncludes(t, 'دانش') || fuzzyIncludes(t, 'آموز') || t.includes('آموزی'))) ||
@@ -232,6 +244,16 @@ function cleanPhone(raw: string): string | undefined {
   if (/^9\d{9}$/.test(digits)) return '0' + digits;
   if (digits.length >= 8 && digits.length <= 11) return digits;
   return undefined;
+}
+
+/** کد دانش‌آموزی مدرسه: عدد ۴ تا ۱۵ رقمی (با صفرِ ابتدای احتمالی) */
+export function cleanStudentCode(raw: string): string | undefined {
+  const en = toEnDigits(String(raw || '')).trim();
+  const digits = en.replace(/\D/g, '');
+  if (!digits) return undefined;
+  if (digits.length < 4 || digits.length > 15) return undefined;
+  if (/^09\d{9}$/.test(digits)) return undefined; // شمارهٔ همراه است، نه کد
+  return digits;
 }
 
 function cleanNid(raw: string): string | undefined {
@@ -525,6 +547,7 @@ export function parseStudentGrid(grid: string[][], opts: { familyFirst?: boolean
       lastName: last || undefined,
       fatherName: cleanPerson(val(r, 'father')) || undefined,
       parentPhone: cleanPhone(val(r, 'phone')),
+      studentCode: cleanStudentCode(val(r, 'scode')),
       nationalId: cleanNid(val(r, 'nid')),
       birthDate: cleanDate(val(r, 'birth')),
       className: cleanText(val(r, 'class')) || undefined,

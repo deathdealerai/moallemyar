@@ -18,6 +18,7 @@ export type ImportRow = {
   lastName?: string;
   fatherName?: string;
   parentPhone?: string;
+  studentCode?: string;
   nationalId?: string;
   birthDate?: string;
 };
@@ -27,12 +28,13 @@ export type ImportableStudent = {
   name: string;
   fatherName?: string;
   parentPhone?: string;
+  studentCode?: string;
   nationalId?: string;
   birthDate?: string;
 };
 
 export type StudentPatch = Partial<
-  Pick<ImportableStudent, 'fatherName' | 'parentPhone' | 'nationalId' | 'birthDate'>
+  Pick<ImportableStudent, 'fatherName' | 'parentPhone' | 'studentCode' | 'nationalId' | 'birthDate'>
 >;
 
 export type MergeResult<S extends ImportableStudent> = {
@@ -70,6 +72,9 @@ export function identityKeys(s: ImportRow | ImportableStudent): string[] {
   const keys: string[] = [];
   const nid = normalizeDigits(s.nationalId);
   if (nid.length === 10) keys.push(`nid:${nid}`);
+  // کد دانش‌آموزی مدرسه هم شناسهٔ قطعی است (دفتر آمار) — ولی با کد ملی یکی نیست
+  const code = normalizeDigits(s.studentCode);
+  if (code.length >= 4) keys.push(`scode:${code}`);
   const name = normalizeName(s.name);
   const father = normalizeName(s.fatherName || '');
   if (name.length >= 2) {
@@ -85,6 +90,7 @@ function fillBlanks<T extends ImportableStudent>(target: T, row: ImportRow): Stu
   const patch: StudentPatch = {};
   if (isBlank(target.fatherName) && !isBlank(row.fatherName)) patch.fatherName = row.fatherName;
   if (isBlank(target.parentPhone) && !isBlank(row.parentPhone)) patch.parentPhone = row.parentPhone;
+  if (isBlank(target.studentCode) && !isBlank(row.studentCode)) patch.studentCode = row.studentCode;
   if (isBlank(target.nationalId) && !isBlank(row.nationalId)) patch.nationalId = row.nationalId;
   if (isBlank(target.birthDate) && !isBlank(row.birthDate)) patch.birthDate = row.birthDate;
   return patch;

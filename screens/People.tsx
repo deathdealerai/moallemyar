@@ -439,7 +439,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         label="افزودن"
         onPress={() => {
           if (!cls) { openNewClass(); return; }
-          setSForm({ id: '', name: '', fatherName: '', parentPhone: '', nationalId: '', birthDate: '', flags: {} });
+          setSForm({ id: '', name: '', fatherName: '', parentPhone: '', studentCode: '', nationalId: '', birthDate: '', flags: {} });
           setSOpen(true);
         }}
       />
@@ -463,6 +463,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         <Field label="نام و نام خانوادگی" value={sForm.name} onChangeText={(t) => setSForm({ ...sForm, name: t })} />
         <Field label="نام پدر" value={sForm.fatherName || ''} onChangeText={(t) => setSForm({ ...sForm, fatherName: t })} placeholder="مثلاً حسن" />
         <Field label="شماره تماس اولیا" value={sForm.parentPhone || ''} onChangeText={(t) => setSForm({ ...sForm, parentPhone: t })} placeholder="09120000000" keyboardType="phone-pad" />
+        <Field label="کد دانش‌آموزی (اختیاری)" value={sForm.studentCode || ''} onChangeText={(t) => setSForm({ ...sForm, studentCode: t })} keyboardType="number-pad" placeholder="همان کد دفتر آمار مدرسه" />
         <Field label="کد ملی (اختیاری)" value={sForm.nationalId || ''} onChangeText={(t) => setSForm({ ...sForm, nationalId: t })} keyboardType="number-pad" />
         <DateField label="تاریخ تولد (شمسی، اختیاری)" value={sForm.birthDate || ''} onChange={(k) => setSForm({ ...sForm, birthDate: k })} />
 
@@ -687,7 +688,8 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                   <View style={{ flex: 1 }}>
                     <T size={12.5} weight="600" numberOfLines={1}>{r.name}</T>
                     <T size={11.5} color={theme.muted} numberOfLines={1}>
-                      {[r.fatherName ? `پدر: ${r.fatherName}` : '', r.nationalId ? `کد ملی ${toFa(r.nationalId)}` : '', r.parentPhone ? `تلفن ${toFa(r.parentPhone)}` : '', r.birthDate ? `تولد ${toFa(r.birthDate)}` : ''].filter(Boolean).join(' · ') || 'اطلاعات تکمیلی ندارد'}
+                      {[r.fatherName ? `پدر: ${r.fatherName}` : '', r.studentCode ? `کد دانش‌آموزی ${toFa(r.studentCode)}` : '',
+                        r.nationalId ? `کد ملی ${toFa(r.nationalId)}` : '', r.parentPhone ? `تلفن ${toFa(r.parentPhone)}` : '', r.birthDate ? `تولد ${toFa(r.birthDate)}` : ''].filter(Boolean).join(' · ') || 'اطلاعات تکمیلی ندارد'}
                     </T>
                   </View>
                   <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 4 }}>
@@ -725,7 +727,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                 <Row gap={10} style={{ flex: 1 }}>
                   <View style={{ width: 46, height: 46, borderRadius: 24, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person" size={24} color={theme.primary} /></View>
                   <View style={{ flex: 1 }}><Row gap={6}><T weight="800" size={16}>{liveDetail.name}</T>{liveDetail.isRep && <View style={{ backgroundColor: theme.success + '22', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 }}><T size={11.5} weight="700" color={theme.success}>نماینده</T></View>}</Row><T size={12} color={theme.muted}>{liveDetail.parentPhone ? toFa(liveDetail.parentPhone) : 'بدون شماره تماس'}{liveDetail.birthDate ? ` · تولد ${toFa(liveDetail.birthDate)}` : ''}</T>
-                  <T size={11.5} color={theme.muted} style={{ marginTop: 4 }}>{liveDetail.fatherName ? `نام پدر: ${liveDetail.fatherName}` : 'نام پدر ثبت نشده'}{liveDetail.nationalId ? ` · کد ملی ${toFa(liveDetail.nationalId)}` : ''}</T>
+                  <T size={11.5} color={theme.muted} style={{ marginTop: 4 }}>{liveDetail.fatherName ? `نام پدر: ${liveDetail.fatherName}` : 'نام پدر ثبت نشده'}{liveDetail.studentCode ? ` · کد دانش‌آموزی ${toFa(liveDetail.studentCode)}` : ''}{liveDetail.nationalId ? ` · کد ملی ${toFa(liveDetail.nationalId)}` : ''}</T>
                   {!!(liveDetail.flags && STUDENT_FLAGS.some((f) => liveDetail.flags?.[f.key])) && (
                     <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                       {STUDENT_FLAGS.filter((f) => liveDetail.flags?.[f.key]).map((f) => (

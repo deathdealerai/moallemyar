@@ -1,7 +1,7 @@
 import { loadXlsx } from './xlsxWorkbook';
 import { appendPersianSheet, persianWorkbook } from './xlsxPersian';
-import type { ReportExportPayload, ReportExportResult } from './reportExport';
-import { reportHtml } from './reportExport';
+import { reportHtml } from './reportHtml';
+import type { ReportExportPayload, ReportExportResult } from './reportHtml';
 
 export type { ReportExportPayload, ReportExportResult };
 
@@ -21,8 +21,57 @@ function downloadBlob(blob: Blob, fileName: string): boolean {
   }
 }
 
+/**
+ * چاپ در وب بدون پاپ‌آپ: یک iframe هم‌مبدأ در همان صفحه ساخته می‌شود و
+ * پنجرهٔ چاپ مرورگر از داخل آن باز می‌شود. مزیت‌ها:
+ *  • مسدودکنندهٔ پاپ‌آپ هیچ نقشی ندارد (علت اصلی پیام «ساخت PDF ممکن نشد»).
+ *  • با تپ کاربر یا بدون آن، یکسان کار می‌کند.
+ *  • کاربر در پنجرهٔ چاپ گزینهٔ «ذخیره به‌صورت PDF» را دارد.
+ */
+function printHtmlViaIframe(html: string, waitMs = 420): Promise<'printed' | 'failed'> {
+  return new Promise((resolve) => {
+    try {
+      const iframe = document.createElement('iframe');
+      iframe.setAttribute('aria-hidden', 'true');
+      iframe.setAttribute('tabindex', '-1');
+      iframe.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:1200px;border:0;';
+      document.body.appendChild(iframe);
+      const win = iframe.contentWindow;
+      const doc = win?.document;
+      if (!win || !doc) {
+        iframe.remove();
+        resolve('failed');
+        return;
+      }
+      doc.open();
+      doc.write(html);
+      doc.close();
+      setTimeout(() => {
+        try {
+          win.focus();
+          win.print();
+          resolve('printed');
+        } catch (e) {
+          // eslint-disable-next-line no-console
+          console.warn('[report-pdf] print failed:', String((e as Error)?.message || e));
+          resolve('failed');
+        }
+        // پاک‌سازی دیرهنگام: چاپ در بعضی مرورگرها ناهمگام است
+        setTimeout(() => iframe.remove(), 60_000);
+      }, waitMs);
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.warn('[report-pdf] iframe failed:', String((e as Error)?.message || e));
+      resolve('failed');
+    }
+  });
+}
+
 export async function exportReportPdf(payload: ReportExportPayload): Promise<ReportExportResult> {
   try {
+    const viaIframe = await printHtmlViaIframe(reportHtml(payload));
+    if (viaIframe === 'printed') return 'printed';
+    // پشتیبان: پنجرهٔ تازه (اگر iframe به هر دلیلی از کار افتاد)
     const win = window.open('', '_blank');
     if (!win) return 'failed';
     win.opener = null;

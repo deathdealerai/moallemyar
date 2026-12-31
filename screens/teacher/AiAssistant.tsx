@@ -50,6 +50,7 @@ import {
 } from '../../lib/teacher/imageGen';
 import { buildInfographicContent, buildInfographicSvg, infographicDimensions, InfographicContentError, type InfographicContent } from '../../lib/teacher/infographic';
 import { transferVisual, type VisualTransferMode } from '../../lib/teacher/infographicExport';
+import { exportInfographicPdf, exportInfographicSvg } from '../../lib/teacher/infographicFiles';
 import { inferRequestMode } from '../../lib/teacher/requestIntent';
 import { copyText } from '../../lib/clipboard';
 import { shareText } from '../../lib/share';
@@ -1353,7 +1354,33 @@ export function AiAssistant() {
                   <Pressable onPress={() => transferVisualOutput(m, 'save')} accessibilityLabel="ذخیره یا دانلود اینفوگرافیک PNG" disabled={transferBusy}
                     style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center', opacity: transferBusy ? 0.6 : 1 }}>
                     {transferBusy ? <ActivityIndicator size="small" color={theme.subtext} /> : <Ionicons name="download-outline" size={13} color={theme.subtext} />}
-                    <T size={11} weight="700" color={theme.subtext}>ذخیره / دانلود PNG</T>
+                    <T size={11} weight="700" color={theme.subtext}>PNG</T>
+                  </Pressable>
+                  <Pressable
+                    onPress={async () => {
+                      if (!m.infographic) return;
+                      const svg = buildInfographicSvg(m.infographic);
+                      const res = await exportInfographicSvg(svg, m.infographic.title);
+                      flash(res === 'failed' ? 'ذخیرهٔ SVG ممکن نشد؛ دوباره تلاش کن.' : 'فایل SVG اینفوگرافیک آماده شد.');
+                    }}
+                    accessibilityLabel="ذخیره یا دانلود اینفوگرافیک SVG"
+                    style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
+                    <Ionicons name="shapes-outline" size={13} color={theme.subtext} />
+                    <T size={11} weight="700" color={theme.subtext}>SVG</T>
+                  </Pressable>
+                  <Pressable
+                    onPress={async () => {
+                      if (!m.infographic) return;
+                      const svg = buildInfographicSvg(m.infographic);
+                      const res = await exportInfographicPdf(svg, m.infographic.title);
+                      if (res === 'failed') flash('ساخت PDF اینفوگرافیک ممکن نشد؛ دوباره تلاش کن.');
+                      else if (res === 'printed') flash('پنجرهٔ چاپ باز شد؛ «ذخیره به‌صورت PDF» را انتخاب کن.');
+                      else flash('فایل PDF اینفوگرافیک آمادهٔ ذخیره شد.');
+                    }}
+                    accessibilityLabel="ذخیره یا دانلود اینفوگرافیک PDF"
+                    style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
+                    <Ionicons name="document-text-outline" size={13} color={theme.subtext} />
+                    <T size={11} weight="700" color={theme.subtext}>PDF</T>
                   </Pressable>
                 </Row>
               </View>

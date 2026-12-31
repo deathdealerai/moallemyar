@@ -30,9 +30,8 @@ on:
         description: 'ساخت GitHub Release برای دانلود همیشگی'
         type: boolean
         default: true
-  push:
-    tags:
-      - 'v*'
+  # برچسب‌ها دیگر APK تنها نمی‌سازند: انتشار چهارسکویی در release-all.yml انجام می‌شود
+  # (اندروید + iOS + ویندوز + وب‌اپ با هم). این گردش‌کار فقط برای ساخت دستی APK است.
 
 concurrency:
   group: android-apk-${{ github.ref }}

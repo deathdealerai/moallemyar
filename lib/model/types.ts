@@ -36,6 +36,8 @@ export type Student = {
   name: string;
   fatherName?: string;   // نام پدر
   parentPhone?: string;
+  /** کد دانش‌آموزی مدرسه (دفتر آمار/کاربرگ دبیر) — با کد ملی فرق دارد */
+  studentCode?: string;
   nationalId?: string;
   isRep?: boolean;
   records?: StudentRecord[];

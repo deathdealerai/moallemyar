@@ -6,6 +6,7 @@ import { askAI } from './aiClient';
 import type { RemoteErr } from './aiRemote';
 import { extractImageSubject } from './imageGen';
 import { toEn, toFa } from '../persian';
+import { FONT_STACK, wrapToWidth, type TextFace } from './infographicText';
 
 export type InfographicItem = { title: string; detail: string };
 export type InfographicContent = {
@@ -221,31 +222,11 @@ export async function buildInfographicContent(
   return parsed.content;
 }
 
-const xml = (s: string) => (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-
-function wrapLine(value: string, max: number, maxLines = 2): string[] {
-  const words = (value || '').split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let line = '';
-  for (let word of words) {
-    // حتی یک واژهٔ بلند هم از کادر بیرون نمی‌زند؛ در صورت نیاز در نقطهٔ امنِ نویسه‌ای می‌شکند.
-    while (word.length > max) {
-      if (line) { lines.push(line); line = ''; }
-      lines.push(word.slice(0, max));
-      word = word.slice(max);
-    }
-    const next = line ? `${line} ${word}` : word;
-    if (next.length > max && line) { lines.push(line); line = word; }
-    else line = next;
-  }
-  if (line) lines.push(line);
-  return lines.slice(0, maxLines);
-}
-
 export const INFOGRAPHIC_WIDTH = 900;
-export const INFOGRAPHIC_ROW_HEIGHT = 158;
-export const INFOGRAPHIC_TOP_HEIGHT = 228;
-export const INFOGRAPHIC_FOOTER_HEIGHT = 86;
+/** ارتفاع کارت هر بند و فاصلهٔ بین بندها */
+export const INFOGRAPHIC_ROW_HEIGHT = 160;
+export const INFOGRAPHIC_TOP_HEIGHT = 236;
+export const INFOGRAPHIC_FOOTER_HEIGHT = 96;
 
 /** یک منبع حقیقت برای ارتفاع SVG و نسبت نمایش در برنامه */
 export function infographicDimensions(itemCount: number): { width: number; height: number } {
@@ -256,58 +237,184 @@ export function infographicDimensions(itemCount: number): { width: number; heigh
   };
 }
 
-/** SVG راست‌به‌چپِ مستقل؛ نوشته‌ها بعد از چیدمان برداری رسم می‌شوند و برخلاف مدل تصویر، خوانا می‌مانند. */
+/* ---------------------------------------------------------------- چیدمان */
+/** ستون‌های چیدمان — همهٔ متن‌ها از سمت راست شروع می‌شوند (RTL) */
+export const LAYOUT = {
+  cardLeft: 52,
+  cardRight: 848,
+  /** لبهٔ راست متن: از این ایکس به سمت چپ نوشته می‌شود */
+  textRight: 756,
+  /** لبهٔ چپ متن: عرض مجاز متن */
+  textLeft: 268,
+  railCenter: 806,
+  chipLeft: 84,
+  chipWidth: 150,
+  chipHeight: 54,
+} as const;
+
+/** عرض مجاز متن = فاصلهٔ لبهٔ راست تا لبهٔ چپ */
+export const TEXT_MAX_WIDTH = LAYOUT.textRight - LAYOUT.textLeft;
+
+const xml = (value: unknown): string =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+
+/** متن RTL: با anchor=start و direction=rtl، نقطهٔ شروع همان لبهٔ راست است */
+function rtlText(opts: {
+  x: number;
+  y: number;
+  text: string;
+  size: number;
+  face: TextFace;
+  fill: string;
+  weight?: number;
+  anchor?: 'start' | 'middle';
+}): string {
+  const anchor = opts.anchor || 'start';
+  const weight = opts.weight ? ` font-weight="${opts.weight}"` : '';
+  return `<text x="${opts.x}" y="${opts.y}" text-anchor="${anchor}" direction="rtl" unicode-bidi="plaintext" font-family="${FONT_STACK[opts.face]}" font-size="${opts.size}"${weight} fill="${opts.fill}">${xml(opts.text)}</text>`;
+}
+
+const STAGE_COLORS = ['#C2415D', '#C97B2B', '#7B4FB0', '#1E7F7A', '#3B6FA8', '#B8517E', '#8A6220', '#4E7A3A'];
+
+/** SVG راست‌به‌چپِ مستقل؛ نوشته‌ها با فونت‌های برند و داخل کادر خودشان رسم می‌شوند. */
 export function buildInfographicSvg(data: InfographicContent): string {
-  const { width, height } = infographicDimensions(data.items.length);
+  const items = data.items.slice(0, 12);
+  const { width, height } = infographicDimensions(items.length);
   const rowHeight = INFOGRAPHIC_ROW_HEIGHT;
   const top = INFOGRAPHIC_TOP_HEIGHT;
   const footerHeight = INFOGRAPHIC_FOOTER_HEIGHT;
-  const headerTitleLines = wrapLine(data.title, 34, 2);
-  const headerTitle = headerTitleLines.map((line, index) => `<text x="450" y="${headerTitleLines.length > 1 ? 96 + index * 36 : 119}" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="${headerTitleLines.length > 1 ? 36 : data.title.length > 21 ? 42 : 50}" font-weight="700" fill="#FFFFFF">${xml(line)}</text>`).join('');
-  const stageColors = ['#C2415D', '#D47A34', '#8D59B8', '#368B8A', '#4278B8', '#C25383', '#9C6B28'];
-  const rostamMarkers = ['رخش', 'بیابان', 'اژدها', 'جادوگر', 'اولاد', 'ارژنگ', 'دیو سپید'];
-  const rows = data.items.map((item, index) => {
+
+  // ---- سربرگ
+  const titleLines = wrapToWidth(data.title, 700, 44, 'title', 2);
+  const titleSize = titleLines.length > 1 ? 36 : 44;
+  const titleSvg = titleLines
+    .map((line, i) =>
+      rtlText({
+        x: width / 2,
+        y: (titleLines.length > 1 ? 104 : 116) + i * (titleSize + 10),
+        text: line,
+        size: titleSize,
+        face: 'title',
+        fill: '#FFFFFF',
+        anchor: 'middle',
+      }),
+    )
+    .join('');
+  const subtitleLines = wrapToWidth(data.subtitle || 'خلاصهٔ تصویری برای یادگیری و مرور', 660, 20, 'body', 2);
+  const subtitleSvg = subtitleLines
+    .map((line, i) =>
+      rtlText({
+        x: width / 2,
+        y: (subtitleLines.length > 1 ? 176 : 182) + i * 24,
+        text: line,
+        size: 20,
+        face: 'body',
+        fill: '#EFE3FA',
+        anchor: 'middle',
+      }),
+    )
+    .join('');
+
+  // ---- بندها
+  const rows = items.map((item, index) => {
     const y = top + index * rowHeight;
-    const color = stageColors[index % stageColors.length];
-    const marker = data.source === 'verified-local' && data.title === ROSTAM_SEVEN_KHANS.title
-      ? rostamMarkers[index]
-      : item.title.split(/\s+/)[0].slice(0, 5);
-    const titleLines = wrapLine(item.title, 29, 2);
-    const titleText = titleLines.map((line, lineIndex) => `<text x="724" y="${y + (titleLines.length > 1 ? 43 + lineIndex * 26 : 58)}" text-anchor="end" direction="rtl" unicode-bidi="plaintext" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="${titleLines.length > 1 ? 23 : 27}" font-weight="700" fill="#2B2440">${xml(line)}</text>`).join('');
-    const lines = wrapLine(item.detail, 56, 3);
-    const detailStart = titleLines.length > 1 ? y + 93 : y + 84;
-    const detail = lines.map((line, lineIndex) => `<text x="724" y="${detailStart + lineIndex * 23}" text-anchor="end" direction="rtl" unicode-bidi="plaintext" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="18" fill="#554E60">${xml(line)}</text>`).join('');
+    const color = STAGE_COLORS[index % STAGE_COLORS.length];
+    const titleLinesItem = wrapToWidth(item.title, TEXT_MAX_WIDTH, 25, 'title', 2);
+    const detailLines = wrapToWidth(item.detail, TEXT_MAX_WIDTH, 18, 'body', 3);
+    const titleTop = y + (detailLines.length > 2 ? 56 : 62);
+    const detailTop = titleTop + (titleLinesItem.length > 1 ? 52 : 34);
+
+    const titleSvgItem = titleLinesItem
+      .map((line, i) =>
+        rtlText({
+          x: LAYOUT.textRight,
+          y: titleTop + i * 32,
+          text: line,
+          size: titleLinesItem.length > 1 ? 22 : 25,
+          face: 'title',
+          fill: '#2B2440',
+        }),
+      )
+      .join('');
+    const detailSvg = detailLines
+      .map((line, i) =>
+        rtlText({ x: LAYOUT.textRight, y: detailTop + i * 25, text: line, size: 18, face: 'body', fill: '#4E4759' }),
+      )
+      .join('');
+
+    // سمت چپ کارت: شمارهٔ شبح‌وار (بدون متن؛ پس هرگز سرریز نمی‌کند) + حلقهٔ رنگ
+    const ghost = toFa(index + 1);
+    const ghostSvg = `
+        <rect x="${LAYOUT.chipLeft}" y="${y + 44}" width="84" height="72" rx="22" fill="${color}" opacity="0.1"/>
+        <rect x="${LAYOUT.chipLeft}" y="${y + 44}" width="84" height="72" rx="22" fill="none" stroke="${color}" stroke-width="2" opacity="0.25"/>
+        <text x="${LAYOUT.chipLeft + 42}" y="${y + 94}" text-anchor="middle" font-family="${FONT_STACK.title}" font-size="36" fill="${color}">${xml(ghost)}</text>
+        <rect x="${LAYOUT.chipLeft + 18}" y="${y + 128}" width="48" height="3" rx="1.5" fill="${color}" opacity="0.45"/>`;
+
     return `
-      <rect x="58" y="${y + 7}" width="784" height="142" rx="22" fill="#FFFFFF" stroke="#E8E1D8" stroke-width="2"/>
-      <rect x="822" y="${y + 26}" width="9" height="104" rx="4.5" fill="${color}"/>
-      <circle cx="785" cy="${y + 78}" r="28" fill="${color}"/>
-      <text x="785" y="${y + 87}" text-anchor="middle" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="23" font-weight="700" fill="#FFFFFF">${xml(toFa(index + 1))}</text>
-      <circle cx="125" cy="${y + 78}" r="31" fill="${color}" opacity="0.12"/>
-      <text x="125" y="${y + 83}" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="${marker.length > 5 ? 10 : 12}" font-weight="700" fill="${color}">${xml(marker)}</text>
-      ${titleText}
-      ${detail}`;
+      <g>
+        <rect x="${LAYOUT.cardLeft + 2}" y="${y + 12}" width="${LAYOUT.cardRight - LAYOUT.cardLeft}" height="140" rx="26" fill="#000" opacity="0.035"/>
+        <rect x="${LAYOUT.cardLeft}" y="${y + 8}" width="${LAYOUT.cardRight - LAYOUT.cardLeft}" height="140" rx="26" fill="#FFFFFF" stroke="#EADFD2" stroke-width="2"/>
+        <rect x="${LAYOUT.cardRight - 8}" y="${y + 30}" width="7" height="96" rx="3.5" fill="${color}"/>
+        <rect x="${LAYOUT.cardLeft + 26}" y="${y + 8}" width="${LAYOUT.cardRight - LAYOUT.cardLeft - 52}" height="3" rx="1.5" fill="${color}" opacity="0.18"/>
+        <circle cx="${LAYOUT.railCenter}" cy="${y + 78}" r="27" fill="${color}"/>
+        <text x="${LAYOUT.railCenter}" y="${y + 87}" text-anchor="middle" font-family="${FONT_STACK.title}" font-size="22" fill="#FFFFFF">${xml(toFa(index + 1))}</text>
+        ${ghostSvg}
+        ${titleSvgItem}
+        ${detailSvg}
+      </g>`;
   }).join('\n');
-  const subtitleLines = wrapLine(data.subtitle || 'خلاصهٔ تصویری برای یادگیری و مرور', 61, 2);
-  const subtitle = subtitleLines.map((line, index) => `<text x="450" y="${subtitleLines.length > 1 ? 167 + index * 22 : 177}" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="${subtitleLines.length > 1 ? 18 : 21}" fill="#F4ECFA">${xml(line)}</text>`).join('');
-  const foot = xml((data.footer || 'خلاصهٔ تصویری • آمادهٔ مرور در کلاس').slice(0, 72));
+
+  // ---- پانویس
+  const footLines = wrapToWidth(data.footer || 'خلاصهٔ تصویری • آمادهٔ مرور در کلاس', width - 220, 16, 'body', 1);
+  const footSvg = footLines
+    .map((line) =>
+      rtlText({
+        x: width / 2,
+        y: top + items.length * rowHeight + 52,
+        text: line,
+        size: 16,
+        face: 'body',
+        fill: '#584A6B',
+        anchor: 'middle',
+      }),
+    )
+    .join('');
+
+  const railTop = top + 78;
+  const railBottom = top + (items.length - 1) * rowHeight + 78;
+
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="اینفوگرافیک ${xml(data.title)}">
-    <defs>
-      <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3F255B"/><stop offset="1" stop-color="#7552A2"/></linearGradient>
-      <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFD88B"/><stop offset="1" stop-color="#F3B95E"/></linearGradient>
-    </defs>
-    <rect width="${width}" height="${height}" fill="#F8F5F0"/>
-    <rect x="0" y="0" width="900" height="207" rx="0" fill="url(#hero)"/>
-    <circle cx="78" cy="38" r="118" fill="#FFFFFF" opacity="0.045"/>
-    <circle cx="846" cy="175" r="150" fill="#FFFFFF" opacity="0.045"/>
-    <path d="M0 196 Q220 222 450 198 T900 198 V228 H0Z" fill="#F8F5F0"/>
-    <rect x="344" y="24" width="212" height="34" rx="17" fill="#FFFFFF" opacity="0.14"/>
-    <text x="450" y="47" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="17" fill="#FFF4D8">روایت تصویری • معلم‌یار</text>
-    ${headerTitle}
-    <rect x="407" y="148" width="86" height="4" rx="2" fill="url(#gold)"/>
-    ${subtitle}
-    <line x1="785" y1="${top + 78}" x2="785" y2="${top + (data.items.length - 1) * rowHeight + 78}" stroke="#D9CCB8" stroke-width="4" stroke-dasharray="7 9"/>
-    ${rows}
-    <rect x="58" y="${top + data.items.length * rowHeight + 13}" width="784" height="52" rx="18" fill="#EFE9F5"/>
-    <text x="450" y="${top + data.items.length * rowHeight + 46}" text-anchor="middle" direction="rtl" unicode-bidi="plaintext" font-family="Vazirmatn, Tahoma, Arial, sans-serif" font-size="17" fill="#55446C">${foot}</text>
-  </svg>`;
+  <defs>
+    <linearGradient id="hero" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#33204A"/><stop offset="0.55" stop-color="#5B3E86"/><stop offset="1" stop-color="#1E6F6A"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFD88B"/><stop offset="1" stop-color="#F0A94F"/>
+    </linearGradient>
+    <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="2.2" fill="#FFFFFF" opacity="0.05"/>
+    </pattern>
+  </defs>
+  <rect width="${width}" height="${height}" fill="#F7F2EA"/>
+  <rect x="0" y="0" width="${width}" height="216" fill="url(#hero)"/>
+  <rect x="0" y="0" width="${width}" height="216" fill="url(#dots)"/>
+  <circle cx="86" cy="42" r="120" fill="#FFFFFF" opacity="0.05"/>
+  <circle cx="828" cy="188" r="150" fill="#FFFFFF" opacity="0.045"/>
+  <path d="M0 200 Q225 228 450 204 T900 204 V236 H0Z" fill="#F7F2EA"/>
+  <rect x="330" y="22" width="240" height="32" rx="16" fill="#FFFFFF" opacity="0.16"/>
+  ${rtlText({ x: width / 2, y: 44, text: 'روایت تصویری • معلم‌یار', size: 16, face: 'body', fill: '#FFEFD2', anchor: 'middle' })}
+  ${titleSvg}
+  <rect x="${width / 2 - 44}" y="150" width="88" height="4" rx="2" fill="url(#gold)"/>
+  ${subtitleSvg}
+  ${items.length > 1 ? `<line x1="${LAYOUT.railCenter}" y1="${railTop}" x2="${LAYOUT.railCenter}" y2="${railBottom}" stroke="#DDD0BE" stroke-width="4" stroke-dasharray="6 8"/>` : ''}
+  ${rows}
+  <rect x="${LAYOUT.cardLeft}" y="${top + items.length * rowHeight + 24}" width="${LAYOUT.cardRight - LAYOUT.cardLeft}" height="${footerHeight - 42}" rx="20" fill="#EFE7F6"/>
+  <circle cx="${width / 2 - 190}" cy="${top + items.length * rowHeight + 51}" r="5" fill="#7B4FB0" opacity="0.55"/>
+  ${footSvg}
+</svg>`;
 }
