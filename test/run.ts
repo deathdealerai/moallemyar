@@ -5299,6 +5299,9 @@ test('تشخیص کلاس: رقم فارسی/عربی، ی و ك عربی، و �
   assert.equal(suggestedClassName({ className: 'هفتم ۱', section: 'الف' }), 'هفتم ۱ الف');
   assert.equal(suggestedClassName({ className: 'هفتم ۱', section: '۱' }), 'هفتم ۱', 'شعبهٔ تکراری نباید تکرار شود');
   assert.equal(suggestedClassName({ section: 'الف' }), 'الف');
+  // سندی که «کلاس نهم دو» می‌نویسد باید «نهم ۲» پیشنهاد بدهد
+  assert.equal(suggestedClassName({ className: 'نهم', section: 'دو' }), 'نهم ۲', 'شمارهٔ نوشتاری با رقم فارسی');
+  assert.equal(suggestedClassName({ className: 'نهم', section: 'شعبهٔ دو' }), 'نهم ۲');
   assert.equal(suggestedClassName(null), '');
 
   const classes = [{ id: 'a', name: 'هفتم ۱' }, { id: 'b', name: 'نهم ۲' }];

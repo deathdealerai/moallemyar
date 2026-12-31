@@ -21,6 +21,8 @@ export function normalizeClassName(value: string): string {
   s = s.replace(/[۰-۹]/g, (d) => String(FA_DIGITS.indexOf(d)));
   s = s.replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d)));
   s = s.replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ۀ/g, 'ه');
+  // «پایهٔ» و «شعبهٔ» = ه + همزهٔ بالا (U+0654)
+  s = s.replace(/\u0647\u0654/g, 'ه').replace(/[\u0654\u0655]/g, '');
   s = s.replace(/[\u200c\u200d\u200e\u200f]/g, ' ');
   s = s.replace(/[_\-–—/\\|.,،؛:()]/g, ' ');
   s = s.replace(/\s+/g, ' ').trim();
@@ -41,16 +43,35 @@ export function classNameKey(value: string): string {
   return tokens(value).join(' ');
 }
 
+/** شمارهٔ نوشتاری ← رقم: سندهایی که «کلاس نهم دو» می‌نویسند */
+const NUM_WORDS: Record<string, string> = {
+  اول: '1', یک: '1', دوم: '2', دو: '2', سوم: '3', سه: '3', چهارم: '4', چهار: '4',
+  پنجم: '5', پنج: '5', ششم: '6', شش: '6', هفتم: '7', هفت: '7', هشتم: '8', هشت: '8',
+  نهم: '9', نهمین: '9', دهم: '10', ده: '10',
+};
+
+/** «دو» → «۲» فقط وقتی کل واژه شمارهٔ نوشتاری باشد */
+export function sectionToDigits(value: string): string {
+  const words = String(value || '').trim().split(/\s+/);
+  if (!words.length) return value;
+  const mapped = words.map((w) => NUM_WORDS[w] ?? w);
+  if (mapped.join(' ') === words.join(' ')) return value;
+  return mapped.join(' ');
+}
+
 /** نام پیشنهادی کلاس از سربرگ سند: «هفتم» + «۱» + «الف» (بدون تکرار) */
 export function suggestedClassName(hint: ClassHint | null | undefined): string {
   const base = String(hint?.className || '').trim();
-  const sec = String(hint?.section || '').trim();
+  // برچسب‌های «شعبه/کلاس» و همزهٔ پایه حذف، بعد شمارهٔ نوشتاری به رقم تبدیل می‌شود
+  const sec = sectionToDigits(tokens(String(hint?.section || '')).join(' '));
   if (!base && !sec) return '';
   if (!sec) return base;
   if (!base) return sec;
   const baseTokens = new Set(tokens(base));
   const secTokens = tokens(sec).filter((t) => !baseTokens.has(t));
-  return secTokens.length ? `${base} ${secTokens.join(' ')}` : base;
+  const name = secTokens.length ? `${base} ${secTokens.join(' ')}` : base;
+  // نمایش با رقم فارسی، مثل بقیهٔ نام کلاس‌های برنامه
+  return name.replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 }
 
 export type ClassMatch =
