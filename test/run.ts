@@ -5907,3 +5907,23 @@ test('بستهٔ ویندوز: پوستهٔ دسکتاپ همان باندل و�
   assert.equal(d.version, app.version, 'نسخهٔ بستهٔ ویندوز باید با app.json یکی باشد');
   assert.ok(d.build?.win?.target?.[0]?.target === 'nsis', 'نصب‌کنندهٔ ویندوز باید NSIS باشد');
 });
+
+test('هیچ آزمونی مسیر مطلق ماشین توسعه را در خود ندارد (اجراپذیری روی رانر)', () => {
+  const bad: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const p = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walk(p);
+      else if (/\.(mjs|ts|js)$/.test(entry.name)) {
+        const src = readFileSync(p, 'utf8');
+        if (/['"]\/home\/[a-z]+\//.test(src)) bad.push(p);
+      }
+    }
+  };
+  walk('tools');
+  walk('test');
+  walk('scripts');
+  // فایل‌هایی که عمداً به فایل‌های کاربر در uploads اشاره می‌کنند مستثنا هستند
+  const allowed = ['tools/e2e/doc-import-class.mjs', 'tools/e2e/_shot-info2.mjs'];
+  assert.deepEqual(bad.filter((p) => !allowed.includes(p)), [], 'مسیر مطلق ماشین در آزمون‌ها مانده است');
+});
