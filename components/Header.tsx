@@ -39,7 +39,7 @@ export function Header({ title, subtitle, onBack, right, help, hideSearch, helpL
               hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel="بازگشت"
-              style={{ width: 40, height: 40, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.20)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' }}
+              style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.20)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)' }}
             >
               <Ionicons name="chevron-forward" size={22} color="#fff" />
             </Pressable>

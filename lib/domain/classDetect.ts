@@ -26,7 +26,78 @@ export function normalizeClassName(value: string): string {
   s = s.replace(/[\u200c\u200d\u200e\u200f]/g, ' ');
   s = s.replace(/[_\-–—/\\|.,،؛:()]/g, ' ');
   s = s.replace(/\s+/g, ' ').trim();
-  return s;
+  // ترمیم واژهٔ پایهٔ خراب («متغه» → «هفتم») — فقط برای واژه‌های پایه، نه نام افراد
+  return repairClassName(s);
+}
+
+/**
+ * ترمیم واژهٔ پایهٔ خراب‌شده در سند (کار ۶۰)
+ *
+ * کاربرگ‌های واقعی دبیر با فونت قدیمی/دوطبقه ذخیره می‌شوند و مدل بینایی هم
+ * گاهی حرف هم‌شکل را عوض می‌کند: «هفتم» → «متغه» (حرف‌های جابه‌جا + غ/ف).
+ * نتیجه این بود که به کاربر «کلاس متغه دو» پیشنهاد می‌شد.
+ *
+ * قاعده: اگر واژه خودش پایهٔ درست بود، دست نزن. وگرنه سه گونه را می‌آزماییم:
+ *  ۱) اصل، ۲) برعکس، ۳) برعکس با حرف‌های هم‌شکل اصلاح‌شده
+ * و فقط وقتی می‌پذیریم که با یک واژهٔ پایه فاصلهٔ حداکثر یک حرف داشته باشد.
+ * عمداً محافظه‌کار است: نام دانش‌آموز هرگز از این مسیر عبور نمی‌کند.
+ */
+const GRADE_WORDS = ['اول', 'دوم', 'سوم', 'چهارم', 'پنجم', 'ششم', 'هفتم', 'هشتم', 'نهم', 'دهم', 'یازدهم', 'دوازدهم'];
+
+/** حرف‌های هم‌شکلی که در فونت‌های قدیمی فارسی جابه‌جا خوانده می‌شوند */
+const CONFUSABLE: Record<string, string> = {
+  'غ': 'ف', 'ق': 'ف', 'گ': 'ک', 'ة': 'ه', 'ح': 'ه', 'س': 'ش', 'ص': 'س',
+  'ط': 'ت', 'ظ': 'ز', 'ذ': 'ز', 'ض': 'ز', 'ي': 'ی', 'ك': 'ک', 'آ': 'ا', 'أ': 'ا', 'إ': 'ا',
+};
+
+function fixConfusable(word: string): string {
+  return [...word].map((ch) => CONFUSABLE[ch] ?? ch).join('');
+}
+
+function editDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 1) return 9;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i += 1) {
+    const cur = [i];
+    for (let j = 1; j <= n; j += 1) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+
+/** واژهٔ پایهٔ ترمیم‌شده یا همان ورودی اگر مطمئن نبودیم */
+export function repairGradeWord(raw: string): string {
+  const word = String(raw || '');
+  if (!word || GRADE_WORDS.includes(word)) return word;
+  const rev = [...word].reverse().join('');
+  const variants = [word, rev, fixConfusable(word), fixConfusable(rev)];
+  let best = '';
+  let bestD = 9;
+  for (const v of variants) {
+    for (const g of GRADE_WORDS) {
+      if (g.length !== v.length) continue;
+      const d = editDistance(v, g);
+      if (d < bestD) {
+        bestD = d;
+        best = g;
+      }
+    }
+  }
+  return bestD <= 1 ? best : word;
+}
+
+/** کل نام کلاس را واژه‌به‌واژه ترمیم می‌کند («متغه دو» → «هفتم دو») */
+export function repairClassName(value: string): string {
+  return String(value || '')
+    .split(' ')
+    .map((w) => repairGradeWord(w))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /** واژه‌های زائد که در نام کلاس معنایی ندارند */
@@ -61,17 +132,25 @@ export function sectionToDigits(value: string): string {
 
 /** نام پیشنهادی کلاس از سربرگ سند: «هفتم» + «۱» + «الف» (بدون تکرار) */
 export function suggestedClassName(hint: ClassHint | null | undefined): string {
-  const base = String(hint?.className || '').trim();
+  const toFa = (v: string) => v.replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+  // ۱) واژهٔ پایهٔ خراب ترمیم می‌شود («متغه» → «هفتم»)
+  // ۲) شمارهٔ نوشتاری داخل خود نام به رقم می‌آید («نهم دو» → «نهم ۲»)
+  //    ولی واژهٔ پایهٔ شماره‌ای («هفتم» = ۷) هرگز به رقم تبدیل نمی‌شود.
+  const base = repairClassName(String(hint?.className || '').trim())
+    .split(/\s+/)
+    .map((w) => (NUM_WORDS[w] && !GRADE_WORDS.includes(w) ? NUM_WORDS[w] : w))
+    .join(' ')
+    .trim();
   // برچسب‌های «شعبه/کلاس» و همزهٔ پایه حذف، بعد شمارهٔ نوشتاری به رقم تبدیل می‌شود
   const sec = sectionToDigits(tokens(String(hint?.section || '')).join(' '));
   if (!base && !sec) return '';
-  if (!sec) return base;
-  if (!base) return sec;
+  if (!sec) return toFa(base);
+  if (!base) return toFa(sec);
   const baseTokens = new Set(tokens(base));
   const secTokens = tokens(sec).filter((t) => !baseTokens.has(t));
   const name = secTokens.length ? `${base} ${secTokens.join(' ')}` : base;
   // نمایش با رقم فارسی، مثل بقیهٔ نام کلاس‌های برنامه
-  return name.replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+  return toFa(name);
 }
 
 export type ClassMatch =

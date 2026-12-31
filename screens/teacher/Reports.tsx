@@ -199,8 +199,8 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
 
             <View style={{ marginTop: 16, gap: 8 }}>
               <Button label="کپی گزارش متنی" icon="copy-outline" onPress={async () => flash((await copyText(buildText())) ? 'گزارش کپی شد.' : 'کپی ممکن نشد.')} />
-              <Button label={exportBusy ? 'در حال ساخت گزارش…' : 'خروجی PDF چاپی'} icon="document-outline" variant="soft" disabled={exportBusy} onPress={exportPdf} />
-              <Button label={exportBusy ? 'در حال ساخت گزارش…' : 'خروجی Excel'} icon="grid-outline" variant="soft" disabled={exportBusy} onPress={exportXlsx} />
+              <Button label="خروجی PDF چاپی" loading={exportBusy} loadingLabel="در حال ساخت گزارش…" icon="document-outline" variant="soft" onPress={exportPdf} />
+              <Button label="خروجی Excel" loading={exportBusy} loadingLabel="در حال ساخت گزارش…" icon="grid-outline" variant="soft" onPress={exportXlsx} />
               <Button label="اشتراک‌گذاری گزارش" icon="share-social-outline" variant="soft" onPress={async () => {
                 const r = await shareText('گزارش عملکرد معلم', buildText());
                 flash(r === 'copied' ? 'متن گزارش کپی شد.' : r === 'shared' ? 'آمادهٔ اشتراک‌گذاری شد.' : 'اشتراک ممکن نشد.');

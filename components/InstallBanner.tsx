@@ -114,7 +114,7 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
                 : 'در منوی مرورگر ← «افزودن به صفحهٔ اصلی». بعد از آن آفلاین هم باز می‌شود.'}
             </T>
           </View>
-          <PressableScale onPress={dismiss} haptic={null} scaleTo={0.9} accessibilityRole="button" accessibilityLabel="بستن">
+          <PressableScale onPress={dismiss} haptic={null} scaleTo={0.9} accessibilityRole="button" accessibilityLabel="بستن" style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 30, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
               <Ionicons name="close" size={16} color={theme.muted} />
             </View>
@@ -123,7 +123,7 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
 
         <PressableScale onPress={install} style={{ marginTop: 8 }} scaleTo={0.975} haptic="medium">
           {/* پیش‌تر سفید روی primaryDeep در تم تیره ۳٫۳:۱ می‌شد (نقض AA)؛ حالا جوهر روی همان سطح محاسبه می‌شود */}
-          <Row gap={6} style={{ alignItems: 'center', justifyContent: 'center', backgroundColor: installBg, borderRadius: 16, paddingVertical: 12 }}>
+          <Row gap={6} style={{ alignItems: 'center', justifyContent: 'center', backgroundColor: installBg, borderRadius: 16, paddingVertical: 12, minHeight: 44 }}>
             <Ionicons name={iosHint && !hasPrompt ? 'information-circle-outline' : 'download-outline'} size={16} color={installInk} />
             <T size={12.5} weight="800" color={installInk}>{iosHint && !hasPrompt ? 'راهنمای نصب' : 'نصب روی دستگاه'}</T>
           </Row>

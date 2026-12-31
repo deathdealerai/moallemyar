@@ -84,7 +84,7 @@ export function SectionHeader({ title, subtitle, actionLabel, onAction, icon, st
             accessibilityRole="button"
             accessibilityLabel={actionLabel}
             accessibilityState={{ disabled: !onAction }}
-            style={({ pressed }) => ({ minHeight: 36, justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 8, borderRadius: 12, opacity: pressed ? 0.72 : 1 })}
+            style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 8, borderRadius: 12, opacity: pressed ? 0.72 : 1 })}
           >
             <Row gap={2}>
               <T size={12} weight="700" color={theme.primary}>{actionLabel}</T>

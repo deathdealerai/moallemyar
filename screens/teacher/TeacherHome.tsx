@@ -478,7 +478,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
                 <T size={12.5} color={theme.text} style={{ marginTop: 4, lineHeight: 21 }}>{preparationPrompt}</T>
               </View>
             </Row>
-            <Pressable onPress={() => goTab(3)} style={{ marginTop: 8, alignSelf: 'flex-start', flexDirection: 'row-reverse', alignItems: 'center', gap: 4 }}>
+            <Pressable onPress={() => goTab(3)} accessibilityRole="button" style={{ marginTop: 8, alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row-reverse', alignItems: 'center', gap: 4 }}>
               <T size={11.5} weight="800" color={theme.primary}>ساخت طرح درس، سؤال و کاربرگ</T>
               <Ionicons name="chevron-back" size={13} color={theme.primary} />
             </Pressable>
@@ -495,7 +495,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
               <T size={12.5} color={theme.text} style={{ marginTop: 4, lineHeight: 21 }}>{dailyNudge}</T>
             </View>
           </Row>
-          <Pressable onPress={() => goTab(3)} style={{ marginTop: 8, alignSelf: 'flex-start', flexDirection: 'row-reverse', alignItems: 'center', gap: 4 }}>
+          <Pressable onPress={() => goTab(3)} accessibilityRole="button" style={{ marginTop: 8, alignSelf: 'flex-start', minHeight: 44, flexDirection: 'row-reverse', alignItems: 'center', gap: 4 }}>
             <T size={11.5} weight="800" color={theme.primary}>برای کلاس ایده بگیر</T>
             <Ionicons name="chevron-back" size={13} color={theme.primary} />
           </Pressable>

@@ -5927,3 +5927,112 @@ test('هیچ آزمونی مسیر مطلق ماشین توسعه را در خو
   const allowed = ['tools/e2e/doc-import-class.mjs', 'tools/e2e/_shot-info2.mjs'];
   assert.deepEqual(bad.filter((p) => !allowed.includes(p)), [], 'مسیر مطلق ماشین در آزمون‌ها مانده است');
 });
+
+// ───────────────────────── کار ۶۰: خوانش شش کاربرگ واقعی دبیر ─────────────────────────
+// شاهد: شش سند PDF کاربر (uploads/7a..9b) از مسیر «ورود از سند» خوانده شده و
+// خروجی CSV همان اجرا در test/fixtures/doc-import نگه داشته شده است. این آزمون
+// بی‌شبکه اجرا می‌شود و جلوی برگشت ایرادهای «نام برعکس» و «کلاس متغه» را می‌گیرد.
+test('شش کاربرگ دبیر: تعداد دانش‌آموز، نام‌ها و نام کلاس درست خوانده می‌شود', async () => {
+  const { suggestedClassName } = await import('../lib/domain/classDetect');
+  const manifest = JSON.parse(readFileSync('test/fixtures/doc-import/expected.json', 'utf8'));
+  const broken = /(^|\s)(اض|د م ح م|هک|یلم|يملا|يفيصوت|نوخا)(\s|$)/;
+  for (const [file, exp] of Object.entries<any>(manifest.files)) {
+    const csv = readFileSync(`test/fixtures/doc-import/${file}.csv`, 'utf8');
+    const rows = csv.trim().split(/\r?\n/).slice(1).map((l) => l.split(',').map((c) => c.trim()));
+    assert.equal(rows.length, exp.rows, `${file}: تعداد دانش‌آموز باید ${exp.rows} باشد`);
+    for (const r of rows) {
+      const name = `${r[0]} ${r[1]}`.trim();
+      assert.ok(r[0] && r[1], `${file}: ردیف بی‌نام: ${JSON.stringify(r)}`);
+      assert.ok(!broken.test(name), `${file}: نام خراب/برعکس: «${name}»`);
+      // کد دانش‌آموزی (اگر هست) باید رقم و ۶ تا ۱۲ رقم باشد؛ کد ملی هرگز نباید جایش را بگیرد
+      const scode = /^\d+$/.test(r[3] || '') ? r[3] : '';
+      if (r[3]) assert.ok(scode.length >= 6 && scode.length <= 12, `${file}: کد دانش‌آموزی نامعتبر «${r[3]}»`);
+      if (r[4]) assert.equal((r[4] || '').replace(/\D/g, '').length, 10, `${file}: کد ملی باید ۱۰ رقمی باشد`);
+    }
+    const names = rows.map((r) => `${r[0]} ${r[1]}`);
+    for (const want of manifest.firstStudents[file]) {
+      assert.ok(names.includes(want), `${file}: «${want}» باید در فهرست باشد`);
+    }
+    assert.equal(
+      suggestedClassName(exp.classHint),
+      exp.expectClass,
+      `${file}: نام کلاس پیشنهادی باید «${exp.expectClass}» باشد (سربرگ: ${JSON.stringify(exp.classHint)})`,
+    );
+  }
+});
+
+test('ترمیم واژهٔ پایهٔ خراب: «متغه» → «هفتم» و نام افراد دست‌نخورده', async () => {
+  const { repairGradeWord, repairClassName, normalizeClassName } = await import('../lib/domain/classDetect');
+  assert.equal(repairGradeWord('متغه'), 'هفتم');
+  assert.equal(repairGradeWord('هغتم'), 'هفتم');
+  assert.equal(repairGradeWord('متفه'), 'هفتم');
+  assert.equal(repairGradeWord('هشتم'), 'هشتم', 'واژهٔ درست نباید تغییر کند');
+  assert.equal(repairGradeWord('کریمی'), 'کریمی', 'فامیل نباید «ترمیم» شود');
+  assert.equal(repairGradeWord('اسعدی'), 'اسعدی');
+  assert.equal(repairClassName('متغه دو'), 'هفتم دو');
+  assert.equal(normalizeClassName('کلاس هفتم-۱ الف'), 'کلاس هفتم 1 الف');
+});
+
+// ───────────────────────── کار ۶۰: مناسبت‌ها و تعطیلات قمری ─────────────────────────
+test('مناسبت رسمی از منبع رسمی خوانده می‌شود: نوروز، فطر، عاشورا، غدیر', async () => {
+  const { occasionsOn, isHoliday, hasOfficialCalendar } = await import('../lib/calendar/occasions');
+  assert.equal(hasOfficialCalendar(1405), true, 'تقویم رسمی ۱۴۰۵ باید در برنامه باشد');
+  assert.equal(hasOfficialCalendar(1404), true, 'تقویم رسمی ۱۴۰۴ باید در برنامه باشد');
+
+  const nowruz = occasionsOn(1405, 1, 1);
+  assert.ok(nowruz.some((o) => o.holiday), 'نوروز باید تعطیل رسمی باشد');
+  assert.equal(nowruz.filter((o) => o.title.includes('نوروز')).length, 1, 'نوروز نباید چندبار تکرار شود');
+
+  // عید فطر ۱۴۰۵ روی ۱ فروردین بود و عاشورا روی ۴ تیر
+  const fitr = occasionsOn(1405, 1, 1).find((o) => o.title.includes('فطر'));
+  assert.ok(fitr && fitr.holiday && fitr.lunar, 'عید فطر باید تعطیل رسمی قمری باشد');
+  const ashura = occasionsOn(1405, 4, 4);
+  assert.ok(ashura.some((o) => o.title.includes('عاشورا') && o.holiday), 'عاشورا باید تعطیل رسمی باشد');
+  assert.equal(isHoliday(1405, 4, 4), true);
+  const ghadir = occasionsOn(1405, 3, 14);
+  assert.ok(ghadir.some((o) => o.title.includes('غدیر')), 'عید غدیر باید باشد');
+  // روز غیرتعطیل
+  assert.equal(isHoliday(1405, 2, 12), false, 'روز معلم تعطیل رسمی نیست');
+  assert.ok(occasionsOn(1405, 2, 12).some((o) => o.title.includes('معلم')), 'روز معلم باید به‌عنوان مناسبت باشد');
+});
+
+test('سال بدون تقویم رسمی: مناسبت قمری پیش‌بینی می‌شود و تعطیل اعلام نمی‌شود', async () => {
+  const { occasionsOn, hasOfficialCalendar } = await import('../lib/calendar/occasions');
+  const { lunarOccasionsOfYear } = await import('../lib/calendar/lunar');
+  assert.equal(hasOfficialCalendar(1412), false, 'برای سال‌های آیندهٔ دور تقویم رسمی نداریم');
+  const list = lunarOccasionsOfYear(1412);
+  assert.ok(list.length >= 15, `مناسبت قمری سال ۱۴۱۲ باید پیدا شود (${list.length})`);
+  const sample = list.find((x) => x.title.includes('فطر'))!;
+  assert.ok(sample, 'عید فطر باید در فهرست پیش‌بینی باشد');
+  const day = occasionsOn(1412, sample.jm, sample.jd);
+  assert.ok(day.some((o) => o.lunar && o.predicted), 'مناسبت باید «قمری و پیش‌بینی‌شده» علامت بخورد');
+  assert.equal(day.every((o) => !o.holiday), true, 'هیچ روزی نباید بر پایهٔ پیش‌بینی تعطیل اعلام شود');
+});
+
+test('دادهٔ مناسبت‌ها پاک است: بدون عنوان زائد، بدون تکرار، تاریخ هجری خوانا', async () => {
+  const { OFFICIAL_OCCASIONS } = await import('../lib/calendar/officialOccasions');
+  const { hijriLabel, upcomingOccasions } = await import('../lib/calendar/occasions');
+  const bad: string[] = [];
+  let total = 0;
+  for (const [, days] of Object.entries(OFFICIAL_OCCASIONS)) {
+    for (const [, list] of Object.entries(days)) {
+      const titles = new Set<string>();
+      for (const o of list) {
+        total += 1;
+        if (!o.title || /^\[.*\]$/.test(o.title) || o.title === 'جمعه') bad.push(o.title);
+        if (titles.has(o.title)) bad.push('تکراری: ' + o.title);
+        titles.add(o.title);
+      }
+    }
+  }
+  assert.ok(total > 100, `دادهٔ رسمی باید حداقل ۱۰۰ مناسبت داشته باشد (${total})`);
+  assert.deepEqual(bad.slice(0, 5), [], 'عنوان زائد/تکراری در دادهٔ رسمی');
+
+  const label = hijriLabel(1405, 9, 23);
+  assert.ok(/[۰-۹]/.test(label) && /(محرم|صفر|ربیع|جمادی|رجب|شعبان|رمضان|شوال|ذی)/.test(label), `تاریخ هجری خوانا نبود: ${label}`);
+
+  const up = upcomingOccasions(1405, 9, 23, 30);
+  assert.ok(up.length >= 5, 'در ۳۰ روز آینده باید مناسبت باشد');
+  const keys = up.map((u) => u.jm * 100 + u.jd);
+  assert.deepEqual([...keys].sort((a, b) => a - b), keys, 'مناسبت‌های پیش رو باید به ترتیب تاریخ باشند');
+});

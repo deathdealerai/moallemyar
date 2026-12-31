@@ -2,7 +2,7 @@ import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { View, ScrollView, Pressable, Platform, Linking, FlatList, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../lib/icons';
-import { primaryActionColor, inkOn, type Theme } from '../lib/theme';
+import { primaryActionColor, inkOn, R, type Theme } from '../lib/theme';
 import { useTourTarget } from '../components/tour/registry';
 import { Header } from '../components/Header';
 import { T, Card, Row, Button, Sheet, useTheme, useLayout, SelectRow } from '../components/ui';
@@ -179,7 +179,7 @@ export function Attendance({ embedded = false, onBack }: { embedded?: boolean; o
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {!embedded && <Header onBack={onBack} title="حضور و غیاب" subtitle="ثبت روزانه حضور دانش‌آموزان" right={<Pressable onPress={openVoice} hitSlop={10} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="mic" size={22} color="#fff" /></Pressable>} />}
+      {!embedded && <Header onBack={onBack} title="حضور و غیاب" subtitle="ثبت روزانه حضور دانش‌آموزان" right={<Pressable onPress={openVoice} hitSlop={10} accessibilityRole="button" accessibilityLabel="ثبت با صدا" style={{ width: 44, height: 44, borderRadius: R.pill, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="mic" size={22} color="#fff" /></Pressable>} />}
       {/* فهرست دانش‌آموزان با FlatList — نسخهٔ ۱٫۰٫۱۰:
           قبلاً همهٔ ردیف‌ها یک‌جا رندر می‌شدند و در کلاس‌های پرجمعیت کند می‌شد */}
       <FlatList

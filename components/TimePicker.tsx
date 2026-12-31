@@ -121,8 +121,11 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
         <Pressable style={{ backgroundColor: theme.bg, borderRadius: 24, overflow: 'hidden', width: '100%', maxWidth: 380, alignSelf: 'center' }} onPress={() => {}}>
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
             <T weight="800" size={15}>{title}</T>
-            <Pressable onPress={onClose} hitSlop={12} style={{ width: 30, height: 30, borderRadius: 12, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="بستن انتخاب ساعت" style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <View style={{ width: 30, height: 30, borderRadius: 12, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="close" size={17} color={theme.subtext} />
+                  </View>
             </Pressable>
           </View>
 

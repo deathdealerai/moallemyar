@@ -3,6 +3,7 @@ import { Animated, Easing, Platform, Pressable, View, ViewStyle, StyleProp, Text
 import Svg, { Circle } from 'react-native-svg';
 import { toFa } from '../lib/persian';
 import { T, useTheme } from './ui';
+import { useReducedMotion, motionDuration } from '../lib/motionSense';
 
 const IS_WEB = Platform.OS === 'web';
 const NATIVE_DRIVER = !IS_WEB;
@@ -59,11 +60,17 @@ type PressProps = {
 };
 
 export function PressableScale({ children, onPress, style, haptic = 'light', scaleTo = 0.965, disabled, accessibilityLabel, accessibilityRole = 'button', innerRef }: PressProps) {
+  const reduced = useReducedMotion();
   const scale = useRef(new Animated.Value(1)).current;
   const haptics = useHaptics();
 
-  const to = (v: number) =>
+  const to = (v: number) => {
+    if (reduced) {
+      scale.setValue(1); // کاهش حرکت: هیچ فنری اجرا نمی‌شود، بازخورد فوری
+      return;
+    }
     Animated.spring(scale, { toValue: v, useNativeDriver: NATIVE_DRIVER, speed: 40, bounciness: 6 }).start();
+  };
 
   return (
     <Pressable
@@ -86,11 +93,17 @@ export function PressableScale({ children, onPress, style, haptic = 'light', sca
 
 // ---------------------------------------------------------------- screen transition
 export function FadeSlide({ trigger, children, style, offset = 12 }: { trigger: string | number; children: React.ReactNode; style?: StyleProp<ViewStyle>; offset?: number }) {
+  const reduced = useReducedMotion();
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    const duration = motionDuration(240, reduced);
+    if (!duration) {
+      v.setValue(1); // گذر فوری
+      return;
+    }
     v.setValue(0);
-    Animated.timing(v, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE_DRIVER }).start();
-  }, [trigger, v]);
+    Animated.timing(v, { toValue: 1, duration, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE_DRIVER }).start();
+  }, [trigger, v, reduced]);
   return (
     <Animated.View
       style={[
@@ -109,17 +122,24 @@ export function FadeSlide({ trigger, children, style, offset = 12 }: { trigger: 
 
 // ---------------------------------------------------------------- stagger entrance
 export function Stagger({ children, style, index = 0, step = 45, offset = 16 }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; index?: number; step?: number; offset?: number }) {
+  const reduced = useReducedMotion();
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    const duration = motionDuration(380, reduced);
+    const delay = motionDuration(Math.min(index * step, 420), reduced);
+    if (!duration) {
+      v.setValue(1);
+      return;
+    }
     v.setValue(0);
     Animated.timing(v, {
       toValue: 1,
-      duration: 380,
-      delay: Math.min(index * step, 420),
+      duration,
+      delay,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: NATIVE_DRIVER,
     }).start();
-  }, [index, step, v]);
+  }, [index, step, v, reduced]);
   return (
     <Animated.View
       style={[

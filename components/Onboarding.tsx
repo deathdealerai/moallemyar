@@ -170,9 +170,12 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
                 <T size={15} weight="800" numberOfLines={2}>{step.title}</T>
                 <T size={10.5} color={theme.muted} style={{ marginTop: 4 }}>{label ? `${label} · ` : ''}گام {toFa(i + 1)} از {toFa(STEPS.length)}</T>
               </View>
-              <Pressable onPress={() => finish({ permanent: false, finished: false })} hitSlop={10} accessibilityRole="button" accessibilityLabel="بستن پنجرهٔ آموزش" style={{ width: 30, height: 30, borderRadius: 12, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={() => finish({ permanent: false, finished: false })} hitSlop={10} accessibilityRole="button" accessibilityLabel="بستن پنجرهٔ آموزش" style={{ width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <View style={{ width: 30, height: 30, borderRadius: 12, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="close" size={17} color={theme.subtext} />
-              </Pressable>
+                    </View>
+            </Pressable>
             </View>
 
             {/* نوار پیشرفت */}

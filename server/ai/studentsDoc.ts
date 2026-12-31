@@ -12,6 +12,7 @@
 import { askTeacherAI, GEMINI_BASE, GEMINI_MODEL_PREFERENCE } from '../../lib/teacher/aiRemote';
 import { remoteErrorFa, type RemoteErr } from '../../lib/teacher/aiErrors';
 import { looksLikeHeaderCell, rowsToStudents } from '../../lib/smartParse';
+import { repairClassName } from '../../lib/domain/classDetect';
 import { platformKeys } from './keys';
 import { hasJunkGlyphs } from './garbled';
 
@@ -66,13 +67,15 @@ export type StudentsDocMeta = { className?: string; section?: string };
 function cleanMetaPart(value: string): string {
   // فقط برچسب («کلاس:»، «شعبه:») برداشته می‌شود؛ خودِ نام دست‌نخورده می‌ماند
   // تا «پایهٔ نهم ب» به «نهم ب» تبدیل نشود.
-  return String(value || '')
+  return repairClassName(
+    String(value || '')
     .replace(/^\s*(کلاس|شعبه)\s*[:：]\s*/, '')
     .replace(/^\s*(کلاس|شعبه)\s+/, '')
     .replace(/^[-—–]+$/, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 60);
+    .slice(0, 60),
+  );
 }
 
 /**

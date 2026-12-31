@@ -58,3 +58,12 @@ build-out/
 # زبالهٔ پایتون (ابزارهای آزمون)
 __pycache__/
 market/evidence/import-59/assets/
+
+# خروجی‌های تولیدشده (با build دوباره ساخته می‌شوند — کار ۶۲: پاک‌سازی ورک‌اسپیس)
+test-artifacts/
+test-results/
+playwright-report/
+.expo/
+dist/
+desktop/web/
+build-out/*.apk

@@ -4,7 +4,7 @@
  * © ۱۴۰۵ — کلیه حقوق محفوظ است.
  */
 import React from 'react';
-import { View, Pressable, TextInput, ScrollView, Modal, StyleSheet, Animated, Platform, ViewStyle, StyleProp } from 'react-native';
+import { View, Pressable, TextInput, ScrollView, Modal, StyleSheet, Animated, Platform, ViewStyle, StyleProp, ActivityIndicator } from 'react-native';
 import { Ionicons } from '../../lib/icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { R, primaryGradient, contrastSafeColor } from '../../lib/theme';
@@ -33,7 +33,27 @@ export function SearchField({ value, onChangeText, placeholder = 'جستجو…'
   );
 }
 
-export function Button({ label, onPress, icon, variant = 'primary', style, disabled }: { label: string; onPress: () => void; icon?: any; variant?: 'primary' | 'ghost' | 'danger' | 'soft'; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
+export function Button({
+  label,
+  onPress,
+  icon,
+  variant = 'primary',
+  style,
+  disabled,
+  loading,
+  loadingLabel,
+}: {
+  label: string;
+  onPress: () => void;
+  icon?: any;
+  variant?: 'primary' | 'ghost' | 'danger' | 'soft';
+  style?: StyleProp<ViewStyle>;
+  disabled?: boolean;
+  /** حالت در حال انجام کار: دکمه غیرفعال + اسپینر (Design System: حالت Loading) */
+  loading?: boolean;
+  /** متن جایگزین در حالت بارگذاری («در حال ساخت گزارش…») */
+  loadingLabel?: string;
+}) {
   const theme = useTheme();
   const scale = React.useRef(new Animated.Value(1)).current;
   const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: Platform.OS !== 'web', speed: 40, bounciness: 5 }).start();
@@ -44,24 +64,30 @@ export function Button({ label, onPress, icon, variant = 'primary', style, disab
     ghost: { fg: theme.primary, bg: 'transparent', border: theme.border },
   };
   const c = map[variant];
+  const busy = !!loading;
+  const shownLabel = busy && loadingLabel ? loadingLabel : label;
   const content = (
     <Row gap={8} style={{ alignItems: 'center', justifyContent: 'center' }}>
-      {icon && <Ionicons name={icon} size={18} color={c.fg} />}
-      <T weight="700" color={c.fg} size={15}>{label}</T>
+      {busy ? (
+        <ActivityIndicator size="small" color={c.fg} />
+      ) : (
+        icon && <Ionicons name={icon} size={18} color={c.fg} />
+      )}
+      <T weight="700" color={c.fg} size={15}>{shownLabel}</T>
     </Row>
   );
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
+      accessibilityState={{ disabled: !!disabled || busy, busy }}
+      accessibilityLabel={shownLabel}
+      disabled={disabled || busy}
       onPressIn={() => to(0.97)}
       onPressOut={() => to(1)}
       onPress={onPress}
       style={style}
     >
-      <Animated.View style={{ transform: [{ scale }], opacity: disabled ? 0.5 : 1 }}>
+      <Animated.View style={{ transform: [{ scale }], opacity: disabled ? 0.5 : busy ? 0.85 : 1 }}>
         {variant === 'primary' ? (
           <LinearGradient
             colors={primaryGradient(theme)}

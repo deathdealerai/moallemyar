@@ -12,34 +12,11 @@ import { syncAlarms, alarmsSupported } from '../lib/alarms';
 import { schoolDaySummary } from '../lib/domain/attendance';
 import { useUndo } from '../components/kit/snackbar';
 import { ConfirmDeleteSheet, HoldToDeleteHint, LONG_PRESS_MS, useDeleteFlow } from '../components/kit/longPress';
-import { inkOn } from '../lib/theme';
-
-const HOLIDAYS: Record<string, string> = {
-  '01-01': 'عید نوروز', '01-02': 'عید نوروز', '01-03': 'عید نوروز', '01-04': 'عید نوروز',
-  '01-12': 'روز جمهوری اسلامی', '01-13': 'روز طبیعت', '03-14': 'رحلت امام خمینی', '03-15': 'قیام ۱۵ خرداد',
-  '11-22': 'پیروزی انقلاب', '12-29': 'ملی شدن نفت',
-};
-
-// مناسبت‌های رسمی و آموزشی (تقویم شمسی ثابت)
-export const OCCASIONS: Record<string, string> = {
-  '01-01': 'آغاز سال نو', '01-12': 'روز جمهوری اسلامی ایران', '01-13': 'روز طبیعت',
-  '02-01': 'بزرگداشت سعدی', '02-10': 'روز ملی خلیج فارس', '02-12': 'روز معلم',
-  '02-25': 'بزرگداشت فردوسی', '03-14': 'رحلت امام خمینی (ره)', '03-15': 'قیام ۱۵ خرداد',
-  '06-31': 'آغاز هفته دفاع مقدس', '07-01': 'بازگشایی مدارس و آغاز سال تحصیلی',
-  '07-05': 'روز بزرگداشت حافظ', '07-08': 'بزرگداشت مولوی', '07-13': 'روز نیروی انتظامی',
-  '07-14': 'روز دامپزشکی', '07-20': 'بزرگداشت حافظ', '07-24': 'روز ملی پارالمپیک',
-  '08-08': 'روز نوجوان و بسیج دانش‌آموزی', '08-13': 'روز دانش‌آموز', '08-14': 'روز فرهنگ عمومی',
-  '08-24': 'روز کتاب و کتابخوانی', '08-26': 'روز کیفیت',
-  '09-05': 'روز بسیج مستضعفان', '09-07': 'روز نیروی دریایی', '09-13': 'روز بیمه',
-  '09-16': 'روز دانشجو', '09-20': 'روز جهانی معلولان', '09-25': 'هفته پژوهش و روز پژوهش',
-  '09-26': 'روز حمل‌ونقل و رانندگی', '09-30': 'شب یلدا (شب چله)',
-  '10-05': 'روز ایمنی در برابر زلزله', '10-09': 'روز بصیرت و میثاق امت با ولایت',
-  '10-13': 'روز جهانی زبان مادری', '10-19': 'قیام خونین مردم قم', '10-20': 'روز صنعت پتروشیمی',
-  '11-12': 'بازگشت امام خمینی (ره) و آغاز دهه فجر', '11-19': 'روز نیروی هوایی',
-  '11-22': 'پیروزی انقلاب اسلامی', '11-29': 'روز اقتصاد مقاومتی',
-  '12-05': 'روز بزرگداشت خواجه نصیر و روز مهندس', '12-15': 'روز درختکاری',
-  '12-25': 'روز بزرگداشت پروین اعتصامی', '12-29': 'روز ملی شدن صنعت نفت',
-};
+import { inkOn, R } from '../lib/theme';
+import {
+  occasionsOn, isHoliday, hijriLabel, upcomingOccasions, hasOfficialCalendar,
+  SOLAR_HOLIDAYS as HOLIDAYS, SOLAR_OCCASIONS as OCCASIONS,
+} from '../lib/calendar/occasions';
 
 export function Calendar({ onBack }: { onBack?: () => void } = {}) {
   // اهداف راهنمای تصویری
@@ -77,8 +54,11 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
 
   const selKey = jalaliKey(view.y, view.m, selected);
   const dayEvents = data.events.filter((e) => e.dateKey === selKey);
-  const monthHoliday = (d: number) => HOLIDAYS[`${String(view.m).padStart(2, '0')}-${String(d).padStart(2, '0')}`];
-  const selHoliday = monthHoliday(selected);
+  // تعطیل رسمی از موتور مناسبت‌ها (شمسی + قمری رسمی); سال‌های بدون تقویم رسمی
+  // هرگز «تعطیل» اعلام نمی‌شوند تا کاربر گمراه نشود.
+  const selectedOccasions = useMemo(() => occasionsOn(view.y, view.m, selected), [view.y, view.m, selected]);
+  const selHoliday = selectedOccasions.find((o) => o.holiday)?.title;
+  const monthHoliday = (d: number) => (isHoliday(view.y, view.m, d) ? 'تعطیل رسمی' : undefined);
 
   const save = async () => {
     if (!form.title.trim()) {
@@ -128,19 +108,22 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
     alarm: { label: 'آلارم', icon: 'alarm', color: theme.warning },
   };
 
-  // مناسبت‌های رسمی و آموزشی ۳۰ روز آینده
+  // مناسبت‌های ۳۰ روز آینده (شمسی + قمری؛ منبع رسمی و پیش‌بینی جدا مشخص است)
   const upcoming = useMemo(() => {
-    const [gy0, gm0, gd0] = toGregorian(ty, tm, td);
-    const base = new Date(gy0, gm0 - 1, gd0);
-    const out: { key: string; jy: number; jm: number; jd: number; weekday: string; title: string; official: boolean }[] = [];
-    for (let i = 0; i < 30; i++) {
-      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
-      const [ny, nm, nd] = toJalali(d.getFullYear(), d.getMonth() + 1, d.getDate());
-      const mmdd = `${String(nm).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
-      const occ = OCCASIONS[mmdd];
-      if (occ) out.push({ key: jalaliKey(ny, nm, nd), jy: ny, jm: nm, jd: nd, weekday: jWeekDays[jalaliWeekDay(d.getFullYear(), d.getMonth() + 1, d.getDate())], title: occ, official: !!HOLIDAYS[mmdd] });
-    }
-    return out;
+    return upcomingOccasions(ty, tm, td, 30).map((u) => {
+      const [gy, gm, gd] = toGregorian(u.jy, u.jm, u.jd);
+      return {
+        key: jalaliKey(u.jy, u.jm, u.jd),
+        jy: u.jy,
+        jm: u.jm,
+        jd: u.jd,
+        weekday: jWeekDays[jalaliWeekDay(gy, gm, gd)],
+        title: u.occasion.title,
+        official: u.occasion.holiday,
+        lunar: u.occasion.lunar,
+        predicted: u.occasion.predicted,
+      };
+    });
   }, [ty, tm, td]);
 
   // ---------- گزارش یک روز: حضور و غیاب + کارها + رویدادها ----------
@@ -189,9 +172,9 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
         <View ref={tMonth} collapsable={false}>
         <Card>
           <Row style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-            <Pressable onPress={prevMonth} style={{ padding: 8 }}><Ionicons name="chevron-forward" size={22} color={theme.primary} /></Pressable>
+            <Pressable onPress={prevMonth} accessibilityRole="button" accessibilityLabel="ماه قبل" style={{ padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chevron-forward" size={22} color={theme.primary} /></Pressable>
             <T weight="800" size={17}>{jMonths[view.m - 1]} {toFa(view.y)}</T>
-            <Pressable onPress={nextMonth} style={{ padding: 8 }}><Ionicons name="chevron-back" size={22} color={theme.primary} /></Pressable>
+            <Pressable onPress={nextMonth} accessibilityRole="button" accessibilityLabel="ماه بعد" style={{ padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chevron-back" size={22} color={theme.primary} /></Pressable>
           </Row>
           <View style={{ flexDirection: 'row-reverse' }}>
             {jWeekShort.map((w, i) => (
@@ -211,7 +194,7 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
               const hasAtt = Object.keys(data.attendance[cellKey] || {}).length > 0;
               return (
                 <Pressable key={idx} accessibilityLabel={`گزارش روز ${toFa(c)} ${jMonths[view.m - 1]} ${toFa(view.y)}`} onPress={() => { setSelected(c); setReportKey(jalaliKey(view.y, view.m, c)); }} style={{ width: `${100 / 7}%`, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
-                  <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: isSel ? theme.primary : isToday ? theme.primarySoft : 'transparent' }}>
+                  <View style={{ width: 44, height: 44, borderRadius: R.md, alignItems: 'center', justifyContent: 'center', backgroundColor: isSel ? theme.primary : isToday ? theme.primarySoft : 'transparent' }}>
                     <T weight={isToday || isSel ? '800' : '500'} color={isSel ? inkOn(theme.primary, theme) : (isFriday || hol) ? theme.danger : theme.text}>{toFa(c)}</T>
                     {(hasEvent || hasAtt) && (
                       <View style={{ position: 'absolute', bottom: 3, flexDirection: 'row-reverse', gap: 4 }}>
@@ -244,7 +227,9 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <T weight="700">{u.title}</T>
-                  <T size={12} color={theme.muted}>{u.weekday}{u.official ? ' • تعطیل رسمی' : ' • مناسبت'}</T>
+                  <T size={12} color={theme.muted}>
+                    {u.weekday}{u.official ? ' • تعطیل رسمی' : u.lunar ? ' • مناسبت قمری' : ' • مناسبت'}{u.predicted ? ' • پیش‌بینی' : ''}
+                  </T>
                 </View>
                 <Ionicons name="chevron-back" size={18} color={theme.muted} />
               </Pressable>
@@ -255,13 +240,27 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
         </View>
         <View ref={tDay} collapsable={false}>
         <Row style={{ justifyContent: 'space-between', marginTop: 24, marginBottom: 8 }}>
-          <T weight="800" size={16}>{formatJalali(view.y, view.m, selected)}</T>
+          <View>
+            <T weight="800" size={16}>{formatJalali(view.y, view.m, selected)}</T>
+            <T size={12} color={theme.muted}>{hijriLabel(view.y, view.m, selected)} هجری قمری</T>
+          </View>
         </Row>
         {selHoliday && (
           <Card style={{ marginBottom: 8, backgroundColor: theme.dark ? '#2A1620' : '#FEF2F2', borderColor: theme.danger + '40' }}>
             <Row gap={10}><Ionicons name="flag" size={20} color={theme.danger} /><T weight="700" color={theme.danger}>{selHoliday} (تعطیل رسمی)</T></Row>
           </Card>
         )}
+        {selectedOccasions.filter((o) => !o.holiday).map((o, i) => (
+          <Card key={`occ-${i}`} style={{ marginBottom: 8, backgroundColor: theme.primarySoft }}>
+            <Row gap={10}>
+              <Ionicons name={o.lunar ? 'moon-outline' : 'sparkles-outline'} size={19} color={theme.primary} />
+              <View style={{ flex: 1 }}>
+                <T weight="700">{o.title}</T>
+                <T size={12} color={theme.muted}>{o.lunar ? 'مناسبت قمری' : 'مناسبت'}{o.predicted ? ' • تاریخ پیش‌بینی‌شده (تقویم رسمی این سال منتشر نشده)' : ''}</T>
+              </View>
+            </Row>
+          </Card>
+        ))}
         {dayEvents.length === 0 && !selHoliday ? (
           <Card><Row gap={10}><Ionicons name="calendar-clear-outline" size={20} color={theme.muted} /><T color={theme.muted}>برای این روز موردی ثبت نشده است.</T></Row></Card>
         ) : (<>
