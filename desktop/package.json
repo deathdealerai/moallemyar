@@ -18,10 +18,25 @@
   "build": {
     "appId": "ir.moallemaneha.moallemyar",
     "productName": "Moallemyar",
-    "directories": { "output": "out", "buildResources": "assets" },
-    "files": ["main.js", "serve.js", "web/**/*", "package.json"],
+    "directories": {
+      "output": "out",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "serve.js",
+      "web/**/*",
+      "package.json"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "assets/icon.ico",
       "artifactName": "moallemyar-${version}-windows-setup.${ext}"
     },
@@ -29,9 +44,9 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "معلم‌یار",
-      "installerLanguages": ["fa_IR"],
-      "language": "1065"
+      "shortcutName": "Moallemyar",
+      "artifactName": "moallemyar-${version}-windows-setup.${ext}",
+      "uninstallDisplayName": "Moallemyar (معلم‌یار)"
     }
   }
 }

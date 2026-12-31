@@ -5889,7 +5889,7 @@ test('گردش‌کار انتشار چهارسکویی کامل است و ان�
   for (const pat of ['*-android.apk', '*-ios-unsigned.ipa', '*-windows-setup.exe', '*-webapp.zip']) {
     assert.ok(yml.includes(pat), `بررسی حضور خروجی ${pat} در انتشار نیست`);
   }
-  assert.ok(yml.includes('runs-on: macos-14'), 'ساخت iOS روی رانر مک‌اواس لازم است');
+  assert.ok(/runs-on: macos-(latest|1[5-9]|2[0-9])/.test(yml), 'ساخت iOS روی رانر مک‌اواس پشتیبانی‌شده لازم است');
   assert.ok(yml.includes('runs-on: windows-latest'), 'ساخت نصب‌کنندهٔ ویندوز روی رانر ویندوز لازم است');
   // گردش‌کار APK تنها نباید با برچسب اجرا شود تا دو انتشار موازی نسازد
   const apk = readFileSync('.github/workflows/android-apk.yml', 'utf8');
