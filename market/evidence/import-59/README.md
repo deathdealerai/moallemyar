@@ -88,3 +88,8 @@ node tools/release/version-sync.mjs        → ✅ همهٔ محل‌های نس
 > **فایل‌های باینری در مخزن نگه داشته نمی‌شوند** (مخزن سبک بماند). هر چهار خروجی
 > روی Release `v1.1.23-36` دانلودشدنی‌اند؛ هش‌های منتشرشده در
 > `checksums-published.sha256` همین پوشه است.
+
+## نشانی دانلود (Release عمومی)
+
+- نسخه: https://github.com/deathdealerai/moallemyar/releases/tag/v1.1.23-36
+- اجرای ساخت: https://github.com/deathdealerai/moallemyar/actions/runs/53023143543
