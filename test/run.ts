@@ -5246,6 +5246,84 @@ test('سند Word خروجی: راست‌به‌چپ در سطح متن و پا�
   assert.ok(docs.includes('dir="rtl"'), 'PDF باید راست‌به‌چپ باشد');
 });
 
+test('سند گلیف‌جانشین: متن خراب شناسایی می‌شود و به فهرست تبدیل نمی‌شود', async () => {
+  const { inspectDocText, looksGarbledDocText, hasJunkGlyphs } = await import('../server/ai/garbled');
+  // نمونهٔ واقعی از کاربرگ دبیر (فونت زیرمجموعه با نگاشت گلیف) — کار ۵۸
+  const junk = '﹞﹑︝︷︀ت﹡﹢︋️ دوم﹡﹢︋️ اول﹡︀م ︎︡ر﹡︀م ︠︀﹡﹢اد﹎﹩ و ﹡︀م﹋︡ دا﹡︩ آ﹞﹢زیرد﹬︿';
+  assert.equal(looksGarbledDocText(junk.repeat(4)), true, 'متن گلیف‌جانشین باید خراب تشخیص داده شود');
+  assert.ok(inspectDocText(junk.repeat(4)).junkRatio > 0.02, 'نسبت گلیف خراب اندازه‌گیری نشد');
+  const clean = 'فهرست دانش‌آموزان کلاس هفتم ۱\nردیف,نام خانوادگی و نام,نام پدر,کد دانش‌آموزی\n۱,اسعدی رضا,نادر,2400439737\n';
+  assert.equal(looksGarbledDocText(clean), false, 'متن فارسی سالم نباید رد شود');
+  assert.equal(looksGarbledDocText('Student list: Ali Rezaei, father Nader\n'.repeat(8)), false, 'سند لاتین خراب نیست');
+  assert.equal(looksGarbledDocText('نام\nعلی رضایی'), false, 'متن کوتاه داوری نمی‌شود');
+  assert.equal(hasJunkGlyphs('﹞﹑︝'), true);
+  assert.equal(hasJunkGlyphs('سارا کریمی'), false);
+});
+
+test('CSV با نام گلیف‌جانشین «ضعیف» شمرده می‌شود تا مدل دقیق‌تر امتحان شود', async () => {
+  const { looksWeakStudentsCsv } = await import('../server/ai/studentsDoc');
+  const junkCsv = 'نام,نام خانوادگی,نام پدر,کد ملی,تلفن,تاریخ تولد\n﹞﹑︝︷︀,ت﹡﹢︋️,دوم,2400439737,,';
+  assert.equal(looksWeakStudentsCsv(junkCsv), true);
+  const good = 'نام,نام خانوادگی,نام پدر,کد ملی,تلفن,تاریخ تولد\nرضا,اسعدی,نادر,2400439737,,';
+  assert.equal(looksWeakStudentsCsv(good), false);
+});
+
+test('سربرگ CLASS: نام کلاس و شعبه از خروجی مدل جدا می‌شود', async () => {
+  const { parseStudentsDoc, parseClassMeta } = await import('../server/ai/studentsDoc');
+  const body = 'نام,نام خانوادگی,نام پدر,کد ملی,تلفن,تاریخ تولد\nرضا,اسعدی,نادر,2400439737,,';
+  const withMeta = parseStudentsDoc('CLASS: هفتم ۱ | الف\n' + body);
+  assert.equal(withMeta.className, 'هفتم ۱');
+  assert.equal(withMeta.section, 'الف');
+  assert.ok(withMeta.csv && !withMeta.csv.includes('CLASS'), 'خط سربرگ نباید در CSV بماند');
+  assert.ok(withMeta.csv?.includes('اسعدی'));
+
+  const dash = parseStudentsDoc('CLASS: -\n' + body);
+  assert.equal(dash.className, undefined, 'CLASS: - یعنی کلاسی خوانده نشد');
+  assert.ok(dash.csv?.includes('اسعدی'));
+
+  const plain = parseStudentsDoc(body);
+  assert.equal(plain.className, undefined, 'بدون سربرگ هیچ کلاسی نباید حدس زده شود');
+  assert.ok(plain.csv?.includes('اسعدی'));
+
+  const fa = parseClassMeta('کلاس: پایهٔ نهم ب — شعبه: ۲\n' + body);
+  assert.equal(fa.meta.className, 'پایهٔ نهم ب');
+  assert.equal(fa.meta.section, '۲');
+});
+
+test('تشخیص کلاس: رقم فارسی/عربی، ی و ك عربی، و شعبهٔ تکراری', async () => {
+  const { normalizeClassName, classNameKey, suggestedClassName, matchClassByName, targetLabel } = await import('../lib/domain/classDetect');
+  assert.equal(normalizeClassName('کلاس هفتم-۱ الف'), 'کلاس هفتم 1 الف');
+  assert.equal(classNameKey('کلاس هفتم ۱'), 'هفتم 1', 'واژهٔ «کلاس» در مقایسه نقشی ندارد');
+  assert.equal(normalizeClassName('هفتم ١'), 'هفتم 1', 'رقم عربی هم یکسان شود');
+  assert.equal(normalizeClassName('علي كريمي'), 'علی کریمی');
+  assert.equal(suggestedClassName({ className: 'هفتم ۱', section: 'الف' }), 'هفتم ۱ الف');
+  assert.equal(suggestedClassName({ className: 'هفتم ۱', section: '۱' }), 'هفتم ۱', 'شعبهٔ تکراری نباید تکرار شود');
+  assert.equal(suggestedClassName({ section: 'الف' }), 'الف');
+  assert.equal(suggestedClassName(null), '');
+
+  const classes = [{ id: 'a', name: 'هفتم ۱' }, { id: 'b', name: 'نهم ۲' }];
+  const exact = matchClassByName(classes, { className: 'کلاس هفتم ۱' });
+  assert.equal(exact.kind, 'existing');
+  assert.equal((exact as any).id, 'a');
+  assert.equal((exact as any).confidence, 'exact', '«کلاس هفتم ۱» با «هفتم ۱» دقیقاً یکی است');
+  const fuzzy = matchClassByName(classes, { className: 'هفتم ۱', section: 'الف' });
+  assert.equal(fuzzy.kind, 'existing', 'همان کلاس با شعبه هم باید پیدا شود');
+  assert.equal((fuzzy as any).id, 'a');
+  // سند فقط «هفتم ۱» گفته و کلاس «هفتم ۱ الف» ساخته شده → همان کلاس پیشنهاد شود
+  const partial = matchClassByName([{ id: 'x', name: 'هفتم ۱ الف' }], { className: 'هفتم ۱', section: '' });
+  assert.equal(partial.kind, 'existing', 'تطبیق جزئی باید کلاس هم‌خانواده را پیدا کند');
+  assert.equal((partial as any).id, 'x');
+  // دو کلاس هم‌خوان با یک اندازه → حدس نزن
+  const tie = matchClassByName([{ id: 'p', name: 'هفتم ۱ الف' }, { id: 'q', name: 'هفتم ۱ ب' }], { className: 'هفتم ۱' });
+  assert.equal(tie.kind, 'none', 'در حالت ابهام نباید کلاسی انتخاب شود');
+  const none = matchClassByName(classes, { className: 'هشتم ۳' });
+  assert.equal(none.kind, 'none');
+  assert.equal((none as any).suggestedName, 'هشتم ۳');
+  assert.equal(matchClassByName([], { className: 'هفتم ۱' }).kind, 'none');
+  assert.equal(targetLabel({ kind: 'new', name: 'هفتم ۱' }, classes), 'کلاس تازهٔ «هفتم ۱»');
+  assert.equal(targetLabel({ kind: 'existing', id: 'b' }, classes), 'کلاس «نهم ۲»');
+});
+
 void (async () => {
   for (const t of tests) {
     try {

@@ -13,6 +13,7 @@ import { rateLimit } from '../../server/ai/rateLimit';
 import { extractText, MAX_ATTACH_BYTES } from '../../server/ai/extract';
 import { docxToText, looksLikeZip } from '../../server/ai/docx';
 import { textToCsv, imageToCsv, pdfToCsv, type StudentsCsvResult } from '../../server/ai/studentsDoc';
+import { inspectDocText } from '../../server/ai/garbled';
 import { platformKeys } from '../../server/ai/keys';
 
 type Req = {
@@ -31,12 +32,21 @@ export const MAX_STUDENT_PDF_BYTES = 3_000_000;
 
 /** مهلت تابع سرور (ثانیه) — خواندن جدول فارسی با مدل بینایی چند ده ثانیه می‌برد. */
 export const maxDuration = 60;
+
+/**
+ * پیام صادقانه برای سندِ «به‌ظاهر متنی» که متن درونی‌اش خراب است.
+ * کاربرگ دبیر و دفتر آمار با فونت‌های قدیمی ذخیره می‌شوند و استخراج متنشان
+ * گلیف‌های جانشین می‌دهد؛ در چنین حالتی فهرست بی‌معنا نشان دادن، بدترین کار است.
+ */
+const GARBLED_MSG =
+  'متن درونی این سند با فونت غیراستاندارد ذخیره شده و نام‌ها قابل اتکا نیست؛ از همان صفحهٔ فهرست عکس بگیر و همان عکس را بفرست (PDF تایپ‌شده هم اگر متنش سالم باشد مستقیم خوانده می‌شود).';
 const DATA_MAX_CHARS = Math.ceil((MAX_STUDENT_PDF_BYTES * 4) / 3) + 128;
 
 const EXTRACT_MSG: Record<string, string> = {
   'too-large': 'فایل PDF بزرگ‌تر از حد مجاز است (حداکثر ۳ مگابایت).',
   unsupported: 'این فایل PDF نیست؛ برای ورود از سند، PDF یا عکس متن بفرست.',
   'no-text': 'متنی در PDF پیدا نشد (احتمالاً اسکن/تصویری است)؛ از عکسِ همان صفحه استفاده کن.',
+  garbled: GARBLED_MSG,
 };
 
 function clientIp(req: Req): string {
@@ -52,6 +62,8 @@ function sendResult(res: Res, out: StudentsCsvResult, source: 'pdf' | 'image' | 
       ok: true,
       csv: out.csv,
       source,
+      ...(out.className ? { className: out.className } : {}),
+      ...(out.section ? { section: out.section } : {}),
       ...(out.engine ? { engine: out.engine } : {}),
       ...(out.model ? { model: out.model } : {}),
     });
@@ -153,6 +165,10 @@ export default async function handler(req: Req, res: Res): Promise<void> {
       res.status(400).json({ ok: false, code: doc.code, message: EXTRACT_MSG[doc.code] || 'متنی در فایل Word پیدا نشد.' });
       return;
     }
+    if (inspectDocText(doc.text).garbled) {
+      res.status(400).json({ ok: false, code: 'garbled', message: GARBLED_MSG });
+      return;
+    }
     const out = await textToCsv(doc.text + (doc.truncated ? '\n(ادامهٔ سند حذف شد)' : ''), fileName, userGeminiKey ? { userGeminiKey } : {});
     sendResult(res, out, 'docx');
     return;
@@ -183,6 +199,17 @@ export default async function handler(req: Req, res: Res): Promise<void> {
         return;
       }
       res.status(400).json({ ok: false, code: extracted.code, message: EXTRACT_MSG[extracted.code] || EXTRACT_MSG['no-text'] });
+      return;
+    }
+    // ۳) دروازهٔ کیفیت متن: متنِ گلیف‌جانشین هرگز به مدل نمی‌رود.
+    //    تجربهٔ کار ۵۸: همین متن خراب بود که «نام‌های شماتیک» به کاربر می‌داد.
+    const health = inspectDocText(extracted.text);
+    if (health.garbled) {
+      if (visionErr) {
+        sendResult(res, visionErr, 'pdf');
+        return;
+      }
+      res.status(400).json({ ok: false, code: 'garbled', message: GARBLED_MSG });
       return;
     }
     const out = await textToCsv(

@@ -244,7 +244,17 @@ export type ImportStudentsOpts = {
 };
 
 export type ImportStudentsResult =
-  | { ok: true; csv: string; source: 'pdf' | 'image'; engine?: string; model?: string }
+  | {
+      ok: true;
+      csv: string;
+      source: 'pdf' | 'image';
+      /** نام کلاس/پایه که از سربرگ سند خوانده شد (اختیاری) */
+      className?: string;
+      /** شعبه/الف‌ب که از سربرگ سند خوانده شد (اختیاری) */
+      section?: string;
+      engine?: string;
+      model?: string;
+    }
   | RemoteErr;
 
 const IMPORT_PATH = apiUrl('/api/ai/import');
@@ -280,6 +290,8 @@ export async function importStudentsAI(opts: ImportStudentsOpts): Promise<Import
         ok: true,
         csv: payload.csv,
         source: payload.source === 'image' ? 'image' : 'pdf',
+        ...(typeof payload.className === 'string' && payload.className.trim() ? { className: payload.className.trim() } : {}),
+        ...(typeof payload.section === 'string' && payload.section.trim() ? { section: payload.section.trim() } : {}),
         ...(typeof payload.engine === 'string' ? { engine: payload.engine } : {}),
         ...(typeof payload.model === 'string' ? { model: payload.model } : {}),
       };

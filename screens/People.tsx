@@ -17,6 +17,7 @@ import { useUndo } from '../components/kit/snackbar';
 import { useContact } from '../components/ContactSheet';
 import { studentAttendanceHistory } from '../lib/domain/attendance';
 import { mergeImportedStudents, mergeSummary } from '../lib/domain/students';
+import { matchClassByName, suggestedClassName, targetLabel, type ClassHint, type ClassTarget } from '../lib/domain/classDetect';
 import { gradeAverage, hasDecline, numericGradesFor } from '../lib/domain/teacher';
 import { homeworkDeliveredCount } from '../lib/domain/teacher';
 import { shareText } from '../lib/share';
@@ -63,6 +64,10 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
   const [iEditCol, setIEditCol] = useState<number | null>(null);
   const [iBusy, setIBusy] = useState(false);
   const [iErr, setIErr] = useState<string>('');
+  /** کلاس/شعبهٔ خوانده‌شده از سربرگ سند (اگر خوانا بود) */
+  const [iHint, setIHint] = useState<ClassHint | null>(null);
+  /** مقصد افزودن: همین کلاس، کلاس موجودِ هم‌نام، یا کلاس تازه — همه با تأیید کاربر */
+  const [iTarget, setITarget] = useState<ClassTarget>({ kind: 'current' });
   const iParsed = useMemo(
     () =>
       iGrid.length
@@ -238,6 +243,20 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
           setIErr('در این سند دانش‌آموزی شناسایی نشد. PDF باید فهرست کلاس و نام دانش‌آموزان را داشته باشد؛ نسخهٔ واضح‌تر یا تصویر صفحه را امتحان کن.');
           setIGrid([]); setIOpen(true); return;
         }
+        // کلاس و شعبهٔ سربرگ سند: پیشنهاد مقصد، نه تصمیم خودکار
+        const hint: ClassHint = {
+          ...(out.className ? { className: out.className } : {}),
+          ...(out.section ? { section: out.section } : {}),
+        };
+        const match = matchClassByName(data.classes || [], hint);
+        setIHint(hint.className || hint.section ? hint : null);
+        setITarget(
+          match.kind === 'existing'
+            ? { kind: 'existing', id: match.id }
+            : match.suggestedName
+              ? { kind: 'new', name: match.suggestedName }
+              : { kind: 'current' },
+        );
         setIFamilyFirst(false);
         setIFamTouched(false);
         setIOverrides({});
@@ -250,6 +269,8 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         setIErr('در این فایل دانش‌آموزی شناسایی نشد. فایل Excel/CSV باید ستون‌هایی مانند «نام»، «نام خانوادگی»، «نام پدر»، «کد ملی»، «تلفن» یا «تاریخ تولد» داشته باشد.');
         setIGrid([]); setIOpen(true); return;
       }
+      setIHint(null);
+      setITarget({ kind: 'current' });
       setIFamilyFirst(false);
       setIFamTouched(false); // ترتیب نام از خود فایل حدس زده می‌شود
       setIOverrides({});
@@ -261,33 +282,63 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
     }
   };
 
+  // کلاس هم‌نام با سربرگ سند (اگر بود) — فقط برای پیشنهاد
+  const iMatch = useMemo(() => matchClassByName(data.classes || [], iHint), [data.classes, iHint]);
+  /** نام پیشنهادی برای کلاس تازه (از سند یا از کلاس هم‌نام) */
+  const iSuggested = iMatch.kind === 'existing' ? iMatch.name : iMatch.suggestedName;
+
+  // کلاسی که دانش‌آموزان در آن می‌نشینند (مقصد تأییدشده)
+  const importTargetClass = useMemo<SchoolClass | null>(() => {
+    if (iTarget.kind === 'existing') return (data.classes || []).find((c) => c.id === iTarget.id) || null;
+    if (iTarget.kind === 'new') return null;
+    return data.classes.find((c) => c.id === classId) || null;
+  }, [iTarget, data.classes, classId]);
+
   // دانش‌آموز تکراری دوباره ثبت نمی‌شود؛ فقط فیلدهای خالی‌اش پر می‌شود
   const doImport = () => {
     if (!iRows.length) return;
-    const target = (data.classes || []).find((c) => c.id === classId);
-    const res = mergeImportedStudents(target?.students || [], iRows, uid);
-    update((d) => ({
-      ...d,
-      classes: d.classes.map((c) => {
-        if (c.id !== classId) return c;
-        const patches = new Map(res.updates.map((u) => [u.id, u.patch]));
-        const students = c.students.map((s) => (patches.has(s.id) ? { ...s, ...patches.get(s.id)! } : s));
-        return { ...c, students: [...students, ...res.added] };
-      }),
-    }));
+    const creating = iTarget.kind === 'new';
+    const targetId = creating
+      ? uid()
+      : iTarget.kind === 'existing'
+        ? iTarget.id
+        : classId;
+    const baseClasses = data.classes || [];
+    const targetStudents = creating
+      ? []
+      : (baseClasses.find((c) => c.id === targetId)?.students || []);
+    const res = mergeImportedStudents(targetStudents, iRows, uid);
+    const newName = creating && iTarget.kind === 'new' ? iTarget.name.trim() : '';
+    update((d) => {
+      const classes = creating
+        ? addClass(d.classes || [], { id: targetId, name: newName || 'کلاس بدون نام', students: [] })
+        : (d.classes || []);
+      return {
+        ...d,
+        classes: classes.map((c) => {
+          if (c.id !== targetId) return c;
+          const patches = new Map(res.updates.map((u) => [u.id, u.patch]));
+          const students = c.students.map((s) => (patches.has(s.id) ? { ...s, ...patches.get(s.id)! } : s));
+          return { ...c, students: [...students, ...res.added] };
+        }),
+      };
+    });
+    // کاربر بعد از تأیید باید همان کلاسی را ببیند که پر شد (کلاس تازه یا کلاس موجود)
+    if (targetId !== classId) setClassId(targetId);
     const hasDuplicateError = res.duplicates > 0 || res.ambiguous > 0;
+    const where = creating ? `کلاس تازهٔ «${newName || 'کلاس بدون نام'}» ساخته شد؛ ` : '';
     undo.show(
-      hasDuplicateError ? `خطای دانش‌آموز تکراری: ${mergeSummary(res)}` : mergeSummary(res),
+      `${where}${hasDuplicateError ? `خطای دانش‌آموز تکراری: ${mergeSummary(res)}` : mergeSummary(res)}`,
       undefined,
       { icon: hasDuplicateError ? 'alert-circle-outline' : 'checkmark-circle-outline', ms: 6000 },
     );
-    setIGrid([]); setIOpen(false);
+    setIGrid([]); setIOpen(false); setIHint(null); setITarget({ kind: 'current' });
   };
   const importCount = iRows.length;
   // پیش‌نمایش: کدام ردیف تازه است و کدام از قبل در کلاس هست
   const importPreview = useMemo(
-    () => mergeImportedStudents(cls?.students || [], iRows, () => 'preview'),
-    [cls, iRows],
+    () => mergeImportedStudents(importTargetClass?.students || [], iRows, () => 'preview'),
+    [importTargetClass, iRows],
   );
 
   const reps = cls ? cls.students.filter((s) => s.isRep) : [];
@@ -455,11 +506,13 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         footer={importPreview ? (
           <>
             <Button
-              label={importPreview.added.length
-                ? `افزودن ${toFa(importPreview.added.length)} دانش‌آموز به کلاس`
-                : importPreview.updates.length
-                  ? `تکمیل اطلاعات ${toFa(importPreview.updates.length)} دانش‌آموز`
-                  : 'ثبت‌نکردن موارد تکراری'}
+              label={iTarget.kind === 'new'
+                ? `${importPreview.added.length ? `ساختن کلاس «${iTarget.name}» و افزودن ${toFa(importPreview.added.length)} دانش‌آموز` : `ساختن کلاس «${iTarget.name}»`}`
+                : importPreview.added.length
+                  ? `افزودن ${toFa(importPreview.added.length)} دانش‌آموز به «${importTargetClass?.name || 'کلاس'}»`
+                  : importPreview.updates.length
+                    ? `تکمیل اطلاعات ${toFa(importPreview.updates.length)} دانش‌آموز`
+                    : 'ثبت‌نکردن موارد تکراری'}
               icon="cloud-upload-outline"
               onPress={doImport}
             />
@@ -477,12 +530,83 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
             <T size={12.5} color={theme.subtext} style={{ marginBottom: 8, lineHeight: 22 }}>
               فایل Excel (XLS/XLSX)، CSV، PDF، Word (.docx) یا عکس متن را انتخاب کنید. پیش‌نمایش اسامی و مشخصات را پیش از ثبت بازبینی کنید؛ فهرست PDF اسکن‌شده هم با تشخیص تصویری خوانده می‌شود.
             </T>
+            {iHint && (iHint.className || iHint.section) ? (
+              <Card style={{ marginBottom: 12, backgroundColor: theme.cardAlt }}>
+                <Row gap={8} style={{ alignItems: 'center' }}>
+                  <Ionicons name="albums-outline" size={18} color={theme.primary} />
+                  <T size={13} weight="800" face="body" color={theme.primary}>کلاس از سربرگ سند خوانده شد</T>
+                </Row>
+                <T size={12} color={theme.subtext} style={{ marginTop: 4, lineHeight: 20 }}>
+                  {iHint.className ? `کلاس: «${iHint.className}»` : ''}
+                  {iHint.section ? `${iHint.className ? ' · ' : ''}شعبه: «${iHint.section}»` : ''}
+                  {' — '}مقصد را تأیید کنید؛ بدون تأیید شما هیچ کلاسی ساخته نمی‌شود.
+                </T>
+                <View style={{ marginTop: 10, flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
+                  {iMatch.kind === 'existing' ? (
+                    <Pressable
+                      accessibilityLabel={`افزودن به کلاس ${iMatch.name}`}
+                      onPress={() => setITarget({ kind: 'existing', id: iMatch.id })}
+                      style={{
+                        backgroundColor: iTarget.kind === 'existing' && iTarget.id === iMatch.id ? theme.primary : theme.card,
+                        borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8,
+                        borderWidth: 1, borderColor: theme.primary,
+                      }}
+                    >
+                      <T size={12} weight="700" color={iTarget.kind === 'existing' && iTarget.id === iMatch.id ? inkOn(theme.primary, theme) : theme.primary}>
+                        افزودن به کلاس موجود «{iMatch.name}»
+                      </T>
+                    </Pressable>
+                  ) : null}
+                  {iSuggested ? (
+                    <Pressable
+                      accessibilityLabel={`ساختن کلاس ${iSuggested}`}
+                      onPress={() => setITarget({ kind: 'new', name: iSuggested })}
+                      style={{
+                        backgroundColor: iTarget.kind === 'new' ? theme.primary : theme.card,
+                        borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8,
+                        borderWidth: 1, borderColor: theme.border,
+                      }}
+                    >
+                      <T size={12} weight="700" color={iTarget.kind === 'new' ? inkOn(theme.primary, theme) : theme.subtext}>
+                        ساختن کلاس تازه «{iSuggested}»
+                      </T>
+                    </Pressable>
+                  ) : null}
+                  {cls ? (
+                    <Pressable
+                      accessibilityLabel={`افزودن به کلاس جاری ${cls.name}`}
+                      onPress={() => setITarget({ kind: 'current' })}
+                      style={{
+                        backgroundColor: iTarget.kind === 'current' ? theme.primary : theme.card,
+                        borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8,
+                        borderWidth: 1, borderColor: theme.border,
+                      }}
+                    >
+                      <T size={12} weight="700" color={iTarget.kind === 'current' ? inkOn(theme.primary, theme) : theme.subtext}>
+                        افزودن به کلاس جاری «{cls.name}»
+                      </T>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </Card>
+            ) : null}
+            {iTarget.kind === 'new' ? (
+              <Card style={{ marginBottom: 12, backgroundColor: theme.primarySoft }}>
+                <Row gap={8} style={{ alignItems: 'center' }}>
+                  <Ionicons name="add-circle-outline" size={18} color={theme.primary} />
+                  <T size={12.5} weight="800" face="body" color={theme.primary}>مقصد: {targetLabel(iTarget, data.classes || [])}</T>
+                </Row>
+                <T size={11.5} color={theme.subtext} style={{ marginTop: 4, lineHeight: 20 }}>
+                  با زدن دکمهٔ پایین، این کلاس ساخته می‌شود و دانش‌آموزان فهرست داخلش می‌نشینند. اگر نام درست نیست، دکمهٔ «کلاس جاری» را بزنید یا بعداً نام کلاس را ویرایش کنید.
+                </T>
+              </Card>
+            ) : null}
             <Card style={{ marginBottom: 12, backgroundColor: theme.primarySoft }}>
               <Row gap={8}><Ionicons name="document-text-outline" size={18} color={theme.primary} /><T size={13} weight="800" face="body" color={theme.primary}>{toFa(importCount)} دانش‌آموز شناسایی شدند</T></Row>
               <T size={11.5} color={importPreview.duplicates || importPreview.ambiguous ? theme.warning : theme.subtext} style={{ marginTop: 4, lineHeight: 20 }}>
                 {importPreview.duplicates || importPreview.ambiguous
                   ? `${toFa(importPreview.duplicates)} مورد از قبل در کلاس هست (کد ملی یا نام و نام پدر یکسان)؛ دوباره اضافه نمی‌شود و فقط مشخصات خالی‌اش تکمیل می‌شود.${importPreview.ambiguous ? ` ${toFa(importPreview.ambiguous)} مورد هم‌نام به‌دلیل ابهام تا بررسی نام پدر/کد ملی افزوده نمی‌شود.` : ''}`
-                  : `به کلاس «${cls?.name || '—'}» افزوده می‌شوند.`}
+                  : `به ${targetLabel(iTarget, data.classes || [])} افزوده می‌شوند.`}
               </T>
             </Card>
             {iParsed && iParsed.mapping.columns.length > 0 && (

@@ -13,8 +13,18 @@ import { askTeacherAI, GEMINI_BASE, GEMINI_MODEL_PREFERENCE } from '../../lib/te
 import { remoteErrorFa, type RemoteErr } from '../../lib/teacher/aiErrors';
 import { looksLikeHeaderCell, rowsToStudents } from '../../lib/smartParse';
 import { platformKeys } from './keys';
+import { hasJunkGlyphs } from './garbled';
 
-export type StudentsCsvOk = { ok: true; csv: string; engine?: string; model?: string };
+export type StudentsCsvOk = {
+  ok: true;
+  csv: string;
+  /** نام کلاس/پایه که از سند خوانده شد (اگر خوانا بود) */
+  className?: string;
+  /** شعبه/الف‌ب که از سند خوانده شد (اگر خوانا بود) */
+  section?: string;
+  engine?: string;
+  model?: string;
+};
 export type StudentsCsvErr = {
   ok: false;
   code: 'no-students' | RemoteErr['code'];
@@ -37,10 +47,68 @@ export const CSV_SYSTEM = [
   '5) جدول را با توجه به جایگاه سرستون‌ها بخوان؛ شماره ردیف، جمع، امضا و متن سربرگ را دانش‌آموز حساب نکن.',
   '6) فقط اطلاعاتی را بنویس که در سند دیده می‌شود؛ حدس نزن و نام‌ها را ترجمه یا اصلاح نکن.',
   '7) اگر سند اصلاً فهرست دانش‌آموز نیست یا متنی خوانده نمیشود، فقط بنویس: NO_STUDENTS',
+  '8) اگر متن سند به‌هم‌ریخته و ناخوانا بود (حروف نامربوط یا جایگزین‌شده)، هیچ نامی حدس نزن و فقط بنویس: NO_STUDENTS',
+  '9) نام کلاس و شعبهٔ سند: پیش از جدول، یک خط بده به این شکل دقیق: CLASS: <نام کلاس> | <شعبه>',
+  '   نمونه: CLASS: هفتم ۱ | الف — اگر شعبه در سند نبود: CLASS: هفتم ۱ | -  — اگر هیچ کلاسی در سند نبود: CLASS: -',
+  '   بعد از همین یک خط، جدول CSV را بیاور. هیچ خط دیگری جز CLASS و CSV ننویس.',
 ].join('\n');
 
 const NO_STUDENTS = 'NO_STUDENTS';
 const NO_STUDENTS_RE = new RegExp(`(^|\\s)${NO_STUDENTS}(\\s|$)`);
+
+/** خط سربرگ کلاس که مدل پیش از جدول می‌دهد: «CLASS: هفتم ۱ | الف» */
+const CLASS_LINE_RE = /^[ \t]*(?:CLASS|کلاس|کلاس\/شعبه)[ \t]*[:：][ \t]*(.+?)[ \t]*$/gim;
+
+export type StudentsDocMeta = { className?: string; section?: string };
+
+function cleanMetaPart(value: string): string {
+  // فقط برچسب («کلاس:»، «شعبه:») برداشته می‌شود؛ خودِ نام دست‌نخورده می‌ماند
+  // تا «پایهٔ نهم ب» به «نهم ب» تبدیل نشود.
+  return String(value || '')
+    .replace(/^\s*(کلاس|شعبه)\s*[:：]\s*/, '')
+    .replace(/^\s*(کلاس|شعبه)\s+/, '')
+    .replace(/^[-—–]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+}
+
+/**
+ * جدا کردن «نام کلاس/شعبه» از خروجی مدل.
+ * مدل موظف است یک خط `CLASS: ... | ...` پیش از CSV بدهد؛ اگر نداد، هیچ چیز
+ * حدس زده نمی‌شود و بقیهٔ متن مثل قبل به CSV تبدیل می‌شود.
+ */
+export function parseClassMeta(raw: string): { meta: StudentsDocMeta; rest: string } {
+  let className = '';
+  let section = '';
+  const rest = String(raw || '').replace(CLASS_LINE_RE, (_full: string, value: string) => {
+    // جداکننده‌های رایج: | ، , ؛ ; — – - و حتی بدون جداکننده («کلاس: نهم ب شعبه: ۲»)
+    const parts = String(value)
+      .split(/[|،,;؛—–]|\s-\s/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    for (const part of parts) {
+      const isSection = /^\s*شعبه/.test(part);
+      const cleaned = cleanMetaPart(part);
+      if (!cleaned) continue;
+      if (isSection) {
+        if (!section) section = cleaned;
+      } else if (!className) {
+        className = cleaned;
+      } else if (!section) {
+        section = cleaned;
+      }
+    }
+    return '';
+  });
+  return { meta: { ...(className ? { className } : {}), ...(section ? { section } : {}) }, rest };
+}
+
+/** خروجی مدل → CSV سالم + کلاس/شعبهٔ خوانده‌شده */
+export function parseStudentsDoc(raw: string): { csv: string | null } & StudentsDocMeta {
+  const { meta, rest } = parseClassMeta(raw);
+  return { ...meta, csv: normalizeStudentsCsv(rest) };
+}
 
 const dedupe = (a: string[], b: string[]) => [...new Set([...a, ...b])].slice(0, 8);
 
@@ -115,7 +183,9 @@ export function looksWeakStudentsCsv(csv: string): boolean {
     const nid = (r[3] || '').replace(/\D/g, '');
     const noName = !first || !last;
     const sillyNid = nid !== '' && (nid.length < 9 || nid.length > 10);
-    if (noName || sillyNid) bad++;
+    // نامی که گلیف جانشین/خصوصی دارد یعنی متن مبنا خراب بوده؛ قابل قبول نیست
+    const junkName = hasJunkGlyphs(first) || hasJunkGlyphs(last) || hasJunkGlyphs(r[2] || '');
+    if (noName || sillyNid || junkName) bad++;
   }
   return bad / rows.length > 0.2;
 }
@@ -141,11 +211,18 @@ export async function textToCsv(
       systemPrompt: CSV_SYSTEM,
     });
     if (!res.ok) return errFromRemote(res);
-    const csv = normalizeStudentsCsv(res.text);
-    if (!csv) {
+    const parsed = parseStudentsDoc(res.text);
+    if (!parsed.csv) {
       return { ok: false, code: 'no-students', message: 'متن سند خوانده شد اما دانش‌آموزی در آن پیدا نشد؛ سند فهرست کلاس را بفرست.' };
     }
-    return { ok: true, csv, engine: res.engine, ...(res.modelUsed ? { model: res.modelUsed } : {}) };
+    return {
+      ok: true,
+      csv: parsed.csv,
+      engine: res.engine,
+      ...(res.modelUsed ? { model: res.modelUsed } : {}),
+      ...(parsed.className ? { className: parsed.className } : {}),
+      ...(parsed.section ? { section: parsed.section } : {}),
+    };
   } catch {
     return { ok: false, code: 'network', message: remoteErrorFa('network') };
   }
@@ -240,9 +317,14 @@ export async function imageToCsv(
         if (NO_STUDENTS_RE.test(text.replace(/^```[a-zA-Z]*\n?/, '').trim())) {
           return { ok: false, code: 'no-students', message: `${documentLabel} خوانده شد اما دانش‌آموزی در آن پیدا نشد؛ نسخهٔ واضح‌تری از فهرست کلاس انتخاب کن.` };
         }
-        const csv = normalizeStudentsCsv(text);
+        const parsed = parseStudentsDoc(text);
+        const csv = parsed.csv;
+        const meta = {
+          ...(parsed.className ? { className: parsed.className } : {}),
+          ...(parsed.section ? { section: parsed.section } : {}),
+        };
         // خروجی سالم → تمام؛ خروجی ناقص/مشکوک → مدل دقیق‌تر هم امتحان شود
-        if (csv && !looksWeakStudentsCsv(csv)) return { ok: true, csv, model };
+        if (csv && !looksWeakStudentsCsv(csv)) return { ok: true, csv, model, ...meta };
         if (csv) unknownErr = { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
         unknownErr = { ok: false, code: 'no-students', message: `${documentLabel} خوانده شد اما دانش‌آموزی در آن پیدا نشد؛ نسخهٔ واضح‌تری از فهرست کلاس انتخاب کن.` };
         break; // پاسخ رسید ولی به درد نخورد → کلید بعدی
