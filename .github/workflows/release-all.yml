@@ -71,10 +71,14 @@ jobs:
           npm run build:web
           node scripts/release/build-desktop.mjs
           node tools/e2e/desktop-server.mjs
+      - name: نصب مرورگر آزمون (Playwright)
+        run: npx playwright install --with-deps chromium
       - name: آزمون خروجی PDF گزارش در وب
         run: |
-          node test/serveDist.mjs & sleep 4
+          node test/serveDist.mjs & sleep 5
           BASE=http://127.0.0.1:4173/ node tools/e2e/report-pdf-web.mjs
+      - name: آزمون سرریز/کادر اینفوگرافیک
+        run: node tools/e2e/infographic-bbox.mjs
 
   android:
     name: APK امضاشدهٔ اندروید
