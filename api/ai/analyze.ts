@@ -12,6 +12,7 @@ import { extractText, MAX_ATTACH_BYTES } from '../../server/ai/extract';
 import { runChat, type SseEvent } from '../../server/ai/orchestrator';
 import { clientIpFrom } from '../../server/ai/clientIp';
 import { checkOrigin } from '../../server/ai/originGuard';
+import { publicSseEvent } from '../../server/ai/publicView';
 
 type Req = {
   method?: string;
@@ -120,7 +121,8 @@ export default async function handler(req: Req, res: Res): Promise<void> {
 
   const emit = (ev: SseEvent) => {
     try {
-      res.write(`data: ${JSON.stringify(ev)}\n\n`);
+      // نام سرویس/مدل/دنبالهٔ کلید هرگز به کلاینت نمی‌رود (server/ai/publicView.ts)
+      res.write(`data: ${JSON.stringify(publicSseEvent(ev as any))}\n\n`);
     } catch {
       /* کلاینت اتصال را قطع کرده — بی‌صدا ادامه می‌دهیم */
     }

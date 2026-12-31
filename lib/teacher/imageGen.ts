@@ -18,15 +18,13 @@ export type ImageEngineName = 'cloudflare' | 'siliconflow' | 'pollinations';
 /** نشانی پراکسی تصویر — وب same-origin (CSP) · نیتیو آدرس مطلق سرور (apiBase) */
 export const IMAGE_PROXY_URL = apiUrl('/api/img');
 
-export function imageEngineLabelFa(engine: ImageEngineName): string {
-  switch (engine) {
-    case 'cloudflare':
-      return 'Cloudflare FLUX';
-    case 'siliconflow':
-      return 'SiliconFlow';
-    default:
-      return 'موتور بدون کلید (Pollinations)';
-  }
+/**
+ * برچسب کاربری موتور تصویر — عمداً خنثی.
+ * درخواست محصول (کار ۶۳): نام سرویس/مدل سازندهٔ تصویر به معلم نشان داده نشود.
+ * تفکیک واقعی موتور فقط در لاگ سمت سرور می‌ماند.
+ */
+export function imageEngineLabelFa(_engine: ImageEngineName): string {
+  return 'تصویر ساخته شد';
 }
 
 export function looksLikeImageEngine(v: unknown): v is ImageEngineName {

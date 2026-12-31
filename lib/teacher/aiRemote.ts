@@ -489,7 +489,7 @@ export async function askGeminiWithKeys(
     const anyLimit = pool.some((k) => geminiKeyState(k).status === 'limit');
     return anyLimit
       ? { ok: false, code: 'limit', message: 'سهمیهٔ همهٔ کلیدها موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' }
-      : { ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای Gemini معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' };
+      : { ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای شخصی معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' };
   }
 
   let sawLimit = false;
@@ -522,7 +522,7 @@ export async function askGeminiWithKeys(
   }
 
   if (sawLimit) return withHealth({ ok: false, code: 'limit', retryAfterSec: lastErr?.retryAfterSec, message: 'سهمیهٔ کلیدها موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' });
-  if (sawBad && (!lastErr || lastErr.code === 'key')) return withHealth({ ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای Gemini معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' });
+  if (sawBad && (!lastErr || lastErr.code === 'key')) return withHealth({ ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای شخصی معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' });
   return withHealth(lastErr || { ok: false, code: 'unknown', message: remoteErrorFa('unknown') });
 }
 
@@ -580,7 +580,7 @@ export async function askGroqAI(
       };
     }
     if (res.status === 401 || res.status === 403) {
-      return { ok: false, code: 'key', message: 'کلید Groq معتبر نیست؛ کلید را اصلاح یا حذف کن.' };
+      return { ok: false, code: 'key', message: 'کلید شخصی معتبر نیست؛ کلید را اصلاح یا حذف کن.' };
     }
     if (!res.ok) return { ok: false, code: 'unknown', message: remoteErrorFa('unknown') };
 
@@ -644,8 +644,8 @@ export async function askGroqWithKeys(
   if (!eligible.length) {
     const anyLimit = pool.some((k) => groqKeyState(k).status === 'limit');
     return anyLimit
-      ? { ok: false, code: 'limit', message: 'سهمیهٔ همهٔ کلیدهای Groq موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' }
-      : { ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای Groq معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' };
+      ? { ok: false, code: 'limit', message: 'سهمیهٔ کلیدهای شخصی موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' }
+      : { ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای شخصی معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' };
   }
 
   let sawLimit = false;
@@ -677,8 +677,8 @@ export async function askGroqWithKeys(
     lastErr = r;
   }
 
-  if (sawLimit) return withHealth({ ok: false, code: 'limit', retryAfterSec: lastErr?.retryAfterSec, message: 'سهمیهٔ کلیدهای Groq موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' });
-  if (sawBad && (!lastErr || lastErr.code === 'key')) return withHealth({ ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای Groq معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' });
+  if (sawLimit) return withHealth({ ok: false, code: 'limit', retryAfterSec: lastErr?.retryAfterSec, message: 'سهمیهٔ کلیدهای شخصی موقتاً پر است؛ کمی بعد دوباره تلاش کن یا «شارژ مجدد» بزن.' });
+  if (sawBad && (!lastErr || lastErr.code === 'key')) return withHealth({ ok: false, code: 'key', message: 'هیچ‌کدام از کلیدهای شخصی معتبر نیست؛ کلیدها را اصلاح یا حذف کن.' });
   return withHealth(lastErr || { ok: false, code: 'unknown', message: remoteErrorFa('unknown') });
 }
 
@@ -872,7 +872,7 @@ export async function askTeacherAI(
         engine: 'groq',
         keyTail: q.keyTail,
         modelUsed: q.modelUsed,
-        note: keys.length ? 'پاسخ از موتور پشتیبان Groq ساخته شد (موتور قبلی در دسترس نبود).' : undefined,
+        note: keys.length ? 'پاسخ با مسیر پشتیبان ساخته شد.' : undefined,
       });
     }
     if (q.code === 'key') { keyErr = keyErr || q; keyErrEngine = keyErrEngine || 'groq'; }
@@ -891,7 +891,7 @@ export async function askTeacherAI(
     keylessRes = await askKeyless();
     if (keylessRes.ok) {
       const viaCf = keylessRes.engine === 'cloudflare';
-      const label = viaCf ? 'پلهٔ یدکی Cloudflare' : 'موتور بدون کلید';
+      const label = viaCf ? 'مسیر پشتیبان' : 'موتور بدون کلید';
       const note = keys.length || groqKeys.length
         ? limitErr?.code === 'limit'
           ? `پاسخ از ${label} ساخته شد (سهمیهٔ کلیدها موقتاً در دسترس نبود).`
@@ -949,7 +949,7 @@ export async function askTeacherAI(
   const p = keylessRes ?? (await askKeyless());
   if (p.ok) {
     const viaFallback = p.engine === 'cloudflare';
-    const label = viaFallback ? 'پلهٔ یدکی Cloudflare' : 'موتور بدون کلید';
+    const label = viaFallback ? 'مسیر پشتیبان' : 'موتور بدون کلید';
     const note = keys.length || groqKeys.length
       ? limitErr?.code === 'limit'
         ? `پاسخ از ${label} ساخته شد (سهمیهٔ کلیدها موقتاً در دسترس نبود).`

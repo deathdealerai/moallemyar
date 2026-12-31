@@ -2590,8 +2590,9 @@ test('تصویرسازی: پیوند Pollinations، پراکسی مشترک، ج
   const u = buildPollinationsUrl('a red apple', { width: 512, height: 768, seed: 7 });
   assert.ok(u.startsWith('https://image.pollinations.ai/prompt/a%20red%20apple'), 'پیوند Pollinations درست نیست');
   assert.ok(u.includes('width=512') && u.includes('height=768') && u.includes('nologo=true') && u.includes('seed=7'), 'پارامترهای Pollinations ناقص است');
-  assert.equal(imageEngineLabelFa('cloudflare'), 'Cloudflare FLUX');
-  assert.equal(imageEngineLabelFa('pollinations'), 'موتور بدون کلید (Pollinations)');
+  // کار ۶۳: نام سرویس/مدل سازندهٔ تصویر به معلم نشان داده نمی‌شود
+  assert.equal(imageEngineLabelFa('cloudflare'), 'تصویر ساخته شد');
+  assert.equal(imageEngineLabelFa('pollinations'), 'تصویر ساخته شد');
   assert.ok(IMAGE_PROXY_URL.endsWith('/api/img'), 'نشانی پراکسی تصویر درست نیست');
 
   const orig = (globalThis as any).fetch;
@@ -3162,7 +3163,9 @@ test('دستیار ۰٫۹: کارت‌های فرمان اجرایی، موتو�
   assert.ok(src.includes('toggleVoiceChat'), 'گفت‌وگوی صوتی وصل نیست');
   assert.ok(src.includes('speakFa'), 'پاسخ گفتاری خوانده نمی‌شود');
   assert.ok(src.includes('groqPool'), 'کلیدهای Groq به گفت‌وگو داده نمی‌شوند');
-  assert.ok(src.includes('کلیدهای برنامه به‌صورت خودکار از سرور'), 'نحوهٔ تأمین کلیدهای برنامه (سرور) به معلم گفته نمی‌شود');
+  // کار ۶۳: متن کاربر نباید از «سرور/موتور/مدل» حرف بزند؛ فقط سهمیهٔ رایگان و کلید شخصی
+  assert.ok(src.includes('سهمیهٔ رایگان'), 'گزینهٔ استفادهٔ بدون کلید به معلم گفته نمی‌شود');
+  assert.equal(/Gemini\s*—\s*موتور|Groq\s*—\s*موتور/.test(src), false, 'نام سرویس/موتور نباید در صفحه دیده شود');
   const engine = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
   assert.ok(engine.includes('moallemyar-action'), 'پروتکل فرمان به مدل گفته نشده');
   assert.ok(engine.includes('askGroqWithKeys'), 'موتور پشتیبان Groq نیست');
@@ -3176,7 +3179,8 @@ test('دستیار: تصویرسازی (FLUX ← SiliconFlow ← Pollinations) �
   const src = readFileSync('screens/teacher/AiAssistant.tsx', 'utf8');
   assert.ok(src.includes('generateTeachingImage'), 'ساخت تصویر به صفحه وصل نیست');
   assert.ok(src.includes('expandImagePrompt'), 'پرامپت تصویر ساخته نمی‌شود');
-  assert.ok(src.includes('imageEngineLabelFa'), 'برچسب موتور تصویر نمایش داده نمی‌شود');
+  assert.equal(src.includes('imageEngineLabelFa'), false, 'برچسب موتور تصویر نباید نمایش داده شود');
+  assert.ok(src.includes('تصویر ساخته شد'), 'وضعیت ساخت تصویر برای کاربر روشن نیست');
   assert.ok(src.includes('تصویرسازی'), 'دکمهٔ تصویرسازی نیست');
   assert.ok(src.includes('ساخت تصویر برای این درس'), 'دکمهٔ تصویر درس نیست');
   assert.ok(src.includes('در حال ساخت تصویر'), 'وضعیت ساخت تصویر نیست');
@@ -3429,12 +3433,14 @@ test('فاز ۱: handler /api/ai/chat — 405/400/429 ساخت‌یافته و �
     // بی‌مدرک نباشد؛ روش‌های دیگر همچنان ۴۰۵ می‌گیرند.
     let res = mkRes();
     await chatHandler({ method: 'GET', headers: {} }, res);
-    assert.equal(res.statusCode, 200, 'GET باید وضعیت موتورها را بدهد');
+    assert.equal(res.statusCode, 200, 'GET باید وضعیت آمادگی را بدهد');
     const raw: any = (res as any).body;
     const health = typeof raw === 'string' ? JSON.parse(raw || '{}') : raw;
     assert.equal(health.ok, true);
-    assert.equal(typeof health.engines, 'object', 'پاسخ GET باید فهرست موتورها را داشته باشد');
-    assert.ok(!JSON.stringify(health).includes('AIza'), 'هیچ کلیدی نباید در پاسخ سلامت باشد');
+    assert.equal(typeof health.ready, 'boolean', 'پاسخ GET باید فقط «آماده/غیرآماده» بدهد');
+    // کار ۶۳: نام موتور/مدل هم نباید افشا شود
+    assert.equal('engines' in health, false, 'فهرست موتورها نباید به کلاینت برگردد');
+    assert.ok(!/gemini|groq|pollinations|AIza/i.test(JSON.stringify(health)), 'هیچ نام موتور یا کلیدی در پاسخ سلامت نباشد');
 
     res = mkRes();
     await chatHandler({ method: 'PUT', headers: {} }, res);
@@ -6132,17 +6138,82 @@ test('امنیت: سقف حافظهٔ محدودیت نرخ، سهمیهٔ هم�
   assert.equal(rateLimit('active-user', now).ok, false, 'کاربر مصرف‌کننده نباید سهمیهٔ تازه بگیرد');
 });
 
-test('امنیت: هیچ نشانی عمومی کلید در کد سرور سخت‌کد نشده و فید بدون توکن خوانده نمی‌شود', async () => {
+test('چرخهٔ کلید رایگان: بدون env هم از فید سرور شارژ می‌شود و کلید به کلاینت نمی‌رسد', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync('server/ai/keys.ts', 'utf8');
-  assert.equal(/https?:\/\/[^\s'"]+\/keys\.json/.test(src), false, 'نشانی فید کلید نباید در کد باشد');
-  assert.ok(src.includes('KEYS_FEED_URL') && src.includes('KEYS_FEED_TOKEN'), 'فید فقط با env و توکن');
   const { platformKeys, resetKeysFeedCache } = await import('../server/ai/keys');
+  const src = readFileSync('server/ai/keys.ts', 'utf8');
+
+  // ۱) نشانی فید فقط سمت سرور است؛ هیچ‌جای باندل کلاینت/اپ نیست
+  assert.ok(/moallemyar-keys/.test(src), 'نشانی پیش‌فرض فید سرور باید موجود باشد');
+  const clientFiles = ['lib/teacher/keyFeed.ts', 'lib/teacher/keyState.ts', 'lib/teacher/aiRemote.ts'];
+  for (const f of clientFiles) {
+    const body = readFileSync(f, 'utf8');
+    assert.equal(/moallemyar-keys/.test(body), false, `نشانی فید نباید در ${f} باشد`);
+  }
+
+  // ۲) بدون env: فید پیش‌فرض خوانده می‌شود (کاربر بدون کلید هم AI دارد)
   delete process.env.KEYS_FEED_URL;
   delete process.env.KEYS_FEED_TOKEN;
   delete process.env.GEMINI_API_KEYS;
+  delete process.env.GROQ_API_KEYS;
   resetKeysFeedCache();
-  assert.deepEqual(await platformKeys('gemini'), [], 'بدون env و بدون فید، هیچ کلیدی نباید بیاید');
+  const origFetch = (globalThis as any).fetch;
+  let asked = '';
+  let sentAuth = '';
+  (globalThis as any).fetch = async (u: any, init: any) => {
+    asked = String(u);
+    sentAuth = String(init?.headers?.Authorization || '');
+    return new Response(JSON.stringify({ gemini: ['AIzaFEED111111'], groq: ['gsk_feed222222'] }), { status: 200 });
+  };
+  try {
+    assert.deepEqual(await platformKeys('gemini'), ['AIzaFEED111111'], 'فید رایگان باید کلید بدهد');
+    assert.ok(asked.includes('moallemyar-keys'), 'نشانی فید پیش‌فرض صدا زده نشد');
+    assert.equal(sentAuth, '', 'بدون توکن، هدر احراز هویت فرستاده نمی‌شود');
+
+    // ۳) با env و توکن: همان فید با Authorization خوانده می‌شود
+    process.env.KEYS_FEED_URL = 'https://keys.example.test/feed.json';
+    process.env.KEYS_FEED_TOKEN = 'tok-123';
+    resetKeysFeedCache();
+    await platformKeys('groq');
+    assert.ok(asked.includes('keys.example.test'), 'نشانی env اولویت ندارد');
+    assert.equal(sentAuth, 'Bearer tok-123', 'توکن فید ارسال نشد');
+
+    // ۴) نشانی ناامن (http) پذیرفته نمی‌شود
+    process.env.KEYS_FEED_URL = 'http://evil.example/feed.json';
+    resetKeysFeedCache();
+    asked = '';
+    assert.deepEqual(await platformKeys('gemini'), [], 'نشانی http نباید خوانده شود');
+    assert.equal(asked, '', 'درخواستی نباید به نشانی ناامن برود');
+  } finally {
+    (globalThis as any).fetch = origFetch;
+    delete process.env.KEYS_FEED_URL;
+    delete process.env.KEYS_FEED_TOKEN;
+    resetKeysFeedCache();
+  }
+});
+
+test('حریم مدل: خروجی SSE هیچ نام موتور/مدل و هیچ بخشی از کلید را به کلاینت نمی‌دهد', async () => {
+  const { publicSseEvent, scrubSecrets } = await import('../server/ai/publicView');
+  const done = publicSseEvent({
+    t: 'done', engine: 'gemini', model: 'gemini-3.5-flash-lite', keyTail: '…9f2', ms: 1200,
+    note: 'پاسخ از موتور پشتیبان Groq ساخته شد', keyHealth: [{ provider: 'gemini', tail: '…9f2', status: 'limit' }],
+  }) as any;
+  assert.deepEqual(Object.keys(done).sort(), ['health', 'ms', 'note', 't'], 'کلیدهای اضافی در رویداد پایان');
+  assert.equal(/gemini|groq|flash|9f2/i.test(JSON.stringify(done)), false, 'نام موتور/مدل/دنبالهٔ کلید لو رفت');
+  assert.deepEqual(done.health, { limit: 1, bad: 0 }, 'شمارش سلامت باید بماند (بدون دنبالهٔ کلید)');
+
+  const err = publicSseEvent({
+    t: 'error', code: 'key', message: 'کلید AIzaSYD1234567890 نامعتبر است', debug: 'gemini:401',
+    keyHealth: [{ provider: 'groq', tail: 'abcd', status: 'bad' }],
+  }) as any;
+  assert.equal('debug' in err, false, 'debug نباید به کلاینت برود');
+  assert.equal(/AIza|debug/i.test(JSON.stringify(err)), false, 'کلید یا debug لو رفت');
+  assert.deepEqual(err.health, { limit: 0, bad: 1 });
+
+  // delta دست‌نخورده می‌ماند (متن پاسخ)
+  assert.deepEqual(publicSseEvent({ t: 'delta', text: 'سلام' }), { t: 'delta', text: 'سلام' });
+  assert.equal(scrubSecrets('مدل gemini-2 پاسخ داد؛ کلید gsk_abcdefghijk'), 'مدل هوش مصنوعی پاسخ داد؛ کلید •••');
+  assert.equal(/gemini|groq/i.test(scrubSecrets('پاسخ از موتور پشتیبان Groq ساخته شد')), false, 'نام سرویس در متن آزاد نباید بماند');
 });
 
 test('امنیت: درگاه‌های AI درخواست بین‌مبدأ (سوءاستفادهٔ سهمیه) را رد می‌کنند', async () => {

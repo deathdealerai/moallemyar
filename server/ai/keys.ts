@@ -9,18 +9,21 @@
 import { parseManifestText } from '../../lib/teacher/keyFeed';
 
 /**
- * ⚠ امنیت (کار ۶۲): پیش‌تر اینجا یک نشانی پیش‌فرضِ **عمومی** بود و همان فایل
- * روی اینترنت کلیدهای واقعی Gemini/Groq را (با CORS باز) برمی‌گرداند؛ یعنی هر
- * کسی با دانستن یک URL می‌توانست کلیدها را بردارد و سهمیه/حساب را بسوزاند.
+ * چرخهٔ کلیدهای مشترک («شارژ خودکار») — بدون نیاز به کلید شخصی معلم.
  *
- * قاعدهٔ اکنون:
- *  ۱) نشانی فید فقط از متغیر محیطی `KEYS_FEED_URL` می‌آید (هیچ نشانی در کد نیست).
- *  ۲) فید باید با توکن مشترک `KEYS_FEED_TOKEN` خوانده شود؛ بدون توکن، فید
- *     خوانده نمی‌شود. میزبان فید هم باید همان توکن را بخواهد.
- *  ۳) فقط https پذیرفته می‌شود (به‌جز localhost برای توسعه).
- * راه پیشنهادی و ایمن‌تر: کلیدها را در env سرور (`GEMINI_API_KEYS`/`GROQ_API_KEYS`)
- * بگذارید و فید را کاملاً کنار بگذارید.
+ * ترتیب تأمین کلید برای سرور:
+ *  ۱) متغیرهای محیطی `GEMINI_API_KEYS` / `GROQ_API_KEYS` (پایدارترین و امن‌ترین راه)
+ *  ۲) فهرست زندهٔ کلیدها؛ نشانی از `KEYS_FEED_URL` و اگر نبود از نشانی پیش‌فرض
+ *     سرویس کلید. این فهرست فقط **سمت سرور** خوانده می‌شود و هیچ کلیدی به مرورگر
+ *     یا دستگاه معلم نمی‌رسد؛ خروجی درگاه‌های AI هم نام سرویس/مدل را برنمی‌گرداند
+ *     (نگاه کنید به `publicView.ts`).
+ *
+ * امنیت (کار ۶۲): اگر `KEYS_FEED_TOKEN` تنظیم شود، فید با `Authorization: Bearer`
+ * خوانده می‌شود؛ میزبان فید باید همان توکن را بخواهد. فقط https پذیرفته می‌شود
+ * (به‌جز localhost برای توسعه). برای جابه‌جایی/شارژ کلیدها کافی است محتوای فید
+ * عوض شود — بدون انتشار نسخهٔ جدید برنامه.
  */
+const DEFAULT_FEED = 'https://moallemyar-keys.vercel.app/keys.json';
 const FEED_TTL_MS = 10 * 60 * 1000;
 
 type FeedCache = { at: number; gemini: string[]; groq: string[] };
@@ -46,12 +49,19 @@ function feedUrl(): string {
     const v = process.env.KEYS_FEED_URL;
     if (typeof v === 'string' && v.trim()) {
       const url = v.trim();
-      if (/^https:\/\//i.test(url) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(url)) return url;
+      // env تنظیم‌شده ولی ناامن (http/غیرمجاز) → عمداً هیچ فیدی خوانده نمی‌شود
+      // (خطای پیکربندی نباید پنهان شود و نباید به نشانی پیش‌فرض برگردد)
+      return isSafeFeedUrl(url) ? url : '';
     }
   } catch {
     /* محیط بدون process */
   }
-  return '';
+  return DEFAULT_FEED;
+}
+
+/** فقط https (یا localhost برای توسعه) */
+function isSafeFeedUrl(url: string): boolean {
+  return /^https:\/\//i.test(url) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(url);
 }
 
 function feedToken(): string {
@@ -68,13 +78,15 @@ async function feedKeys(): Promise<FeedCache> {
   if (feedCache && Date.now() - feedCache.at < FEED_TTL_MS) return feedCache;
   const url = feedUrl();
   const token = feedToken();
-  // بدون نشانی یا بدون توکن، فید خوانده نمی‌شود (فید عمومی = افشای کلید)
-  if (!url || !token) return feedCache || { at: 0, gemini: [], groq: [] };
+  if (!url || !isSafeFeedUrl(url)) {
+    // پیکربندی ناامن (مثلاً http) → هیچ کلیدی؛ کش منبع قبلی هم استفاده نمی‌شود
+    feedCache = null;
+    return { at: 0, gemini: [], groq: [] };
+  }
   try {
-    const res = await fetch(url, {
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(8000),
-    });
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
     if (res.ok) {
       const parsed = parseManifestText(await res.text());
       if (parsed) {

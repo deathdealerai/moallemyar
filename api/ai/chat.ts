@@ -9,6 +9,7 @@ import { HttpError, precheckChat, runChat, type SseEvent } from '../../server/ai
 import { engineStatus } from '../../server/ai/health';
 import { clientIpFrom } from '../../server/ai/clientIp';
 import { checkOrigin } from '../../server/ai/originGuard';
+import { publicSseEvent } from '../../server/ai/publicView';
 
 type Req = {
   method?: string;
@@ -39,8 +40,10 @@ export default async function handler(req: Req, res: Res): Promise<void> {
     return;
   }
   if (method === 'GET') {
-    // تشخیص سریع: کدام پلهٔ زنجیره کلید دارد؟ فقط بله/خیر — هیچ بخشی از کلید برنمی‌گردد.
-    res.status(200).json({ ok: true, service: 'moallemyar-chat', engines: engineStatus() });
+    // فقط «آماده/غیرآماده» — نام موتور یا مدل به کلاینت داده نمی‌شود.
+    const status = engineStatus() as unknown as Record<string, unknown>;
+    const ready = Object.values(status).some((v) => v === true);
+    res.status(200).json({ ok: true, service: 'moallemyar-chat', ready });
     return;
   }
   if (method !== 'POST') {
@@ -68,7 +71,8 @@ export default async function handler(req: Req, res: Res): Promise<void> {
 
   const emit = (ev: SseEvent) => {
     try {
-      res.write(`data: ${JSON.stringify(ev)}\n\n`);
+      // نام سرویس/مدل/دنبالهٔ کلید هرگز به کلاینت نمی‌رود (server/ai/publicView.ts)
+      res.write(`data: ${JSON.stringify(publicSseEvent(ev as any))}\n\n`);
     } catch {
       /* کلاینت اتصال را قطع کرده — بی‌صدا ادامه می‌دهیم */
     }

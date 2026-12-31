@@ -45,7 +45,7 @@ import { speakFa, stopSpeak, isTtsSupported } from '../../lib/tts';
 import { generateTeacherAI, parseRequest, type AiMeta } from '../../lib/teacher/aiLocal';
 import { startVoice, isVoiceSupported, voiceErrorFa, type VoiceHandle } from '../../lib/voice';
 import {
-  generateTeachingImage, expandImagePromptDetailed, imageEngineLabelFa, isInfographicRequest,
+  generateTeachingImage, expandImagePromptDetailed, isInfographicRequest,
   canUseFallbackImagePrompt, ImagePromptUnavailableError, type ImageEngineName,
 } from '../../lib/teacher/imageGen';
 import { buildInfographicContent, buildInfographicSvg, infographicDimensions, InfographicContentError, type InfographicContent } from '../../lib/teacher/infographic';
@@ -473,7 +473,7 @@ export function AiAssistant() {
         ? error.message
         : infographicError?.failure === 'ai-unavailable'
           ? remoteCode === 'key'
-            ? 'پاسخ اینفوگرافیک از موتور هوش مصنوعی دریافت نشد؛ کلید تنظیم‌شده معتبر نیست. کلید را اصلاح کن یا دوباره تلاش کن.'
+            ? 'پاسخ اینفوگرافیک از هوش مصنوعی دریافت نشد؛ کلید شخصی معتبر نیست. کلید را اصلاح کن یا دوباره تلاش کن.'
             : remoteCode === 'limit'
               ? 'سهمیهٔ موتورهای هوش مصنوعی موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن.'
               : remoteCode === 'network'
@@ -719,7 +719,7 @@ export function AiAssistant() {
     box.click();
   };
 
-  /* ---------------- موتور هوش مصنوعی (کلید Gemini) ---------------- */
+  /* ---------------- کلید شخصی هوش مصنوعی ---------------- */
 
   const saveKey = () => {
     const k = keyInput.trim();
@@ -727,17 +727,17 @@ export function AiAssistant() {
       addGroqKey(k);
       setKeyInput('');
       setKeyVer((v) => v + 1);
-      flash('کلید Groq به بانک اضافه شد ✓ در چرخش خودکار قرار گرفت.');
+      flash('کلید شخصی اضافه شد ✓ در چرخش خودکار قرار گرفت.');
       return;
     }
     if (looksLikeGeminiKey(k)) {
       addGeminiKey(k);
       setKeyInput('');
       setKeyVer((v) => v + 1);
-      flash('کلید Gemini به بانک اضافه شد ✓ در چرخش خودکار قرار گرفت.');
+      flash('کلید شخصی اضافه شد ✓ در چرخش خودکار قرار گرفت.');
       return;
     }
-    flash('شکل کلید درست نیست؛ کلید Google با AIza/AQ و کلید Groq با gsk_ شروع می‌شود.');
+    flash('شکل کلید درست نیست؛ کلید را کامل و بدون فاصله بچسبان.');
   };
 
   const removeKey = (key: string, bank: 'gemini' | 'groq') => {
@@ -1014,23 +1014,24 @@ export function AiAssistant() {
     const stateOf = (k: string) => (bank === 'groq' ? groqKeyState(k) : geminiKeyState(k));
     return (
       <>
-        {personal.map((k) => {
+        {personal.map((k, i) => {
           const st = keyStatusFa(stateOf(k));
           return (
             <Row key={`p-${bank}-${k}`} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.cardAlt, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 8 }}>
               <Row gap={6}>
                 <Ionicons name="key-outline" size={14} color={theme.subtext} />
-                <T size={11.5} weight="700" color={theme.text} style={{ textAlign: 'left' }}>{keyTail(k)}</T>
+                {/* هیچ بخشی از کلید نمایش داده نمی‌شود (نه اول، نه آخر) */}
+                <T size={11.5} weight="700" color={theme.text} style={{ textAlign: 'right' }}>{`کلید شخصی ${toFa(i + 1)}`}</T>
                 <Pill label={st.label} color={st.color} bg={st.color + '18'} />
               </Row>
-              <Pressable onPress={() => removeKey(k, bank)} hitSlop={8} accessibilityLabel={`حذف کلید ${keyTail(k)}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={15} color={theme.danger} />
+              <Pressable onPress={() => removeKey(k, bank)} hitSlop={8} accessibilityLabel={`حذف کلید شخصی ${toFa(i + 1)}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={15} color={theme.danger} />
               </Pressable>
             </Row>
           );
         })}
         {!personal.length && (
           <T size={11} color={theme.muted} style={{ textAlign: 'right' }}>
-            {bank === 'gemini' ? 'کلید شخصی Gemini ثبت نشده — کلیدهای برنامه به‌صورت خودکار از سرور استفاده می‌شوند.' : 'کلید شخصی Groq ثبت نشده (اختیاری — موتور پشتیبان از سرور).'}
+            کلید شخصی ثبت نشده — تا وقتی کلید خودت را اضافه نکرده‌ای، هوش مصنوعی معلم‌یار خودکار از سهمیهٔ رایگان برنامه استفاده می‌کند.
           </T>
         )}
       </>
@@ -1413,7 +1414,7 @@ export function AiAssistant() {
                       </View>
                     )}
                     <Row gap={6}>
-                      <Pill label={imageEngineLabelFa(m.image.engine)} color={theme.accent} bg={theme.accent + '1A'} />
+                      <Pill label="تصویر ساخته شد" color={theme.accent} bg={theme.accent + '1A'} />
                       {!!m.image.uri && (
                         <Pressable onPress={() => transferVisualOutput(m, 'save')} accessibilityLabel="ذخیره یا دانلود تصویر PNG" disabled={transferBusy}
                           style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center', opacity: transferBusy ? 0.6 : 1 }}>
@@ -1435,9 +1436,8 @@ export function AiAssistant() {
                 </Pressable>
               </Row>
             )}
-            {m.status === 'done' && m.engine === 'gemini' && <Row gap={5}><Pill label="Google Gemini" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
-            {m.status === 'done' && m.engine === 'groq' && <Row gap={5}><Pill label="Groq — موتور پشتیبان" color={theme.success} bg={theme.success + '1A'} />{!!m.keyTail && <Pill label={`کلید ${m.keyTail}`} color={theme.muted} bg={theme.cardAlt} />}</Row>}
-            {m.status === 'done' && m.engine === 'pollinations' && <Pill label="موتور بدون کلید" color={theme.accent} bg={theme.accent + '1A'} />}
+            {/* نام سرویس/مدل و هیچ بخشی از کلید نمایش داده نمی‌شود */}
+            {m.status === 'done' && <Pill label="پاسخ آماده" color={theme.success} bg={theme.success + '1A'} />}
             {m.status === 'done' && !!m.engine && !['gemini', 'groq', 'pollinations'].includes(m.engine) && (
               <Row gap={5}>
                 <Pill
@@ -1506,21 +1506,21 @@ export function AiAssistant() {
         />
       </View>
 
-      {/* پنل بانک کلیدهای هوش مصنوعی — چرخش خودکار بین Gemini ← Groq؛ کلیدهای شخصی فقط روی همین دستگاه */}
+      {/* پنل کلید شخصی — چرخش خودکار سمت سرور انجام می‌شود و نام سرویس/مدل به کاربر نشان داده نمی‌شود */}
       {showEngine && (
         <View style={{ marginHorizontal: gutter, marginTop: 8, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 12, gap: 8, maxWidth: 640, alignSelf: 'center', width: '100%' }}>
           <Row gap={7} style={{ justifyContent: 'space-between' }}>
             <Row gap={7}>
               <Ionicons name="hardware-chip-outline" size={16} color={theme.primary} />
-              <T size={12.5} weight="800" color={theme.text}>بانک کلیدهای هوش مصنوعی</T>
+              <T size={12.5} weight="800" color={theme.text}>کلید شخصی هوش مصنوعی (اختیاری)</T>
             </Row>
             <Pressable onPress={() => setShowEngine(false)} hitSlop={8} accessibilityLabel="بستن" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={17} color={theme.muted} />
             </Pressable>
           </Row>
           <T size={11.5} color={theme.subtext} style={{ lineHeight: 21, textAlign: 'right' }}>
             {hasKey
-              ? `✅ ${toFa(pool.length + groqPool.length)} کلید در چرخش خودکار است (Gemini ← Groq ← موتور بدون کلید). اگر سهمیهٔ موتوری پر شود، خودکار موتور بعدی فعال می‌شود و کار تو متوقف نمی‌شود.`
-              : 'الان از «موتور بدون کلید» با سهمیهٔ محدود استفاده می‌شود. کلیدهای رایگان Google Gemini یا Groq را اضافه کن تا سهمیهٔ بسیار بالاتری داشته باشی.'}
+              ? 'سهمیهٔ رایگان برنامه فعال است. اگر ظرفیت یک سرویس پر شود، معلم‌یار خودکار سرویس دیگری را ادامه می‌دهد و کار تو متوقف نمی‌شود.'
+              : 'کلید شخصی نداری؛ معلم‌یار با سهمیهٔ رایگان سرور کار می‌کند. اگر کلید خودت را از هر سرویس رایگان یا پولی اضافه کنی، سهمیهٔ اختصاصی خودت استفاده می‌شود.'}
           </T>
           {health.total > 0 && (
             <T size={11} color={theme.subtext} style={{ lineHeight: 20, textAlign: 'right' }}>
@@ -1529,15 +1529,15 @@ export function AiAssistant() {
           )}
 
           {/* Google Gemini */}
-          <Row gap={6}><Ionicons name="logo-google" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>Google Gemini — موتور اصلی</T></Row>
+          <Row gap={6}><Ionicons name="key-outline" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>کلید شخصی (نوع اول)</T></Row>
           {bankRows('gemini')}
 
           {/* Groq */}
-          <Row gap={6}><Ionicons name="flash-outline" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>Groq — موتور پشتیبان</T></Row>
+          <Row gap={6}><Ionicons name="key-outline" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>کلید شخصی (نوع دوم)</T></Row>
           {bankRows('groq')}
 
           {/* هوش‌های دیگر — ارائه‌دهندههای سازگار با OpenAI (فاز: امکان افزودن) */}
-          <Row gap={6}><Ionicons name="add-circle-outline" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>هوش‌های دیگر — SambaNova / Cloudflare / OpenRouter / … (اختیاری)</T></Row>
+          <Row gap={6}><Ionicons name="add-circle-outline" size={14} color={theme.primary} /><T size={11.5} weight="800" color={theme.text}>کلید سرویس‌های دیگر (اختیاری)</T></Row>
           <Row gap={6} style={{ flexWrap: 'wrap' }}>
             {EXTRA_PROVIDERS.map((p) => {
               const active = extraSel === p.id;
@@ -1563,7 +1563,7 @@ export function AiAssistant() {
           </Row>
           {!extraSel && (
             <T size={11} color={theme.muted} style={{ textAlign: 'right' }}>
-              یک ارائه‌دهنده را انتخاب کن تا کلیدش را اضافه کنی؛ در زنجیره رایگان‌ها اول‌اند و سریع‌ترها جلوتر: Gemini ← Groq ← موتور بدون کلید ← این‌ها ← هوش‌های پولی.
+              اگر از سرویس دیگری کلید داری، آن را انتخاب کن و کلیدت را بچسبان؛ کلید فقط روی همین دستگاه می‌ماند.
             </T>
           )}
           {extraSel && (
@@ -1579,10 +1579,10 @@ export function AiAssistant() {
                 <Row key={`x-${extraSel}-${k}`} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.cardAlt, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 8 }}>
                   <Row gap={6}>
                     <Ionicons name="key-outline" size={14} color={theme.subtext} />
-                    <T size={11.5} weight="700" color={theme.text} style={{ textAlign: 'left' }}>{keyTail(k)}</T>
+                    <T size={11.5} weight="700" color={theme.text} style={{ textAlign: 'right' }}>کلید شخصی</T>
                     <Pill label={st.label} color={st.color} bg={st.color + '18'} />
                   </Row>
-                  <Pressable onPress={() => removeExtraOne(extraSel, k)} hitSlop={8} accessibilityLabel={`حذف کلید ${keyTail(k)}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={15} color={theme.danger} />
+                  <Pressable onPress={() => removeExtraOne(extraSel, k)} hitSlop={8} accessibilityLabel="حذف کلید شخصی" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={15} color={theme.danger} />
                   </Pressable>
                 </Row>
                 );
@@ -1693,10 +1693,10 @@ export function AiAssistant() {
             );
           })()}
 
-          <Pressable onPress={() => setShowEngine((v) => !v)} accessibilityLabel="موتور هوش مصنوعی"
+          <Pressable onPress={() => setShowEngine((v) => !v)} accessibilityLabel="کلید شخصی هوش مصنوعی"
             style={{ flexDirection: 'row-reverse', gap: 8, alignItems: 'center', alignSelf: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
             <Ionicons name="hardware-chip-outline" size={15} color={hasKey ? theme.success : theme.subtext} />
-            <T size={11} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? `موتورهای کلیددار فعال${groqPool.length ? ' — Gemini + Groq' : ' — Gemini'}` : 'موتور بدون کلید — افزودن کلید برای سهمیهٔ بالا'}</T>
+            <T size={11} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? 'سهمیهٔ اختصاصی فعال (کلید شخصی)' : 'سهمیهٔ رایگان — افزودن کلید شخصی برای سهمیهٔ بیشتر'}</T>
           </Pressable>
         </ScrollView>
       ) : (
@@ -1723,10 +1723,10 @@ export function AiAssistant() {
               <Ionicons name={voiceChat ? 'volume-high-outline' : 'volume-mute-outline'} size={15} color={voiceChat ? theme.primary : theme.subtext} />
               <T size={11.5} weight="700" color={voiceChat ? theme.primary : theme.subtext}>گفت‌وگوی صوتی</T>
             </Pressable>
-            <Pressable onPress={() => setShowEngine((v) => !v)} accessibilityLabel="موتور هوش مصنوعی"
+            <Pressable onPress={() => setShowEngine((v) => !v)} accessibilityLabel="کلید شخصی هوش مصنوعی"
               style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
               <Ionicons name="hardware-chip-outline" size={15} color={hasKey ? theme.success : theme.subtext} />
-              <T size={11.5} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? (groqPool.length ? 'Gemini + Groq' : 'Gemini') : 'موتور بدون کلید'}</T>
+              <T size={11.5} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? 'کلید شخصی' : 'سهمیهٔ رایگان'}</T>
             </Pressable>
           </Row>
           </View>
