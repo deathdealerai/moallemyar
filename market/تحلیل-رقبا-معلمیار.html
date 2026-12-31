@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تحلیل رقبا — معلم‌یار در برابر اپلیکیشن‌های ایرانی و خارجی</title>
+<style>
+  :root{
+    --ink:#12211f; --sub:#4b6560; --line:#d9e5e2; --bg:#f6faf9;
+    --brand:#0f766e; --brand-soft:#e2f2ef; --warn:#b45309; --warn-soft:#fdf3e3;
+    --good:#15803d; --good-soft:#e8f6ec; --bad:#b91c1c; --bad-soft:#fdeaea;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:0 0 64px; background:var(--bg); color:var(--ink);
+    font-family:"Vazirmatn","IRANSans","Segoe UI",Tahoma,sans-serif;
+    font-size:15.5px; line-height:1.95;
+  }
+  .wrap{max-width:1080px; margin:0 auto; padding:0 22px}
+  header.hero{
+    background:linear-gradient(135deg,#0f766e,#115e59 58%,#134e4a);
+    color:#effcf9; padding:44px 0 38px; margin-bottom:26px;
+    border-bottom:4px solid #0b4f4a;
+  }
+  header.hero h1{margin:0 0 10px; font-size:29px; line-height:1.5; font-weight:800}
+  header.hero p{margin:0; color:#c8ece6; font-size:15px}
+  .meta{margin-top:16px; display:flex; flex-wrap:wrap; gap:8px}
+  .chip{
+    background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.28);
+    padding:4px 11px; border-radius:999px; font-size:12.5px; color:#eafbf7;
+  }
+  h2{
+    font-size:21px; margin:38px 0 14px; padding-bottom:8px;
+    border-bottom:2px solid var(--brand-soft); color:#0b4f4a;
+  }
+  h3{font-size:17px; margin:26px 0 8px; color:#0f5f58}
+  h4{font-size:15px; margin:16px 0 6px; color:#134e4a}
+  p{margin:9px 0}
+  ul,ol{margin:8px 0; padding-inline-start:22px}
+  li{margin:5px 0}
+  code{background:#eaf1ef; padding:1px 5px; border-radius:5px; font-size:13px; font-family:Consolas,monospace; direction:ltr; display:inline-block}
+  table{width:100%; border-collapse:collapse; margin:14px 0 6px; font-size:13.6px; background:#fff;
+        border:1px solid var(--line); border-radius:12px; overflow:hidden}
+  th,td{padding:10px 11px; text-align:right; vertical-align:top; border-bottom:1px solid var(--line)}
+  th{background:#eef5f3; color:#0b4f4a; font-weight:800; font-size:13px}
+  tbody tr:nth-child(even){background:#fbfdfc}
+  td.c{text-align:center; white-space:nowrap}
+  .card{background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:14px 0;
+        box-shadow:0 1px 2px rgba(16,60,55,.04)}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .tag{display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap}
+  .t-good{background:var(--good-soft); color:var(--good)}
+  .t-bad{background:var(--bad-soft); color:var(--bad)}
+  .t-warn{background:var(--warn-soft); color:var(--warn)}
+  .t-brand{background:var(--brand-soft); color:var(--brand)}
+  .lead{font-size:16.5px; background:#fff; border-inline-start:5px solid var(--brand);
+        padding:14px 18px; border-radius:10px; margin:16px 0}
+  .note{background:var(--warn-soft); border:1px solid #f0d9b3; border-radius:12px; padding:12px 16px; font-size:14px}
+  .ok{background:var(--good-soft); border:1px solid #c6e6ce; border-radius:12px; padding:12px 16px; font-size:14px}
+  .num{font-weight:800; color:var(--brand)}
+  .small{font-size:13px; color:var(--sub)}
+  a{color:#0b6d64}
+  .toc{columns:2; column-gap:26px; font-size:14px}
+  @media(max-width:760px){.toc{columns:1}}
+  .toc a{text-decoration:none; display:block; padding:3px 0; border-bottom:1px dotted #cfe0dc}
+  .kpi{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin:18px 0}
+  @media(max-width:820px){.kpi{grid-template-columns:1fr 1fr}}
+  .kpi div{background:#fff; border:1px solid var(--line); border-radius:12px; padding:13px; text-align:center}
+  .kpi b{display:block; font-size:22px; color:var(--brand); line-height:1.4}
+  .kpi span{font-size:12.5px; color:var(--sub)}
+  footer{margin-top:36px; border-top:1px solid var(--line); padding-top:16px; font-size:13px; color:var(--sub)}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>معلم‌یار در برابر بازار: اپلیکیشن‌های ایرانی و خارجی مشابه چه دارند که ما نداریم؟</h1>
+    <p>تحلیل رقابتی محصول — نسخهٔ معلم‌یار ۱٫۱٫۲۱ (versionCode 34)</p>
+    <div class="meta">
+      <span class="chip">تاریخ بررسی: آذر/دی ۱۴۰۴ (دسامبر ۲۰۲۶)</span>
+      <span class="chip">۳۱ محصول بررسی‌شده</span>
+      <span class="chip">۱۱ رقیب ایرانی · ۲۰ رقیب خارجی</span>
+      <span class="chip">قیمت‌ها به دلار/تومان روز بررسی</span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<div class="lead">
+  <b>جمع‌بندی در یک بند:</b> معلم‌یار در سه چیز از تقریباً همهٔ رقبا جلوتر است — <b>فارسیِ کامل و شمسی</b>،
+  <b>آفلاینِ بدون حساب کاربری</b> و <b>هوش مصنوعی فارسی در همان اپ</b>. اما رقبای ایرانی در
+  <b>موتور ارزشیابی (معدل وزنی، رتبه، کارنامه)</b> و <b>ابزارهای فیزیکی کلاس‌داری (تایمر، انتخاب تصادفی، چیدمان صندلی)</b>
+  و رقبای خارجی در <b>بازخورد نوشتاری روی تکلیف، استاندارد/برنامهٔ درسی، کارپوشهٔ چندرسانه‌ای و آزمون زندهٔ بازی‌وار</b> از ما جلوترند.
+  یک شکاف هم هست که <b>هیچ‌کس پر نکرده</b>: خروجی آماده برای <b>سیدا</b>.
+</div>
+
+<h2 id="toc">فهرست</h2>
+<div class="toc">
+  <a href="#s1">۱. معلم‌یار امروز چه دارد (نقطهٔ صفر مقایسه)</a>
+  <a href="#s2">۲. رقبای ایرانی — چه دارند که ما نداریم</a>
+  <a href="#s3">۳. سامانه‌های رسمی (سیدا، همگام، شاد) — رقیب یا مقصد داده؟</a>
+  <a href="#s4">۴. رقبای خارجی — مزیت‌های قابل انتقال به بازار ایران</a>
+  <a href="#s5">۵. ماتریس مقایسهٔ ویژگی‌ها</a>
+  <a href="#s6">۶. هفت شکاف اولویت‌دار و راه‌حل پیشنهادی</a>
+  <a href="#s7">۷. مزیت‌هایی که باید حفظ و تبلیغ شود</a>
+  <a href="#s8">۸. جایگاه پیشنهادی و پیام بازاریابی</a>
+  <a href="#s9">۹. برنامهٔ ۹۰ روزه</a>
+  <a href="#s10">۱۰. منابع</a>
+</div>
+
+<h2 id="s1">۱) معلم‌یار امروز چه دارد؟</h2>
+<p>مبنای مقایسه، قابلیت‌های واقعی نسخهٔ ۱٫۱٫۲۱ است (از کد و مستندات خود محصول، نه از ادعا):</p>
+
+<div class="grid">
+  <div class="card">
+    <h4>مدیریت کلاس و داده</h4>
+    <ul>
+      <li>چند کلاس و چند دانش‌آموز، پروندهٔ تحصیلی و یادداشت</li>
+      <li>حضور و غیاب چهارحالته (حاضر/غایب/تأخیر/موجه)</li>
+      <li>دفتر نمرات مستمر/پایانی، توصیفی و عددی</li>
+      <li>ورود فهرست از <b>XLSX، CSV، PDF و عکس</b> با پیش‌نمایش و ادغام امن</li>
+      <li>تکالیف با مهلت شمسی و پیگیری تحویل</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>تدریس و ارزشیابی</h4>
+    <ul>
+      <li>طرح درس روزانه/هفتگی/سالانه، آزمون‌ساز و بانک سؤال با بارم و سطح دشواری</li>
+      <li>برنامهٔ هفتگی با تقسیم زنگ به دو ۴۵ دقیقه</li>
+      <li>گزارش حضور، تکالیف، نمرات، <b>«⚠ افت اخیر»</b> و مباحث نیازمند تقویت</li>
+      <li>خروجی PDF/Excel و اشتراک‌گذاری گزارش</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>هوش مصنوعی (مزیت اصلی)</h4>
+    <ul>
+      <li>چت جریانی با تاریخچه، جست‌وجو، پیوست PDF، ورودی صوتی و خروجی گفتاری</li>
+      <li>کاتالوگ ابزار: طرح درس، سناریو، اهداف رفتاری، فعالیت گروهی، بازی آموزشی،
+          آزمون، پاسخ‌نامه، سؤال سه‌سطحی، <b>روبریک</b>، کاربرگ، نامهٔ اداری، بازخورد توصیفی</li>
+      <li>تولید تصویر/اینفوگرافیک آموزشی، پاسخ آفلاین محدود</li>
+      <li>کلیدها سمت سرور؛ در باندل مرورگر نیست</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h4>پیرامون معلم</h4>
+    <ul>
+      <li>پروندهٔ حرفه‌ای، سوابق، گواهی‌ها، پژوهش و <b>آمادگی ارتقای رتبه</b></li>
+      <li>ارتباط با والدین (بانک پیام آماده + متن پیامک)</li>
+      <li>تقویم شمسی، جلسات، کتابخانهٔ منابع، برنامه‌ریز شخصی</li>
+      <li>پشتیبان دستی/خودکار، بازگشت به نسخهٔ پیشین، تم روشن/تیره، PWA</li>
+      <li><b>رایگان</b> · بدون حساب کاربری · آفلاین‌محور · APK امضاشدهٔ بازار</li>
+    </ul>
+  </div>
+</div>
+
+<div class="note">
+  <b>نکتهٔ مهم در خواندن این گزارش:</b> رقبای «مدرسه‌ای» (مَدیار، پارس‌آموز، همکلاسی، خردیار) محصول دیگری‌اند،
+  نه رقیب مستقیم معلم‌یار: فروششان به مدیر مدرسه است نه به معلم. مقایسهٔ اصلی باید با
+  <b>اپ‌های «دفتر معلم»</b> باشد؛ ولی بخشی از مزیت‌هایشان (پنل والد، یکپارچگی با سیدا، مالی)
+  همان چیزی است که معلم آرزوش را دارد.
+</div>
+
+<h2 id="s2">۲) رقبای ایرانی — چه دارند که ما نداریم</h2>
+
+<table>
+  <thead>
+    <tr><th style="width:15%">محصول</th><th style="width:14%">مدل و قیمت</th><th style="width:38%">مزیت‌هایی که معلم‌یار ندارد</th><th style="width:33%">ضعف‌هایی که فرصت ماست</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>درس‌آموز</b><br><span class="small">ir.darsyar.teacherkit · بازار</span></td>
+      <td>رایگان + اشتراک</td>
+      <td>
+        <b>نزدیک‌ترین رقیب.</b> معدل <b>وزنی</b>، امتیاز مثبت/منفی و <b>رتبه‌بندی تشویقی</b>،
+        عکس دانش‌آموز، <b>شهریه و مانده‌حساب</b>، پشتیبان <b>رمزدار AES-256</b>،
+        گردونهٔ انتخاب، تخته سفید، گروه‌بندی، <b>چیدمان صندلی</b>، تایمر/کرونومتر، کارنامهٔ PDF
+      </td>
+      <td>آفلاین و بدون حساب است ولی هوش مصنوعی ندارد، طرح درس/آزمون‌ساز ندارد، رابط ساده و بدون دستیار</td>
+    </tr>
+    <tr>
+      <td><b>کاغذ</b><br><span class="small">com.alimiri.kaghaz · مایکت</span></td>
+      <td>رایگان + اشتراک</td>
+      <td>
+        انتخاب روش محاسبهٔ نمره (<b>ساده، وزنی، فقط آزمون</b>)، <b>هشدار دانش‌آموز در معرض خطر</b>
+        (افت عملکرد یا غیبت زیاد)، تایمر کلاس، گروه‌بندی ذخیره/بازیابی، <b>انتخاب تصادفی دانش‌آموز</b>،
+        کارنامهٔ PDF عمودی، <b>جلسات تکرارشوندهٔ خودکار</b>
+      </td>
+      <td>در نظرات کاربران: جلسات قابل ویرایش/حذف نیستند، جست‌وجوی دانش‌آموز ضعیف،
+          سقف نمرهٔ فعالیت ثابت است، یادداشت دانش‌آموز در گزارش نمی‌آید</td>
+    </tr>
+    <tr>
+      <td><b>کلاسیار</b><br><span class="small">com.classyar.app</span></td>
+      <td>رایگان</td>
+      <td>کارنامهٔ <b>ماهانه</b>، تفکیک آزمون/پرسش، گزارش PDF+Excel+متنی، ثبت‌نام با ایمیل و
+          <b>ذخیرهٔ ابری روی حساب</b> (دسترسی از چند دستگاه)</td>
+      <td>وابسته به حساب و شبکه؛ آفلاین واقعی و هوش مصنوعی ندارد</td>
+    </tr>
+    <tr>
+      <td><b>کلاسین</b><br><span class="small">ClassPilot · کت‌روم</span></td>
+      <td>پایه رایگان + ۴۰ روز پیشرفته</td>
+      <td>پشتیبانی از محیط‌های غیرمدرسه‌ای (آموزشگاه، دانشگاه، کلاس خصوصی)،
+          <b>بایگانی و بازیابی کلاس‌های گذشته</b>، تقویم شمسی <b>و میلادی</b>، یادآوری کلاس،
+          شخصی‌سازی اندازهٔ نوشته و پس‌زمینه</td>
+      <td>بدون دستیار هوشمند و بدون طرح درس؛ حجم ۸۱ مگابایت</td>
+    </tr>
+    <tr>
+      <td><b>معلم هوشمند من</b><br><span class="small">آتیه‌سازان · بازار</span></td>
+      <td>رایگان</td>
+      <td>آمار حضور/تأخیر <b>به تفکیک کلاس</b>، ثبت و آمار <b>موارد انضباطی</b>،
+          <b>مدیریت مالی</b>، <b>برنامهٔ امتحانات</b>، رویدادها و اخبار مدرسه با
+          <b>پیامک و اعلان</b>، <b>پیام‌رسان داخلی</b>، قفل ورود با رمز</td>
+      <td>وابسته به مدرسه؛ تجربهٔ کاربری و طراحی قدیمی، بدون AI و بدون فارسیِ محتوایی</td>
+    </tr>
+    <tr>
+      <td><b>مای‌استاد</b><br><span class="small">myostad.com</span></td>
+      <td>اشتراکی</td>
+      <td><b>QR چرخشی ضدتقلب</b> برای حضور (ثبت زیر ۹۰ ثانیه)، تکلیف عکس‌دار با
+          <b>قفل خودکار پس از مهلت</b>، <b>«پنجرهٔ رشد»</b> (فرصت جبران نمره)،
+          آفلاین + <b>همگام‌سازی خودکار ابری</b></td>
+      <td>نیاز به حساب و سرور؛ طراحی گزارش و هوش مصنوعی ندارد؛ هدفش دانشگاه/کنکور است</td>
+    </tr>
+    <tr>
+      <td><b>آموزش من</b><br><span class="small">myteach.ir</span></td>
+      <td>معلم <b>۳۷۵٫۰۰۰ ت/ماه</b> · کامل ۹۸۸٫۰۰۰</td>
+      <td>LMS کامل با <b>پنل خانواده</b>، کلاس آنلاین با ضبط و وایت‌برد و اتاق‌های گروهی،
+          <b>نمرهٔ نهایی و اعتراض نمره</b>، حالت ویژهٔ دبستان (چند درس در یک کلاس)</td>
+      <td>پرهزینه برای معلم، وابسته به اینترنت و سرور، حجم کار و آموزش راه‌اندازی</td>
+    </tr>
+    <tr>
+      <td><b>مَدیار / پارس‌آموز / همکلاسی / خردیار</b><br><span class="small">اتوماسیون مدرسه</span></td>
+      <td>مدرسه‌ای؛ پارس‌آموز ≈ <b>۱۵ م.ت</b> یکجا</td>
+      <td><b>نقش‌محور</b> (مدیر/معاون/مالی/معلم/دانش‌آموز/والد)، شهریه و اقساط و رسید،
+          <b>اتصال به سیدا و همگام</b>، کلاس آنلاین (اسکای‌روم/Adobe/BBB/Meet)،
+          کارت‌خوان و QR بوفه، اپ والد و دانش‌آموز، مجوزها و گواهی‌نامه‌ها، پشتیبانی ۲۴/۷</td>
+      <td>فروش به مدرسه؛ معلم بدون مدرسه نمی‌تواند بخرد؛ تجربهٔ موبایلی سنگین و پرمنو</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="ok">
+  <b>سه ویژگی که تقریباً در همهٔ رقبای ایرانی هست و در معلم‌یار نیست:</b>
+  <b>(۱)</b> محاسبهٔ خودکار معدل با ضریب/بارم دلخواه و رتبهٔ کلاسی ·
+  <b>(۲)</b> جعبهٔ ابزار کلاس‌داری (تایمر، انتخاب تصادفی، گروه‌بندی، چیدمان صندلی) ·
+  <b>(۳)</b> پشتیبانِ رمزدار (AES-256) و همگام‌سازی چنددستگاهی.
+</div>
+
+<h2 id="s3">۳) سامانه‌های رسمی: سیدا، همگام، شاد</h2>
+<p>این‌ها رقیب محصول نیستند؛ <b>مقصدِ داده</b>اند و همین، بزرگ‌ترین فرصت تمایز معلم‌یار است:</p>
+<ul>
+  <li><b>سیدا</b> (سامانهٔ یکپارچهٔ دانش‌آموزی، از مسیر <code>my.medu.ir</code>): مرجع رسمی ثبت
+      نمرهٔ مستمر/پایانی، کارنامه و سوابق. معلم <b>مجبور است</b> همان نمره‌ها را دستی دوباره در سیدا وارد کند.</li>
+  <li><b>همگام</b>: کارنامهٔ دانش‌آموز و خانواده (برای دانش‌آموز، سیدا بسته است).</li>
+  <li><b>شاد</b>: کلاس و ارتباط؛ ظرفیت هم‌زمان از ۳ میلیون گذشته ولی اختلال شبکه، اتصال دانش‌آموزان
+      و نبود آمار تجمیعی مشارکت، مشکلات شناخته‌شدهٔ آن است.</li>
+</ul>
+<div class="note">
+  <b>فرصت طلایی:</b> هیچ‌کدام از اپ‌های «دفتر معلم» خروجی مطابق قالب سیدا نمی‌دهند.
+  اگر معلم‌یار «نمره‌ها را بگیرد و <b>فایل آمادهٔ سیدا</b> بدهد» (ستون‌های درست، ترتیب الفبایی/کد ملی،
+  غایب موجه/غیرموجه، تفکیک مستمر و پایانی، توصیفی برای ابتدایی)، یک قابلیت می‌شود که
+  <b>هیچ‌یک از ۳۱ محصول بررسی‌شده ندارد</b> و درد هفتگی هر معلم ایرانی است.
+</div>
+
+<h2 id="s4">۴) رقبای خارجی — چه دارند و کدامش به درد ایران می‌خورد</h2>
+
+<h3>الف) اپ‌های «دفتر معلم» (مستقیم‌ترین مقایسه)</h3>
+<table>
+  <thead><tr><th style="width:17%">محصول</th><th style="width:15%">قیمت</th><th>مزیت نسبت به معلم‌یار</th></tr></thead>
+  <tbody>
+    <tr><td><b>iDoceo</b> <span class="small">(فقط Apple)</span></td><td><b>۱۹٫۹۹ دلار یک‌بار</b> برای همیشه</td>
+      <td>چیدمان صندلی حرفه‌ای (تا ۱۰ چیدمان، ۵ حالت، انتخاب تصادفی روی نقشه)، <b>روبریک و فرمول‌های سلولی</b>،
+          برنامهٔ چرخه‌ای با تعطیلات، import عکس دانش‌آموزان با <b>تشخیص چهره</b>، پیوست صدا/ویدیو/دست‌نویس به هر سلول،
+          گزارش ایمیلی شخصی برای هر دانش‌آموز، آفلاین کامل، اتصال به Google Classroom/Moodle/Teams</td></tr>
+    <tr><td><b>Additio</b></td><td>۱۳٫۹۹ €/سال · Pro AI ۲۹٫۹۹ €</td>
+      <td><b>ارزشیابی مبتنی بر شایستگی</b> (competency)، اتصال طرح درس به فعالیت/منبع/ارزشیابی در یک زنجیره،
+          همگام‌سازی چنددستگاهی، داشبورد مدیر</td></tr>
+    <tr><td><b>ThinkWave</b></td><td>رایگان نامحدود</td>
+      <td>دفتر نمرهٔ ابری با وزن‌دهی نوع تکلیف و «حذف پایین‌ترین نمره»</td></tr>
+    <tr><td><b>Class Charts / Satchel One</b></td><td>مدرسه‌ای</td>
+      <td>چیدمان صندلی + ثبت رفتار + تکلیف + دتَنشن در یک جا، تحلیل سازمانی</td></tr>
+  </tbody>
+</table>
+
+<h3>ب) اکوسیستم کلاس و والدین</h3>
+<table>
+  <thead><tr><th style="width:17%">محصول</th><th style="width:15%">قیمت</th><th>مزیت</th></tr></thead>
+  <tbody>
+    <tr><td><b>Google Classroom</b></td><td>رایگان</td>
+      <td>اکوسیستم Docs/Forms، روبریک، بررسی اصالت، افزونه‌ها، دفتر نمرهٔ مشترک با مدرسه، آموزش آفلاین</td></tr>
+    <tr><td><b>Seesaw</b></td><td>رایگان محدود (۱ کلاس/۳۵ نفر)</td>
+      <td><b>کارپوشهٔ چندرسانه‌ای</b>: دانش‌آموز عکس/نقاشی/ویس ۳۰ ثانیه‌ای می‌گذارد؛ خانواده فقط کار فرزند خودش را می‌بیند؛
+          ترجمهٔ خودکار به ۱۰۰+ زبان</td></tr>
+    <tr><td><b>ClassDojo</b></td><td>رایگان برای معلم (Plus برای خانواده)</td>
+      <td><b>امتیاز رفتاری</b> + استوری کلاس + پیام خصوصی به والد + <b>ترجمهٔ خودکار ۱۳۰–۱۹۰ زبان</b> +
+          ساعت سکوت و زمان‌بندی پست + همگام‌سازی فهرست از SIS</td></tr>
+    <tr><td><b>Bloomz / TalkingPoints</b></td><td>رایگان پایه</td>
+      <td>پیام دوطرفهٔ والد با ترجمه، رزرو جلسهٔ اولیا، PBIS</td></tr>
+  </tbody>
+</table>
+
+<h3>ج) آزمون و گیمیفیکیشن</h3>
+<table>
+  <thead><tr><th style="width:17%">محصول</th><th style="width:15%">قیمت</th><th>مزیت</th></tr></thead>
+  <tbody>
+    <tr><td><b>Kahoot!</b></td><td>رایگان (۴۰ بازیکن) · ۳۶–۲۲۸ $/سال</td>
+      <td>آزمون <b>زنده</b> با موسیقی و جدول امتیاز، ۱۲ نوع سؤال (نظرسنجی، پازل، ابر کلمات)،
+          ساخت خودکار از PDF/موضوع، <b>گزارش per-question</b>، بانک محتوای عظیم آماده</td></tr>
+    <tr><td><b>Blooket</b></td><td>رایگان · ۵۹٫۸۸ $/سال</td>
+      <td>حالت‌های بازی متنوع، تکلیف با مهلت تا ۳۶۵ روز، گزارش پیشرفته</td></tr>
+    <tr><td><b>Wayground (Quizizz سابق)</b></td><td>رایگان پایه</td>
+      <td>تولید سؤال با AI روی همهٔ پلن‌ها، حالت <b>خودگام</b> (تکلیف) در کنار بازی زنده</td></tr>
+  </tbody>
+</table>
+
+<h3>د) هوش مصنوعی معلم — اینجا رقیب واقعی معلم‌یار است</h3>
+<table>
+  <thead><tr><th style="width:17%">محصول</th><th style="width:17%">قیمت</th><th>مزیت نسبت به دستیار معلم‌یار</th></tr></thead>
+  <tbody>
+    <tr><td><b>MagicSchool</b></td><td>رایگان · Plus ۸٫۳۳ $/ماه</td>
+      <td><b>۸۰+ ابزار</b> دسته‌بندی‌شده (طرح درس، روبریک، آزمون، ارائه، <b>بازخورد روی نوشتهٔ دانش‌آموز</b>،
+          <b>IEP</b>، سطح‌بندی متن، تفسیر داده، نامهٔ والد) + دستیار «Raina» + اتاق دانش‌آموز + SOC2/FERPA/COPPA</td></tr>
+    <tr><td><b>Brisk Teaching</b></td><td>رایگان · ~۱۰۰ $/سال</td>
+      <td>داخل همان Doc/Slide/PDF کار می‌کند: بازخورد درون‌متنی، تغییر سطح خواندن، ساخت آزمون از صفحهٔ باز،
+          <b>بازپخش روند نوشتن دانش‌آموز</b> برای تشخیص تقلب</td></tr>
+    <tr><td><b>Diffit</b></td><td>رایگان · ۱۴٫۹۹ $/ماه</td>
+      <td>هر متن/URL/ویدیو را به <b>چند سطح خواندن</b> با واژگان و سؤال تبدیل می‌کند (۵۰+ زبان)</td></tr>
+    <tr><td><b>Khanmigo</b></td><td>ابزار معلم رایگان</td>
+      <td>طرح درس هم‌راستا با استاندارد، اهداف، روبریک، بلیت خروج</td></tr>
+  </tbody>
+</table>
+
+<div class="note">
+  <b>چرا این‌ها بازار ایران را نمی‌گیرند (و فرصت ما هستند):</b> پرداخت دلاری و کارت اعتباری، تحریم و
+  دسترسی ناپایدار، رابط انگلیسی، تقویم میلادی، ناآشنایی با کتاب درسی و آیین‌نامهٔ ارزشیابی ایران
+  (توصیفی/عدد، پودمان، بارم)، و نبود خروجی RTL. معلم ایرانی «۸۰ ابزار انگلیسی» را به
+  «۱۲ ابزار فارسی که با کتاب درسی و تقویم شمسی کار می‌کند» ترجیح نمی‌دهد.
+</div>
+
+<h2 id="s5">۵) ماتریس مقایسه</h2>
+<p class="small">✅ دارد · ◐ ناقص/دستی · ✕ ندارد — ستون‌ها: معلم‌یار ۱٫۱٫۲۱ / بهترین رقیب ایرانی / بهترین رقیب خارجی</p>
+
+<table>
+  <thead><tr><th>ویژگی</th><th class="c">معلم‌یار</th><th class="c">بهترین ایرانی</th><th class="c">بهترین خارجی</th><th>حاشیه</th></tr></thead>
+  <tbody>
+    <tr><td>فارسی/RTL کامل + تقویم شمسی + عدد فارسی</td><td class="c">✅</td><td class="c">✅</td><td class="c">✕</td><td>مزیت پایهٔ ما</td></tr>
+    <tr><td>آفلاین کامل، بدون حساب کاربری</td><td class="c">✅</td><td class="c">◐ (درس‌آموز ✅)</td><td class="c">◐ (iDoceo ✅)</td><td>باید حفظ شود</td></tr>
+    <tr><td>هوش مصنوعی فارسی در همان اپ</td><td class="c">✅</td><td class="c">✕/◐</td><td class="c">✅ (فقط انگلیسی)</td><td>قوی‌ترین تمایز ما</td></tr>
+    <tr><td>تولید طرح درس/آزمون/کاربرگ/روبریک</td><td class="c">✅</td><td class="c">✕</td><td class="c">✅</td><td>—</td></tr>
+    <tr><td>ورود فهرست از عکس/PDF/Excel</td><td class="c">✅</td><td class="c">◐ (اکسل)</td><td class="c">◐ (CSV/XLS/عکس با چهره)</td><td>مزیت کم‌گفته‌شده</td></tr>
+    <tr><td>حضور و غیاب چهارحالته + ثبت گروهی</td><td class="c">✅</td><td class="c">✅</td><td class="c">✅</td><td>پایه</td></tr>
+    <tr><td>معدل وزنی/ضریب/بارم خودکار</td><td class="c">◐</td><td class="c">✅ (کاغذ، درس‌آموز)</td><td class="c">✅ (iDoceo، Additio)</td><td><b>شکاف ۱</b></td></tr>
+    <tr><td>رتبهٔ کلاسی و رتبه‌بندی تشویقی</td><td class="c">✕</td><td class="c">✅</td><td class="c">✅</td><td>—</td></tr>
+    <tr><td>هشدار «دانش‌آموز در معرض خطر»</td><td class="c">◐ (افت اخیر)</td><td class="c">✅ (کاغذ)</td><td class="c">✅</td><td>توسعهٔ سبک</td></tr>
+    <tr><td>کارنامهٔ PDF با قالب آماده</td><td class="c">◐</td><td class="c">✅</td><td class="c">✅</td><td>—</td></tr>
+    <tr><td><b>خروجی آمادهٔ سیدا</b></td><td class="c">✕</td><td class="c">✕</td><td class="c">—</td><td><b>فرصت بی‌رقیب</b></td></tr>
+    <tr><td>تایمر · انتخاب تصادفی · تقسیم تصادفی گروه</td><td class="c">✕</td><td class="c">✅</td><td class="c">✅</td><td><b>شکاف ۲</b> (کم‌هزینه، اثر بالا)</td></tr>
+    <tr><td>چیدمان صندلی</td><td class="c">✕</td><td class="c">✅ (درس‌آموز)</td><td class="c">✅ (iDoceo)</td><td>—</td></tr>
+    <tr><td>امتیاز مثبت/منفی و انضباط</td><td class="c">✕</td><td class="c">✅ (درس‌آموز، معلم هوشمند)</td><td class="c">✅ (ClassDojo)</td><td>—</td></tr>
+    <tr><td>پیامک واقعی انبوه / پنل والد</td><td class="c">◐ (متن آماده)</td><td class="c">✅ (با مدرسه)</td><td class="c">✅ (رایگان)</td><td><b>شکاف ۳</b></td></tr>
+    <tr><td>ترجمهٔ خودکار پیام والد</td><td class="c">✕</td><td class="c">✕</td><td class="c">✅ ۱۳۰ زبان</td><td>برای ایران کم‌اهمیت</td></tr>
+    <tr><td>کارپوشهٔ چندرسانه‌ای دانش‌آموز</td><td class="c">✕</td><td class="c">✕</td><td class="c">✅ (Seesaw)</td><td><b>شکاف ۴</b></td></tr>
+    <tr><td>آزمون زندهٔ بازی‌وار با جدول امتیاز</td><td class="c">✕</td><td class="c">✕</td><td class="c">✅ (Kahoot/Blooket)</td><td><b>شکاف ۵</b></td></tr>
+    <tr><td>بازخورد نوشتاری AI روی تکلیف</td><td class="c">◐ (چت)</td><td class="c">✕</td><td class="c">✅ (Brisk، MagicSchool)</td><td>—</td></tr>
+    <tr><td>سطح‌بندی متن (text leveling)</td><td class="c">✕</td><td class="c">✕</td><td class="c">✅ (Diffit)</td><td>—</td></tr>
+    <tr><td>همگام‌سازی چنددستگاهی</td><td class="c">✕ (پشتیبان فایل)</td><td class="c">◐/✅</td><td class="c">✅</td><td><b>شکاف ۶</b></td></tr>
+    <tr><td>پشتیبان رمزدار AES-256</td><td class="c">✕</td><td class="c">✅ (درس‌آموز)</td><td class="c">◐</td><td>—</td></tr>
+    <tr><td>پروندهٔ حرفه‌ای و ارتقای رتبهٔ معلم</td><td class="c">✅</td><td class="c">✕</td><td class="c">✕</td><td><b>تمایز انحصاری ما</b></td></tr>
+    <tr><td>کلاس آنلاین / تکلیف آنلاین دانش‌آموز</td><td class="c">✕</td><td class="c">✅ (آموزش من، مدرسه‌ای‌ها)</td><td class="c">✅</td><td>فعلاً خارج از دامنه</td></tr>
+    <tr><td>شهریه و مالی</td><td class="c">✕</td><td class="c">✅</td><td class="c">✅ (SIS)</td><td>برای معلم مستقل لازم نیست</td></tr>
+  </tbody>
+</table>
+
+<h2 id="s6">۶) هفت شکاف اولویت‌دار (به ترتیب نسبت اثر به هزینه)</h2>
+
+<table>
+  <thead><tr><th style="width:5%">#</th><th style="width:23%">شکاف</th><th style="width:38%">راه‌حل پیشنهادی در معلم‌یار</th><th style="width:19%">چرا مهم است</th><th style="width:15%">تخمین</th></tr></thead>
+  <tbody>
+    <tr><td class="num">۱</td><td><b>جعبهٔ ابزار کلاس‌داری</b><br><span class="small">تایمر، انتخاب تصادفی، گروه‌بندی، گردونه، چیدمان صندلی</span></td>
+      <td>یک صفحهٔ «ابزار سر کلاس» با ۵ ابزار آفلاین؛ انتخاب تصادفی با وزن (کسی که کمتر پرسیده شده اول)،
+          گروه‌بندی با ذخیره و بازیابی، چیدمان کشیدنی با خروجی PDF/تصویر، تایمر شمارش معکوس/کرونومتر با اعلان پایان</td>
+      <td>پرحاشیه‌ترین ویژگی اپ‌های رقیب و <b>کم‌هزینه‌ترین</b> برای ما؛ کاملاً آفلاین</td><td>۲–۳ روز</td></tr>
+    <tr><td class="num">۲</td><td><b>موتور ارزشیابی</b><br><span class="small">ضریب، بارم، معدل وزنی، رتبه، کارنامهٔ PDF</span></td>
+      <td>وزن‌دهی به انواع فعالیت (پرسش/آزمون/تکلیف/مشارکت)، سقف نمرهٔ قابل‌ویرایش، محاسبهٔ خودکار مستمر،
+          رتبهٔ کلاسی (اختیاری و پنهان‌شدنی)، کارنامهٔ PDF فارسی با قالب انتخابی</td>
+      <td>معلم‌ها همین را از «کاغذ» و «درس‌آموز» می‌خواهند؛ ما فقط نمایش نمره داریم</td><td>۳–۴ روز</td></tr>
+    <tr><td class="num">۳</td><td><b>خروجی آمادهٔ سیدا</b></td>
+      <td>«نمره‌ها را برای سیدا آماده کن»: انتخاب کلاس/درس/نوبت → فایل اکسل با ستون‌های رسمی،
+          کد ملی، تفکیک مستمر/پایانی، غایب موجه (غ‌م)/غیرموجه (غ‌غ)، توصیفی ابتدایی؛
+          به‌علاوهٔ چک‌لیست «چه نمره‌هایی ناقص است»</td>
+      <td><b>هیچ رقیبی ندارد</b>؛ تنها چیزی که معلم مجبور است دو بار انجام دهد</td><td>۲–۳ روز</td></tr>
+    <tr><td class="num">۴</td><td><b>ارتباط واقعی با والدین</b></td>
+      <td>لینک امن کارنامه/گزارش فرزند (بدون ساخت حساب برای والد)، ارسال انبوه پیامک با متن آماده و
+          جای‌گذارنده‌های هوشمند، دفتر مکالمهٔ والد با ثبت پاسخ، یادآور جلسهٔ اولیا</td>
+      <td>معلم‌ها الان متن را از ما می‌گیرند و دستی در واتساپ/ایتا می‌چسبانند</td><td>۴–۵ روز + هزینهٔ پنل پیامک</td></tr>
+    <tr><td class="num">۵</td><td><b>امتیاز و تشویق</b></td>
+      <td>امتیاز مثبت/منفی با دلیل‌های پیش‌فرض فارسی، نمودار هفتگی، «ستارهٔ هفته» با خروجی تصویری برای کلاس</td>
+      <td>ساده، محبوب معلمان ابتدایی، مکمل پروندهٔ تربیتی موجود</td><td>۱–۲ روز</td></tr>
+    <tr><td class="num">۶</td><td><b>کارپوشهٔ صوتی/تصویری</b></td>
+      <td>ضبط ۳۰ ثانیه‌ای خواندن/روخوانی روی پروندهٔ دانش‌آموز، مقایسهٔ ماه‌به‌ماه (رشد شنیداری)، تولید
+          «گزارش رشد» PDF</td>
+      <td>کاری که Seesaw با آن ۲۵ میلیون کاربر گرفته؛ ما زیرساخت صدا را داریم</td><td>۲–۳ روز</td></tr>
+    <tr><td class="num">۷</td><td><b>آزمون زندهٔ کلاسی</b></td>
+      <td>حالت «مسابقه» روی آزمون‌های موجود بانک سؤال: نمایش کد/QR اتاق، پاسخ با گوشی دانش‌آموز در مرورگر
+          (بدون نصب)، جدول امتیاز، گزارش per-question؛ نسخهٔ آفلاین با QR و اسکن</td>
+      <td>Kahoot در ایران فیلتر/دلاری است و فارسی نیست</td><td>۵–۷ روز</td></tr>
+  </tbody>
+</table>
+
+<div class="note">
+  <b>شکاف ۸ (پیشنهاد آینده، نه ۹۰ روز):</b> پشتیبانِ <b>رمزدار AES-256</b> + همگام‌سازی اختیاری چنددستگاهی با حساب سبک.
+  امروز فایل پشتیبان ما رمزگذاری نمی‌شود (درس‌یار این را دارد) و معلمی که گوشی و تبلت دارد،
+  داده را بین‌شان جابه‌جا نمی‌کند مگر با همان فایل. رمزگذاری نیم‌روز کار است و یک تمایز حریم‌خصوصی می‌سازد.
+</div>
+
+<h2 id="s7">۷) مزیت‌هایی که باید حفظ و در بازار تبلیغ شود</h2>
+<div class="grid">
+  <div class="card">
+    <h4>۱. دستیار هوشمند فارسی، داخل خودِ اپ</h4>
+    <p>رقبای ایرانی AI ندارند و رقبای خارجی فارسی و شمسی نیستند. ما ۱۲ ابزار آماده داریم
+    (طرح درس، آزمون، کاربرگ، روبریک، نامه، بازخورد) با ورودی صوتی و خروجی گفتاری —
+    این را باید <b>تیتر فروشگاه</b> کرد، نه یک تب فرعی.</p>
+  </div>
+  <div class="card">
+    <h4>۲. آفلاین واقعی + رایگان + بدون حساب</h4>
+    <p>برای کلاس‌های بدون اینترنت پایدار و برای معلمی که نمی‌خواهد اطلاعات دانش‌آموزان روی سرور شرکتی برود.
+    رقبای ابری (کلاسیار، مای‌استاد، آموزش من) این را ندارند.</p>
+  </div>
+  <div class="card">
+    <h4>۳. ورود فهرست از عکس و PDF</h4>
+    <p>معلم فهرست کلاس را عکس می‌گیرد و کلاس در ۳۰ ثانیه ساخته می‌شود؛ رقبا عمدتاً اکسل می‌خواهند.
+    این «لحظهٔ وای» محصول است و در ویدیوی معرفی باید اول نشان داده شود.</p>
+  </div>
+  <div class="card">
+    <h4>۴. پروندهٔ حرفه‌ای و ارتقای رتبه</h4>
+    <p>سوابق، گواهی‌ها، پژوهش و آمادگی رتبه‌بندی. <b>هیچ محصول داخلی یا خارجی</b> در این فهرست ندارد؛
+    یک بازار خاص و بی‌رقیب برای معلمان رسمی ایران.</p>
+  </div>
+</div>
+
+<h2 id="s8">۸) جایگاه پیشنهادی و پیام بازاریابی</h2>
+<div class="lead">
+  <b>جایگاه:</b> «دفتر معلمِ فارسی که آفلاین کار می‌کند و هوش مصنوعی دارد — و نمره‌هایت را برای سیدا آماده می‌کند.»
+</div>
+<ul>
+  <li><b>در برابر «کاغذ/درس‌آموز»:</b> ما هم ابزار کلاس‌داری و ارزشیابی را داریم، <b>به‌علاوهٔ</b> طرح درس و آزمون‌ساز و دستیار فارسی.</li>
+  <li><b>در برابر MagicSchool/Brisk:</b> فارسی، شمسی، هم‌راستا با کتاب درسی و آیین‌نامهٔ ارزشیابی، بدون کارت دلاری، در گوشی.</li>
+  <li><b>در برابر سامانه‌های مدرسه‌ای:</b> ما به معلم تعلق داریم نه به مدیر؛ داده مال خودِ معلم است و با حذف مدرسه از دست نمی‌رود.</li>
+  <li><b>در برابر سیدا/شاد:</b> رقیب نیستیم، <b>لایهٔ بالادستی</b> هستیم: آنجا کار را راحت می‌کنیم.</li>
+</ul>
+
+<h2 id="s9">۹) برنامهٔ ۹۰ روزه پیشنهادی</h2>
+<table>
+  <thead><tr><th style="width:18%">بازه</th><th>کار</th><th style="width:26%">معیار موفقیت</th></tr></thead>
+  <tbody>
+    <tr><td>هفته ۱–۲</td><td>ابزار سر کلاس (تایمر، انتخاب تصادفی، گروه‌بندی، گردونه، چیدمان)</td><td>هر ابزار در ≤ ۲ لمس از میز کار</td></tr>
+    <tr><td>هفته ۳–۴</td><td>موتور ارزشیابی: ضریب/بارم/معدل وزنی + کارنامهٔ PDF + رتبهٔ پنهان‌شدنی</td><td>محاسبهٔ معدل ۱۰۰٪ مطابق محاسبهٔ دستی معلم در آزمون نمونه</td></tr>
+    <tr><td>هفته ۵–۶</td><td>خروجی سیدا + چک‌لیست نمره‌های ناقص</td><td>فایل خروجی با کلاس نمونهٔ ۳۰ نفره بی‌خطا باز شود</td></tr>
+    <tr><td>هفته ۷–۸</td><td>امتیاز و تشویق + کارپوشهٔ صوتی ۳۰ ثانیه‌ای</td><td>گزارش رشد PDF برای یک دانش‌آموز</td></tr>
+    <tr><td>هفته ۹–۱۰</td><td>ارتباط با والدین: لینک امن گزارش + پیامک انبوه (پایلوت با پنل کاوه‌نگار/فراز)</td><td>ارسال آزمایشی به ۵ والد و ثبت تحویل</td></tr>
+    <tr><td>هفته ۱۱–۱۲</td><td>آزمون زندهٔ کلاسی (MVP: کد اتاق + جدول امتیاز + گزارش)</td><td>یک کلاس ۲۰ نفره بدون خطا</td></tr>
+  </tbody>
+</table>
+<p class="small">در تمام این مدت، سه اصل ثابتِ محصول حفظ می‌شود: بدون کرش، خطاهای فارسی خوانا، و کار کردن بدون اینترنت.</p>
+
+<h2 id="s10">۱۰) منابع</h2>
+<ul class="small">
+  <li>مایکت — «کاغذ | دستیار معلم»: <a href="https://myket.ir/app/com.alimiri.kaghaz">myket.ir/app/com.alimiri.kaghaz</a></li>
+  <li>مایکت — «کلاسیار»: <a href="https://myket.ir/app/com.classyar.app">myket.ir/app/com.classyar.app</a></li>
+  <li>بازار — «درس‌یار»: <a href="https://cafebazaar.ir/app/ir.darsyar.teacherkit">cafebazaar.ir/app/ir.darsyar.teacherkit</a></li>
+  <li>بازار — «معلم هوشمند من»: <a href="https://cafebazaar.ir/app/com.atiehsazan.my_smart_teacher">cafebazaar.ir/app/com.atiehsazan.my_smart_teacher</a></li>
+  <li>کت‌روم — «کلاسین»: <a href="https://catroom.ir/app/com-srcinc-classpilot">catroom.ir/app/com-srcinc-classpilot</a></li>
+  <li>مای‌استاد — دستیار کلاس حضوری: <a href="https://myostad.com/smart-class/">myostad.com/smart-class</a></li>
+  <li>آموزش من (LMS و دستیار معلم): <a href="https://myteach.ir/">myteach.ir</a></li>
+  <li>مَدیار — نرم‌افزار مدیریت مدارس: <a href="https://madyar.org/Page/schools-software">madyar.org</a></li>
+  <li>پارس‌آموز — اپلیکیشن مدرسه: <a href="https://farsamooz.ir/">farsamooz.ir</a></li>
+  <li>همکلاسی — اپلیکیشن مدرسه: <a href="https://hamkelasi.co/app/">hamkelasi.co/app</a></li>
+  <li>راهنمای سیدا و مای‌مدیو (ثبت نمره، دسترسی): <a href="https://copify.ir/blog/sida/">copify.ir/blog/sida</a> · <a href="https://salamsch.org/blog/sida-medu/">salamsch.org</a></li>
+  <li>خبر شاد و ظرفیت هم‌زمان ۳ میلیون: <a href="https://avash.ir/">avash.ir</a></li>
+  <li>iDoceo (قیمت ۱۹٫۹۹ دلار یک‌بار، امکانات): <a href="https://www.idoceo.net/">idoceo.net</a> · مقایسهٔ دفتر نمره ۲۰۲۶: <a href="https://www.edutrion.com/blog/best-gradebook-software">edutrion.com</a></li>
+  <li>مقایسهٔ پلن‌بند‌ها و Additio (۱۳٫۹۹/۲۹٫۹۹ €): <a href="https://teacherplanner.ai/blog/alternative-to-planbook-2027">teacherplanner.ai</a></li>
+  <li>ClassDojo / Seesaw / محدودیت پلن رایگان ۲۰۲۶: <a href="https://hackceleration.com/labs/use-case/parent-communication-app">hackceleration.com</a> · <a href="https://www.theotherstream.com/parent-communication-apps-google-classroom/">theotherstream.com</a></li>
+  <li>Kahoot / Blooket / Wayground (قیمت‌ها): <a href="https://pdfquiz.com/blog/kahoot-vs-blooket">pdfquiz.com</a> · <a href="https://kinescope.com/edtech-map/compare/kahoot-vs-quizizz">kinescope.com</a></li>
+  <li>MagicSchool / Brisk / Diffit / Khanmigo (۸۰+ ابزار، قیمت‌ها): <a href="https://appscribed.com/magicschool-ai/">appscribed.com</a> · <a href="https://the-ai-future.com/reviews/magic-school-ai">the-ai-future.com</a> · <a href="https://aiera.blog/best-ai-lesson-plan-generator/">aiera.blog</a></li>
+</ul>
+
+<footer>
+  تحلیل رقابتی معلم‌یار · تهیه‌شده برای مهدی همتی علمدارلو · آذر/دی ۱۴۰۴ ·
+  قیمت‌ها و امکانات رقبا از صفحه‌های رسمی خودشان در تاریخ بررسی گرفته شده و ممکن است تغییر کند.
+</footer>
+
+</div>
+</body>
+</html>
