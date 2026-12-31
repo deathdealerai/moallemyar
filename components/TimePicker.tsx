@@ -48,9 +48,9 @@ function DialNumber({ label, angle, radius, selected, onPress, color, selectedBg
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={{ position: 'absolute', left: x - 21, top: y - 21, width: 42, height: 42, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}
+      style={{ position: 'absolute', left: x - 21, top: y - 21, width: 42, height: 42, borderRadius: 24, alignItems: 'center', justifyContent: 'center' }}
     >
-      <View style={{ width: 40, height: 40, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? selectedBg : 'transparent' }}>
+      <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? selectedBg : 'transparent' }}>
         <T size={15} weight={selected ? '800' : '500'} color={selected ? inkOn(selectedBg, theme) : color}>{label}</T>
       </View>
     </Pressable>
@@ -117,11 +117,11 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 18 }} onPress={onClose}>
-        <Pressable style={{ backgroundColor: theme.bg, borderRadius: 22, overflow: 'hidden', width: '100%', maxWidth: 380, alignSelf: 'center' }} onPress={() => {}}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 }} onPress={onClose}>
+        <Pressable style={{ backgroundColor: theme.bg, borderRadius: 24, overflow: 'hidden', width: '100%', maxWidth: 380, alignSelf: 'center' }} onPress={() => {}}>
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
             <T weight="800" size={15}>{title}</T>
-            <Pressable onPress={onClose} hitSlop={12} style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={onClose} hitSlop={12} style={{ width: 30, height: 30, borderRadius: 12, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="close" size={17} color={theme.subtext} />
             </Pressable>
           </View>
@@ -129,18 +129,18 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
           {/* نمایش ساعت و دقیقه — هر کدام قابل انتخاب */}
           {/* ترتیب نمایش: عدد ساعت در سمت چپ و عدد دقیقه در سمت راست
               (هم‌خوان با نوشتار «۰۹:۳۰») — درخواست کاربر در ۱٫۰٫۱۲ */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingTop: 16, paddingBottom: 6 }}>
-            <Pressable onPress={() => { setMode('hour'); setManual(false); }} style={{ backgroundColor: mode === 'hour' ? theme.primarySoft : theme.cardAlt, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 8, borderWidth: mode === 'hour' ? 1.5 : 1, borderColor: mode === 'hour' ? theme.primary : theme.border }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingTop: 16, paddingBottom: 8 }}>
+            <Pressable onPress={() => { setMode('hour'); setManual(false); }} style={{ backgroundColor: mode === 'hour' ? theme.primarySoft : theme.cardAlt, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 8, borderWidth: mode === 'hour' ? 1.5 : 1, borderColor: mode === 'hour' ? theme.primary : theme.border }}>
               <T size={26} weight="800" color={mode === 'hour' ? theme.primary : theme.subtext}>{toFa(String(hour).padStart(2, '0'))}</T>
             </Pressable>
             <T size={26} weight="800" color={theme.muted}>:</T>
-            <Pressable onPress={() => { setMode('minute'); setManual(false); }} style={{ backgroundColor: mode === 'minute' ? theme.primarySoft : theme.cardAlt, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 8, borderWidth: mode === 'minute' ? 1.5 : 1, borderColor: mode === 'minute' ? theme.primary : theme.border }}>
+            <Pressable onPress={() => { setMode('minute'); setManual(false); }} style={{ backgroundColor: mode === 'minute' ? theme.primarySoft : theme.cardAlt, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 8, borderWidth: mode === 'minute' ? 1.5 : 1, borderColor: mode === 'minute' ? theme.primary : theme.border }}>
               <T size={26} weight="800" color={mode === 'minute' ? theme.primary : theme.subtext}>{toFa(String(minute).padStart(2, '0'))}</T>
             </Pressable>
           </View>
 
           {manual ? (
-            <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 4 }}>
+            <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 4 }}>
               <T size={12} color={theme.muted} style={{ marginBottom: 8 }}>ساعت را به شکل ۲۴ ساعته وارد کنید (مثال: ۱۴:۳۵)</T>
               <TextInput
                 value={manualText}
@@ -150,7 +150,7 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
                 keyboardType="numbers-and-punctuation"
                 style={{
                   fontFamily: 'VazirmatnMedium', backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border,
-                  borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, color: theme.text,
+                  borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, color: theme.text,
                   textAlign: 'center', writingDirection: 'ltr', fontSize: 18,
                 }}
               />
@@ -180,7 +180,7 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
             </View>
           )}
 
-          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14 }}>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 16 }}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={manual ? 'بازگشت به صفحهٔ ساعت' : 'ورود دستی ساعت'}
@@ -190,15 +190,15 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
                 setManual(true);
               }}
               hitSlop={8}
-              style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}
             >
               <Ionicons name={manual ? 'time-outline' : 'keypad-outline'} size={19} color={theme.subtext} />
             </Pressable>
-            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }}>
-              <Pressable onPress={onClose} hitSlop={8} style={{ paddingHorizontal: 14, paddingVertical: 9 }}>
+            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }}>
+              <Pressable onPress={onClose} hitSlop={8} style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
                 <T size={13} weight="700" color={theme.subtext}>انصراف</T>
               </Pressable>
-              <Pressable onPress={submit} style={{ backgroundColor: primaryActionColor(theme), borderRadius: 10, paddingHorizontal: 20, paddingVertical: 10 }}>
+              <Pressable onPress={submit} style={{ backgroundColor: primaryActionColor(theme), borderRadius: 12, paddingHorizontal: 20, paddingVertical: 8 }}>
                 <T size={13} weight="800" color="#fff">تأیید</T>
               </Pressable>
             </View>

@@ -6,6 +6,7 @@
 import React from 'react';
 import { Text, TextStyle, StyleProp, StyleSheet } from 'react-native';
 import { useTheme, useFontScale } from './hooks';
+import { lineHeightFor, snapType } from '../../lib/design/tokens';
 
 export type FontFace = 'auto' | 'title' | 'body' | 'nazanin' | 'lalezar';
 
@@ -33,7 +34,11 @@ export function T(props: { children: React.ReactNode; style?: StyleProp<TextStyl
     ? (weight === '400' ? 'Vazirmatn' : weight === '500' ? 'VazirmatnMedium' : 'VazirmatnBold')
     : fontFamilyFor(size, weight, face);
   const flat = StyleSheet.flatten(style as any) as TextStyle | undefined;
-  const lineHeight = typeof flat?.lineHeight === 'number' ? flat.lineHeight * scale : flat?.lineHeight;
+  // کار ۵۵ — مقیاس تایپوگرافی مُدولار: هر اندازه به نزدیک‌ترین پلهٔ مجاز چسبانده می‌شود
+  // (۱۲/۱۴/۱۶/۱۸/۲۱/۲۴/۲۸/۳۳/۴۰). کف مطلق ۱۲px است، پس هیچ متنی ریزتر از آن رندر نمی‌شود.
+  const fontSize = snapType(size * scale);
+  // اگر کامپوننت سطر خودش را ندهد، سطر از توکن می‌آید (۱٫۵ برای متن، ۱٫۳ برای تیتر)
+  const lineHeight = typeof flat?.lineHeight === 'number' ? flat.lineHeight * scale : lineHeightFor(fontSize);
   return (
     <Text
       {...rest}
@@ -42,8 +47,8 @@ export function T(props: { children: React.ReactNode; style?: StyleProp<TextStyl
       style={[
         {
           fontFamily,
-          fontSize: size * scale,
-          ...(lineHeight ? { lineHeight } : {}),
+          fontSize,
+          lineHeight,
           // وزن واقعی از خود فایل فونت می‌آید؛ وزن مصنوعی خاموش می‌ماند تا فارسی خراب نشود
           fontWeight: 'normal',
           color: color ?? theme.text,
@@ -51,7 +56,6 @@ export function T(props: { children: React.ReactNode; style?: StyleProp<TextStyl
           writingDirection: 'rtl',
         },
         style,
-        lineHeight ? { lineHeight } : null,
       ]}
     >
       {children}

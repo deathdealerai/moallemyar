@@ -972,14 +972,14 @@ export function AiAssistant() {
     const acts = parseActionsFromText(m.text);
     if (!acts.length) return null;
     return (
-      <View style={{ gap: 8, marginTop: 6 }}>
+      <View style={{ gap: 8, marginTop: 8 }}>
         {acts.map((a, i) => {
           const key = `${m.id}:${i}`;
           const st = actionState[key];
           return (
-            <View key={key} style={{ backgroundColor: theme.primarySoft, borderRadius: 14, padding: 11, gap: 8, borderWidth: 1, borderColor: theme.primary + '33' }}>
+            <View key={key} style={{ backgroundColor: theme.primarySoft, borderRadius: 16, padding: 12, gap: 8, borderWidth: 1, borderColor: theme.primary + '33' }}>
               <Row gap={6} style={{ alignItems: 'flex-start' }}>
-                <Ionicons name="flash-outline" size={15} color={theme.primary} style={{ marginTop: 2 }} />
+                <Ionicons name="flash-outline" size={15} color={theme.primary} style={{ marginTop: 4 }} />
                 <T size={12} weight="800" color={theme.primary} style={{ flex: 1, textAlign: 'right', lineHeight: 21 }}>{describeActionFa(a)}</T>
               </Row>
               {st?.status === 'done' ? (
@@ -991,11 +991,11 @@ export function AiAssistant() {
               ) : (
                 <Row gap={8}>
                   <Pressable onPress={() => runAction(m, a, i)} accessibilityLabel="اجرای فرمان"
-                    style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                    style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
                     <Ionicons name="play" size={13} color="#fff" /><T size={11.5} weight="800" color="#fff">اجرا ✓</T>
                   </Pressable>
                   <Pressable onPress={() => setActionState((s) => ({ ...s, [key]: { status: 'canceled' } }))} accessibilityLabel="انصراف از فرمان"
-                    style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                    style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
                     <Ionicons name="close" size={13} color={theme.subtext} /><T size={11.5} weight="700" color={theme.subtext}>انصراف</T>
                   </Pressable>
                 </Row>
@@ -1016,13 +1016,13 @@ export function AiAssistant() {
         {personal.map((k) => {
           const st = keyStatusFa(stateOf(k));
           return (
-            <Row key={`p-${bank}-${k}`} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.cardAlt, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
+            <Row key={`p-${bank}-${k}`} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.cardAlt, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 8 }}>
               <Row gap={6}>
                 <Ionicons name="key-outline" size={14} color={theme.subtext} />
                 <T size={11.5} weight="700" color={theme.text} style={{ textAlign: 'left' }}>{keyTail(k)}</T>
                 <Pill label={st.label} color={st.color} bg={st.color + '18'} />
               </Row>
-              <Pressable onPress={() => removeKey(k, bank)} hitSlop={8} accessibilityLabel={`حذف کلید ${keyTail(k)}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={15} color={theme.danger} />
+              <Pressable onPress={() => removeKey(k, bank)} hitSlop={8} accessibilityLabel={`حذف کلید ${keyTail(k)}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={15} color={theme.danger} />
               </Pressable>
             </Row>
           );
@@ -1076,8 +1076,8 @@ export function AiAssistant() {
     const kindInfo = cardKindInfo(card.kind);
     return (
     <View accessibilityLabel={kindInfo.label}
-      style={{ borderWidth: 1, borderColor: theme.primary + '40', backgroundColor: theme.card, borderRadius: 14, overflow: 'hidden' }}>
-      <Row gap={7} style={{ backgroundColor: theme.primarySoft, paddingHorizontal: 12, paddingVertical: 9, justifyContent: 'space-between' }}>
+      style={{ borderWidth: 1, borderColor: theme.primary + '40', backgroundColor: theme.card, borderRadius: 16, overflow: 'hidden' }}>
+      <Row gap={7} style={{ backgroundColor: theme.primarySoft, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'space-between' }}>
         <Row gap={6}>
           <Ionicons name={kindInfo.icon as any} size={15} color={theme.primary} />
           <T size={12} weight="800" color={theme.primary}>{kindInfo.label}</T>
@@ -1091,12 +1091,12 @@ export function AiAssistant() {
           )}
         </Row>
       </Row>
-      <View style={{ padding: 12, gap: 11 }}>
+      <View style={{ padding: 12, gap: 12 }}>
         {card.kind !== 'exam' ? (
           card.sections.map((s) => (
             <View key={s.heading} style={{ gap: 4 }}>
               <Row gap={6}>
-                <Ionicons name="ellipse" size={7} color={theme.primary} style={{ marginTop: 6 }} />
+                <Ionicons name="ellipse" size={7} color={theme.primary} style={{ marginTop: 8 }} />
                 <T size={12} weight="800" color={theme.text}>{s.heading}</T>
               </Row>
               {s.lines.map((l, i) => (
@@ -1107,18 +1107,18 @@ export function AiAssistant() {
         ) : (
           <>
             {card.questions.map((q, i) => (
-              <View key={`${q.no}-${i}`} style={{ gap: 5, paddingBottom: 9, borderBottomWidth: i < card.questions.length - 1 ? 1 : 0, borderBottomColor: theme.border }}>
+              <View key={`${q.no}-${i}`} style={{ gap: 4, paddingBottom: 8, borderBottomWidth: i < card.questions.length - 1 ? 1 : 0, borderBottomColor: theme.border }}>
                 <Row gap={7} style={{ alignItems: 'flex-start' }}>
-                  <View style={{ minWidth: 24, height: 24, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 }}>
+                  <View style={{ minWidth: 24, height: 24, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}>
                     <T size={11} weight="800" color={theme.primary}>{toFa(q.no)}</T>
                   </View>
                   <T size={12.5} color={theme.text} style={{ flex: 1, lineHeight: 23, textAlign: 'right' }}>{q.text}</T>
                 </Row>
                 {q.options.map((o, oi) => (
-                  <T key={oi} size={12} color={theme.subtext} style={{ lineHeight: 22, textAlign: 'right', paddingRight: 30 }}>{o}</T>
+                  <T key={oi} size={12} color={theme.subtext} style={{ lineHeight: 22, textAlign: 'right', paddingRight: 32 }}>{o}</T>
                 ))}
                 {(q.answer || q.score) && (
-                  <Row gap={6} style={{ paddingRight: 30, flexWrap: 'wrap' }}>
+                  <Row gap={6} style={{ paddingRight: 32, flexWrap: 'wrap' }}>
                     {!!q.answer && <Pill label={`پاسخ: ${q.answer}`} color={theme.success} bg={theme.success + '1A'} />}
                     {!!q.score && <Pill label={`بارم: ${toFa(q.score)}`} color={theme.accent} bg={theme.accent + '1A'} />}
                   </Row>
@@ -1128,7 +1128,7 @@ export function AiAssistant() {
             {card.noteSections.map((s) => (
               <View key={s.heading} style={{ gap: 4 }}>
                 <Row gap={6}>
-                  <Ionicons name="ellipse" size={7} color={theme.primary} style={{ marginTop: 6 }} />
+                  <Ionicons name="ellipse" size={7} color={theme.primary} style={{ marginTop: 8 }} />
                   <T size={12} weight="800" color={theme.text}>{s.heading}</T>
                 </Row>
                 {s.lines.map((l, i) => (
@@ -1158,7 +1158,7 @@ export function AiAssistant() {
     const lessonLike = /طرح درس|برنامهٔ تدریس|سناریو|درس‌نامه|تدریس|کاربرگ|محتوا/.test(prompt);
     const planLike = /برنامه|کارهای|اقدام|تحلیل|برنامه‌ریزی/.test(prompt);
     if (m.rejected) return (
-      <View ref={tActions as any} collapsable={false} style={{ gap: 9, marginTop: 6, backgroundColor: theme.danger + '0D', borderColor: theme.danger + '45', borderWidth: 1, borderRadius: 14, padding: 12 }}>
+      <View ref={tActions as any} collapsable={false} style={{ gap: 8, marginTop: 8, backgroundColor: theme.danger + '0D', borderColor: theme.danger + '45', borderWidth: 1, borderRadius: 16, padding: 12 }}>
         <Row gap={6}>
           <Ionicons name="close-circle" size={17} color={theme.danger} />
           <T size={12} weight="800" color={theme.danger}>این خروجی رد و کنار گذاشته شد</T>
@@ -1174,16 +1174,16 @@ export function AiAssistant() {
           multiline
           maxLength={500}
           textAlign="right"
-          style={{ minHeight: 58, maxHeight: 120, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, color: theme.text, backgroundColor: theme.card, fontSize: 12.5, textAlignVertical: 'top', writingDirection: 'rtl' }}
+          style={{ minHeight: 58, maxHeight: 120, borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, color: theme.text, backgroundColor: theme.card, fontSize: 12, textAlignVertical: 'top', writingDirection: 'rtl' }}
         />
         <Pressable onPress={() => reviseRejectedOutput(m)} accessibilityRole="button" accessibilityLabel="بازسازی خروجی با بازخورد"
-          style={{ alignSelf: 'flex-start', backgroundColor: theme.danger, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 6, alignItems: 'center' }}>
+          style={{ alignSelf: 'flex-start', backgroundColor: theme.danger, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row-reverse', gap: 8, alignItems: 'center' }}>
           <Ionicons name="refresh" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">بازسازی با اصلاح من</T>
         </Pressable>
       </View>
     );
     return (
-      <View ref={tActions as any} collapsable={false} style={{ gap: 8, marginTop: 6 }}>
+      <View ref={tActions as any} collapsable={false} style={{ gap: 8, marginTop: 8 }}>
         <Row gap={12} style={{ flexWrap: 'wrap' }}>
           <Pressable onPress={() => imageOutput ? transferVisualOutput(m, 'copy') : copyResult(text)} hitSlop={6} accessibilityLabel={imageOutput ? 'کپی تصویر خروجی' : 'کپی متن خروجی'} disabled={imageOutput && transferBusy}>
             <Row gap={4}><Ionicons name={imageOutput ? 'image-outline' : 'copy-outline'} size={15} color={theme.muted} /><T size={11.5} weight="700" color={theme.muted}>{imageOutput ? 'کپی تصویر' : 'کپی'}</T></Row>
@@ -1215,32 +1215,32 @@ export function AiAssistant() {
         </Row>
         {isApproved && m.kind === 'image' && <Pill label="تصویر تأیید شد؛ می‌توانی دریافتش کنی" color={theme.success} bg={theme.success + '18'} />}
         {isApproved && m.kind !== 'image' && (
-          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7 }}>
-            <Pressable onPress={() => runImage(text)} accessibilityLabel="ساخت تصویر برای این درس" style={{ backgroundColor: theme.accent + '18', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
+            <Pressable onPress={() => runImage(text)} accessibilityLabel="ساخت تصویر برای این درس" style={{ backgroundColor: theme.accent + '18', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
               <Ionicons name="image-outline" size={14} color={theme.accent} /><T size={11.5} weight="700" color={theme.accent}>ساخت تصویر برای این درس</T>
             </Pressable>
             {lessonLike && (
-              <Pressable onPress={() => addToLessonPlan(text, prompt)} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+              <Pressable onPress={() => addToLessonPlan(text, prompt)} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
                 <Ionicons name="school-outline" size={14} color={theme.primary} /><T size={11.5} weight="700" color={theme.primary}>افزودن به طرح درس</T>
               </Pressable>
             )}
             {quizLike && parsedCount > 0 && (
               <>
-                <Pressable onPress={() => addToBank(text, prompt)} accessibilityLabel={`افزودن ${toFa(parsedCount)} سؤال به بانک سؤال`} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                <Pressable onPress={() => addToBank(text, prompt)} accessibilityLabel={`افزودن ${toFa(parsedCount)} سؤال به بانک سؤال`} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
                   <Ionicons name="help-circle-outline" size={14} color={theme.primary} /><T size={11.5} weight="700" color={theme.primary}>افزودن به بانک سؤال ({toFa(parsedCount)})</T>
                 </Pressable>
-                <Pressable onPress={() => addToExams(text, prompt)} accessibilityLabel="افزودن این آزمون به آزمون‌ساز" style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                <Pressable onPress={() => addToExams(text, prompt)} accessibilityLabel="افزودن این آزمون به آزمون‌ساز" style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
                   <Ionicons name="document-text-outline" size={14} color={theme.primary} /><T size={11.5} weight="700" color={theme.primary}>افزودن به امتحانات (آزمون‌ساز)</T>
                 </Pressable>
               </>
             )}
             {quizLike && parsedCount === 0 && (
-              <View style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+              <View style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
                 <T size={11} weight="600" color={theme.muted}>سؤال شماره‌داری در این خروجی نبود؛ دکمهٔ افزودن نمایش داده نمی‌شود</T>
               </View>
             )}
             {planLike && (
-              <Pressable onPress={() => addToPlanner(text, prompt)} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+              <Pressable onPress={() => addToPlanner(text, prompt)} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
                 <Ionicons name="list-outline" size={14} color={theme.primary} /><T size={11.5} weight="700" color={theme.primary}>افزودن به کارهای من</T>
               </Pressable>
             )}
@@ -1251,29 +1251,29 @@ export function AiAssistant() {
   };
 
   const renderAssistant = (m: ChatMsg) => (
-    <View key={m.id} style={{ marginBottom: 18, flexDirection: 'row-reverse', gap: 9 }}>
+    <View key={m.id} style={{ marginBottom: 16, flexDirection: 'row-reverse', gap: 8 }}>
       <Ionicons name="sparkles" size={18} color={theme.primary} style={{ marginTop: 4 }} />
-      <View style={{ flex: 1, gap: 7 }}>
+      <View style={{ flex: 1, gap: 8 }}>
         {m.status === 'error' ? (
-          <View style={{ backgroundColor: theme.danger + '12', borderRadius: 14, padding: 11, gap: 9 }}>
+          <View style={{ backgroundColor: theme.danger + '12', borderRadius: 16, padding: 12, gap: 8 }}>
             <T size={12.5} color={theme.danger} style={{ lineHeight: 22, textAlign: 'right' }}>{m.text}</T>
             <Row gap={9}>
               {m.errorCode === 'key' ? (
                 <>
-                  <Pressable onPress={() => setShowEngine(true)} accessibilityLabel="ویرایش کلید" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                  <Pressable onPress={() => setShowEngine(true)} accessibilityLabel="ویرایش کلید" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
                     <Ionicons name="key-outline" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">ویرایش یا حذف کلید</T>
                   </Pressable>
-                  <Pressable onPress={() => { setMessages((prev) => prev.filter((x) => x.id !== m.id)); runAssistant(m.prompt || '', true, inferRequestMode(m.prompt || '') === 'voice'); }} accessibilityLabel="ادامه بدون کلید" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                  <Pressable onPress={() => { setMessages((prev) => prev.filter((x) => x.id !== m.id)); runAssistant(m.prompt || '', true, inferRequestMode(m.prompt || '') === 'voice'); }} accessibilityLabel="ادامه بدون کلید" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
                     <Ionicons name="cloud-offline-outline" size={14} color={theme.subtext} /><T size={11.5} weight="700" color={theme.subtext}>ادامه با موتور بدون کلید</T>
                   </Pressable>
                 </>
               ) : (
                 <>
-                  <Pressable onPress={() => retry(m)} accessibilityLabel="تلاش مجدد" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                  <Pressable onPress={() => retry(m)} accessibilityLabel="تلاش مجدد" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
                     <Ionicons name="refresh" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">تلاش مجدد</T>
                   </Pressable>
                   {m.kind !== 'image' && (
-                    <Pressable onPress={() => offlineAnswer(m)} accessibilityLabel="پاسخ آفلاین" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                    <Pressable onPress={() => offlineAnswer(m)} accessibilityLabel="پاسخ آفلاین" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
                       <Ionicons name="cloud-offline-outline" size={14} color={theme.subtext} /><T size={11.5} weight="700" color={theme.subtext}>پاسخ آفلاین (محدود)</T>
                     </Pressable>
                   )}
@@ -1289,7 +1289,7 @@ export function AiAssistant() {
               {m.kind !== 'image' && streamSec > 0 && <T size={11} color={theme.muted}>{toFa(streamSec)} ثانیه</T>}
               {m.kind !== 'image' && (
                 <Pressable onPress={stopGeneration} accessibilityLabel="توقف تولید" hitSlop={6}
-                  style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.danger + '18', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
+                  style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.danger + '18', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }}>
                   <Ionicons name="stop" size={12} color={theme.danger} />
                   <T size={10.5} weight="800" color={theme.danger}>توقف</T>
                 </Pressable>
@@ -1297,7 +1297,7 @@ export function AiAssistant() {
             </Row>
             {/* اسکلت محتوای ملایم به‌جای ناحیهٔ خالی تا پاسخ برسد */}
             {m.kind !== 'image' && (
-              <View style={{ gap: 6, paddingRight: 2 }}>
+              <View style={{ gap: 8, paddingRight: 4 }}>
                 <Skeleton width="92%" height={9} radius={5} />
                 <Skeleton width="68%" height={9} radius={5} />
               </View>
@@ -1312,7 +1312,7 @@ export function AiAssistant() {
               if (!card) return <RichText text={raw} />;
               const showRaw = !!rawTextFor[m.id];
               return (
-                <View style={{ gap: 7 }}>
+                <View style={{ gap: 8 }}>
                   {showRaw ? (
                     <T size={13.5} color={theme.text} style={{ lineHeight: 26, textAlign: 'right' }} selectable>{raw}</T>
                   ) : renderCard(card)}
@@ -1328,7 +1328,7 @@ export function AiAssistant() {
               );
             })()}
             {!!m.infographic && (
-              <View style={{ gap: 8, marginTop: 3 }}>
+              <View style={{ gap: 8, marginTop: 4 }}>
                 {(() => {
                   const dimensions = infographicDimensions(m.infographic!.items.length);
                   const svg = buildInfographicSvg(m.infographic!);
@@ -1336,7 +1336,7 @@ export function AiAssistant() {
                     <React.Fragment>
                       <View ref={(node) => { visualRefs.current[m.id] = node; }} collapsable={false}
                         accessibilityLabel={`اینفوگرافیک ${m.infographic!.title}`}
-                        style={{ width: '100%', aspectRatio: dimensions.width / dimensions.height, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: theme.border, backgroundColor: '#F8F5F0' }}>
+                        style={{ width: '100%', aspectRatio: dimensions.width / dimensions.height, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: theme.border, backgroundColor: '#F8F5F0' }}>
                         <SvgXml xml={svg} width="100%" height="100%" />
                       </View>
                       {Platform.OS !== 'web' && (
@@ -1351,7 +1351,7 @@ export function AiAssistant() {
                 <Row gap={7} style={{ flexWrap: 'wrap' }}>
                   <Pill label="اینفوگرافیک برداری • نوشته‌های خوانا" color={theme.accent} bg={theme.accent + '1A'} />
                   <Pressable onPress={() => transferVisualOutput(m, 'save')} accessibilityLabel="ذخیره یا دانلود اینفوگرافیک PNG" disabled={transferBusy}
-                    style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, flexDirection: 'row-reverse', gap: 5, alignItems: 'center', opacity: transferBusy ? 0.6 : 1 }}>
+                    style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center', opacity: transferBusy ? 0.6 : 1 }}>
                     {transferBusy ? <ActivityIndicator size="small" color={theme.subtext} /> : <Ionicons name="download-outline" size={13} color={theme.subtext} />}
                     <T size={11} weight="700" color={theme.subtext}>ذخیره / دانلود PNG</T>
                   </Pressable>
@@ -1359,20 +1359,20 @@ export function AiAssistant() {
               </View>
             )}
                 {!!m.image && (
-                  <View style={{ gap: 7, marginTop: 3 }}>
+                  <View style={{ gap: 8, marginTop: 4 }}>
                     {m.image.uri ? (
                       <Pressable
                         onPress={() => m.image?.uri && setLightboxUri(m.image.uri)}
                         accessibilityRole="button"
                         accessibilityLabel="نمایش تمام‌صفحهٔ تصویر ساخته‌شده"
-                        style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1, borderRadius: 14, cursor: 'pointer' as any })}
+                        style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1, borderRadius: 16, cursor: 'pointer' as any })}
                       >
                         <View ref={(node) => { visualRefs.current[m.id] = node; }} collapsable={false}
-                          style={{ width: '100%', height: 230, borderRadius: 14, overflow: 'hidden', backgroundColor: theme.cardAlt }}>
+                          style={{ width: '100%', height: 230, borderRadius: 16, overflow: 'hidden', backgroundColor: theme.cardAlt }}>
                           <Image source={{ uri: m.image.uri }} resizeMode="cover" accessibilityLabel="تصویر ساخته‌شده"
                             style={{ width: '100%', height: '100%' }} />
                         </View>
-                        <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 8, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 5, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                        <View pointerEvents="none" style={{ position: 'absolute', top: 8, left: 8, backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
                           <Ionicons name="expand-outline" size={13} color="#FFFFFF" />
                           <T size={10.5} weight="700" color="#FFFFFF">تمام‌صفحه</T>
                         </View>
@@ -1380,7 +1380,7 @@ export function AiAssistant() {
                     ) : (
                       /* تصویر base64 برای ایمنی حجم ذخیره نشد؛ متن و پیوست‌های دیگر پابرجا می‌مانند */
                       <View accessibilityLabel="تصویر قبلی ذخیره نشده است"
-                        style={{ width: '100%', height: 96, borderRadius: 14, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 16 }}>
+                        style={{ width: '100%', height: 96, borderRadius: 16, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 }}>
                         <Ionicons name="image-outline" size={26} color={theme.muted} />
                         <T size={11.5} color={theme.muted} center style={{ lineHeight: 19 }}>تصویر این پیام برای کاهش حجم ذخیره نشد؛ اگر لازمش داری دوباره بساز.</T>
                       </View>
@@ -1389,7 +1389,7 @@ export function AiAssistant() {
                       <Pill label={imageEngineLabelFa(m.image.engine)} color={theme.accent} bg={theme.accent + '1A'} />
                       {!!m.image.uri && (
                         <Pressable onPress={() => transferVisualOutput(m, 'save')} accessibilityLabel="ذخیره یا دانلود تصویر PNG" disabled={transferBusy}
-                          style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, flexDirection: 'row-reverse', gap: 5, alignItems: 'center', opacity: transferBusy ? 0.6 : 1 }}>
+                          style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center', opacity: transferBusy ? 0.6 : 1 }}>
                           {transferBusy ? <ActivityIndicator size="small" color={theme.subtext} /> : <Ionicons name="download-outline" size={13} color={theme.subtext} />}
                           <T size={11} weight="700" color={theme.subtext}>ذخیره / دانلود PNG</T>
                         </Pressable>
@@ -1402,7 +1402,7 @@ export function AiAssistant() {
                 <T size={11} color={theme.muted}>▍</T>
                 {streamSec > 0 && <T size={11} color={theme.muted}>{toFa(streamSec)} ثانیه</T>}
                 <Pressable onPress={stopGeneration} accessibilityLabel="توقف تولید" hitSlop={6}
-                  style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.danger + '18', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
+                  style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.danger + '18', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }}>
                   <Ionicons name="stop" size={12} color={theme.danger} />
                   <T size={10.5} weight="800" color={theme.danger}>توقف</T>
                 </Pressable>
@@ -1434,11 +1434,11 @@ export function AiAssistant() {
               const chips = isLast && !busy && m.status === 'done' && !imageOut ? followUpsFor(m.text, m.prompt) : [];
               if (!chips.length) return null;
               return (
-                <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7, marginTop: 9 }}>
+                <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                   <T size={10.5} weight="700" color={theme.muted} style={{ width: '100%', textAlign: 'right' }}>ادامهٔ پیشنهادی:</T>
                   {chips.map((s) => (
                     <Pressable key={s} onPress={() => setInput(s)} accessibilityLabel={`پیشنهاد ادامه: ${s}`}
-                      style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', borderWidth: 1, borderColor: theme.primary + '55', backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+                      style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', borderWidth: 1, borderColor: theme.primary + '55', backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
                       <Ionicons name="arrow-redo-outline" size={13} color={theme.primary} />
                       <T size={11} weight="700" color={theme.primary}>{s}</T>
                     </Pressable>
@@ -1459,15 +1459,15 @@ export function AiAssistant() {
       <Header title="دستیار هوشمند" subtitle={`گفت‌وگوی آنلاین با هوش مصنوعی واقعی${data.profile?.teacherName ? ` • ${data.profile.teacherName}` : ''}`} help="ai" hideSearch helpLabel="راهنمای کار با دستیار هوشمند" />
 
       {/* نوار تاریخچه و نشان اتصال — زیر هدر، روی هر دو حالت خالی و گفتگو */}
-      <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: gutter, paddingTop: 10, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
+      <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: gutter, paddingTop: 8, width: '100%', maxWidth: 640, alignSelf: 'center' }}>
         <Row gap={7}>
           <Pressable onPress={() => setHistoryOpen(true)} accessibilityLabel="تاریخچه و جست‌وجوی گفتگوها" hitSlop={6}
-            style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, minHeight: 40, paddingVertical: 8 }}>
+            style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, minHeight: 40, paddingVertical: 8 }}>
             <Ionicons name="time-outline" size={15} color={theme.subtext} />
             <T size={11.5} weight="700" color={theme.subtext}>تاریخچه و جست‌وجو</T>
           </Pressable>
           <Pressable onPress={newChat} accessibilityLabel="گفتگوی جدید" hitSlop={6}
-            style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, minHeight: 40, paddingVertical: 8 }}>
+            style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, minHeight: 40, paddingVertical: 8 }}>
             <Ionicons name="add" size={15} color={theme.subtext} />
             <T size={11.5} weight="700" color={theme.subtext}>جدید</T>
           </Pressable>
@@ -1481,13 +1481,13 @@ export function AiAssistant() {
 
       {/* پنل بانک کلیدهای هوش مصنوعی — چرخش خودکار بین Gemini ← Groq؛ کلیدهای شخصی فقط روی همین دستگاه */}
       {showEngine && (
-        <View style={{ marginHorizontal: gutter, marginTop: 10, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 12, gap: 9, maxWidth: 640, alignSelf: 'center', width: '100%' }}>
+        <View style={{ marginHorizontal: gutter, marginTop: 8, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 12, gap: 8, maxWidth: 640, alignSelf: 'center', width: '100%' }}>
           <Row gap={7} style={{ justifyContent: 'space-between' }}>
             <Row gap={7}>
               <Ionicons name="hardware-chip-outline" size={16} color={theme.primary} />
               <T size={12.5} weight="800" color={theme.text}>بانک کلیدهای هوش مصنوعی</T>
             </Row>
-            <Pressable onPress={() => setShowEngine(false)} hitSlop={8} accessibilityLabel="بستن" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={17} color={theme.muted} />
+            <Pressable onPress={() => setShowEngine(false)} hitSlop={8} accessibilityLabel="بستن" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={17} color={theme.muted} />
             </Pressable>
           </Row>
           <T size={11.5} color={theme.subtext} style={{ lineHeight: 21, textAlign: 'right' }}>
@@ -1524,7 +1524,7 @@ export function AiAssistant() {
                     borderRadius: 999, borderWidth: 1,
                     borderColor: active ? theme.primary : theme.border,
                     backgroundColor: active ? theme.primarySoft : theme.cardAlt,
-                    paddingHorizontal: 10, paddingVertical: 6,
+                    paddingHorizontal: 8, paddingVertical: 8,
                   }}
                 >
                   <T size={11} weight="700" color={active ? theme.primary : theme.subtext}>
@@ -1549,13 +1549,13 @@ export function AiAssistant() {
               {getExtraKeys(extraSel).map((k) => {
                 const st = keyStatusFa(extraKeyState(extraSel, k));
                 return (
-                <Row key={`x-${extraSel}-${k}`} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.cardAlt, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 }}>
+                <Row key={`x-${extraSel}-${k}`} gap={8} style={{ justifyContent: 'space-between', backgroundColor: theme.cardAlt, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 8 }}>
                   <Row gap={6}>
                     <Ionicons name="key-outline" size={14} color={theme.subtext} />
                     <T size={11.5} weight="700" color={theme.text} style={{ textAlign: 'left' }}>{keyTail(k)}</T>
                     <Pill label={st.label} color={st.color} bg={st.color + '18'} />
                   </Row>
-                  <Pressable onPress={() => removeExtraOne(extraSel, k)} hitSlop={8} accessibilityLabel={`حذف کلید ${keyTail(k)}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={15} color={theme.danger} />
+                  <Pressable onPress={() => removeExtraOne(extraSel, k)} hitSlop={8} accessibilityLabel={`حذف کلید ${keyTail(k)}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={15} color={theme.danger} />
                   </Pressable>
                 </Row>
                 );
@@ -1572,10 +1572,10 @@ export function AiAssistant() {
                 placeholderTextColor={theme.muted}
                 autoCapitalize="none"
                 autoCorrect={false}
-                style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, color: theme.text, fontSize: 12.5, textAlign: 'left' }}
+                style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, color: theme.text, fontSize: 12, textAlign: 'left' }}
               />
               <Row gap={8}>
-                <Pressable onPress={saveExtra} accessibilityLabel="افزودن کلید هوش افزوده" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+                <Pressable onPress={saveExtra} accessibilityLabel="افزودن کلید هوش افزوده" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
                   <Ionicons name="add-circle-outline" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">افزودن کلید</T>
                 </Pressable>
               </Row>
@@ -1590,13 +1590,13 @@ export function AiAssistant() {
             placeholderTextColor={theme.muted}
             autoCapitalize="none"
             autoCorrect={false}
-            style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, color: theme.text, fontSize: 12.5, textAlign: 'left' }}
+            style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, color: theme.text, fontSize: 12, textAlign: 'left' }}
           />
           <Row gap={8}>
-            <Pressable onPress={saveKey} accessibilityLabel="افزودن کلید" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+            <Pressable onPress={saveKey} accessibilityLabel="افزودن کلید" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
               <Ionicons name="add-circle-outline" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">افزودن کلید</T>
             </Pressable>
-            <Pressable onPress={rechargeAll} accessibilityLabel="شارژ مجدد همه" style={{ backgroundColor: theme.success + '18', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row-reverse', gap: 5, alignItems: 'center' }}>
+            <Pressable onPress={rechargeAll} accessibilityLabel="شارژ مجدد همه" style={{ backgroundColor: theme.success + '18', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
               <Ionicons name="refresh" size={14} color={theme.success} /><T size={11.5} weight="700" color={theme.success}>شارژ مجدد همه</T>
             </Pressable>
           </Row>
@@ -1608,7 +1608,7 @@ export function AiAssistant() {
 
       {messages.length === 0 ? (
         <ScrollView
-          contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 210, alignSelf: 'center', width: '100%', maxWidth: contentWidth, gap: 14 }}
+          contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 210, alignSelf: 'center', width: '100%', maxWidth: contentWidth, gap: 16 }}
           keyboardShouldPersistTaps="handled"
         >
           <View ref={tGreeting as any} collapsable={false} style={{ alignItems: 'center', gap: 8 }}>
@@ -1621,15 +1621,15 @@ export function AiAssistant() {
           </View>
 
           {/* ۴ ابزار اصلی — ۲×۲ در موبایل، ۴ تا در دسکتاپ؛ ضربه = پرامپت قالبی قابل‌ویرایش */}
-          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+          <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
             {MAIN_TOOLS.map((tool) => (
               <Pressable key={tool.id} onPress={() => applyTool(tool)} accessibilityLabel={`شروع ابزار ${tool.title}`}
                 style={({ pressed }) => ({
-                  width: contentWidth >= 560 ? '23.5%' : '47.5%', minHeight: 118, gap: 6, padding: 13,
+                  width: contentWidth >= 560 ? '23.5%' : '47.5%', minHeight: 118, gap: 8, padding: 12,
                   backgroundColor: theme.card, borderWidth: 1, borderColor: pressed ? theme.primary + '70' : theme.border,
-                  borderRadius: 18, alignItems: 'center', justifyContent: 'center', cursor: 'pointer' as any,
+                  borderRadius: 20, alignItems: 'center', justifyContent: 'center', cursor: 'pointer' as any,
                 })}>
-                <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 40, height: 40, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name={tool.icon as any} size={21} color={theme.primary} />
                 </View>
                 <T size={12.5} weight="800" color={theme.text} center>{tool.title}</T>
@@ -1639,7 +1639,7 @@ export function AiAssistant() {
           </View>
 
           <Pressable onPress={() => setToolsOpen(true)} accessibilityLabel="همهٔ ابزارهای دستیار"
-            style={{ flexDirection: 'row-reverse', gap: 6, alignItems: 'center', alignSelf: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 }}>
+            style={{ flexDirection: 'row-reverse', gap: 8, alignItems: 'center', alignSelf: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}>
             <Ionicons name="grid-outline" size={15} color={theme.subtext} />
             <T size={12} weight="800" color={theme.subtext}>همهٔ ابزارها ›</T>
           </Pressable>
@@ -1653,9 +1653,9 @@ export function AiAssistant() {
                 <T size={12} weight="800" color={theme.subtext} style={{ textAlign: 'right' }}>▸ آخرین گفتگوها</T>
                 {recent.map((t) => (
                   <Pressable key={t.id} onPress={() => switchThread(t.id)} accessibilityLabel={`ادامهٔ گفتگو: ${t.title}`}
-                    style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 9, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 12 }}>
+                    style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 12 }}>
                     <Ionicons name="chatbubble-outline" size={16} color={theme.primary} />
-                    <View style={{ flex: 1, gap: 2 }}>
+                    <View style={{ flex: 1, gap: 4 }}>
                       <T size={12} weight="800" color={theme.text} numberOfLines={1}>{t.title}</T>
                       <T size={10.5} color={theme.muted} numberOfLines={1}>{threadPreview(t)}</T>
                     </View>
@@ -1667,7 +1667,7 @@ export function AiAssistant() {
           })()}
 
           <Pressable onPress={() => setShowEngine((v) => !v)} accessibilityLabel="موتور هوش مصنوعی"
-            style={{ flexDirection: 'row-reverse', gap: 6, alignItems: 'center', alignSelf: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
+            style={{ flexDirection: 'row-reverse', gap: 8, alignItems: 'center', alignSelf: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
             <Ionicons name="hardware-chip-outline" size={15} color={hasKey ? theme.success : theme.subtext} />
             <T size={11} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? `موتورهای کلیددار فعال${groqPool.length ? ' — Gemini + Groq' : ' — Gemini'}` : 'موتور بدون کلید — افزودن کلید برای سهمیهٔ بالا'}</T>
           </Pressable>
@@ -1690,14 +1690,14 @@ export function AiAssistant() {
           contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 12, paddingBottom: keyboardHeight > 0 ? insets.bottom + 122 : insets.bottom + 210, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}
         >
           <View ref={tGreeting as any} collapsable={false}>
-          <Row gap={8} style={{ marginBottom: 14 }}>
+          <Row gap={8} style={{ marginBottom: 16 }}>
             <Pressable onPress={toggleVoiceChat} accessibilityLabel="گفت‌وگوی صوتی"
-              style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: voiceChat ? theme.primarySoft : theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+              style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: voiceChat ? theme.primarySoft : theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
               <Ionicons name={voiceChat ? 'volume-high-outline' : 'volume-mute-outline'} size={15} color={voiceChat ? theme.primary : theme.subtext} />
               <T size={11.5} weight="700" color={voiceChat ? theme.primary : theme.subtext}>گفت‌وگوی صوتی</T>
             </Pressable>
             <Pressable onPress={() => setShowEngine((v) => !v)} accessibilityLabel="موتور هوش مصنوعی"
-              style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+              style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
               <Ionicons name="hardware-chip-outline" size={15} color={hasKey ? theme.success : theme.subtext} />
               <T size={11.5} weight="700" color={hasKey ? theme.success : theme.subtext}>{hasKey ? (groqPool.length ? 'Gemini + Groq' : 'Gemini') : 'موتور بدون کلید'}</T>
             </Pressable>
@@ -1705,8 +1705,8 @@ export function AiAssistant() {
           </View>
           {messages.map((m) => (
             m.role === 'user' ? (
-              <View key={m.id} style={{ alignSelf: 'flex-start', maxWidth: '86%', marginBottom: 14, gap: 4 }}>
-                <View style={{ backgroundColor: primaryActionColor(theme), borderRadius: 18, borderBottomRightRadius: 5, padding: 11 }}>
+              <View key={m.id} style={{ alignSelf: 'flex-start', maxWidth: '86%', marginBottom: 16, gap: 4 }}>
+                <View style={{ backgroundColor: primaryActionColor(theme), borderRadius: 20, borderBottomRightRadius: 4, padding: 12 }}>
                   <T size={13} color="#fff" style={{ lineHeight: 23, textAlign: 'right' }}>{m.text}</T>
                 </View>
                 <Pressable onPress={() => { setInput(m.text); flash('درخواست در کامپونر است؛ ویرایشش کن و بفرست.'); }}
@@ -1726,7 +1726,7 @@ export function AiAssistant() {
         <Pressable
           onPress={() => { atBottomRef.current = true; setShowJump(false); scrollRef.current?.scrollToEnd({ animated: true }); }}
           accessibilityLabel="رفتن به جدیدترین ↑"
-          style={{ position: 'absolute', bottom: keyboardHeight > 0 ? insets.bottom + 86 : insets.bottom + 172, alignSelf: 'center', flexDirection: 'row-reverse', gap: 5, alignItems: 'center', backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9, zIndex: 18, elevation: 8, shadowColor: theme.shadow, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}
+          style={{ position: 'absolute', bottom: keyboardHeight > 0 ? insets.bottom + 86 : insets.bottom + 172, alignSelf: 'center', flexDirection: 'row-reverse', gap: 4, alignItems: 'center', backgroundColor: theme.primary, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8, zIndex: 18, elevation: 8, shadowColor: theme.shadow, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } }}
         >
           <Ionicons name="arrow-up" size={14} color="#fff" />
           <T size={11.5} weight="800" color="#fff">رفتن به جدیدترین ↑</T>
@@ -1736,27 +1736,27 @@ export function AiAssistant() {
       {/* باکس ورودی چت — پایین صفحه، بالای نوار آیکون‌ها، وسط‌چین */}
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: keyboardHeight > 0 ? insets.bottom + 6 : insets.bottom + 104, paddingHorizontal: gutter }}>
         <View ref={tInput as any} collapsable={false}
-          style={{ width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: theme.card, borderRadius: 28, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 8, paddingVertical: 7,
+          style={{ width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: theme.card, borderRadius: 28, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 8, paddingVertical: 8,
             shadowColor: theme.shadow, shadowOpacity: theme.dark ? 0.5 : 0.16, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 14 }}>
-          {!!flashMsg && <FlashNote msg={flashMsg} size={11} center style={{ marginBottom: 5 }} />}
+          {!!flashMsg && <FlashNote msg={flashMsg} size={11} center style={{ marginBottom: 4 }} />}
           {!!attach && (
-            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6, marginBottom: 5, marginHorizontal: 4, backgroundColor: theme.accent + '15', borderWidth: 1, borderColor: theme.accent + '44', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 }}>
+            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginBottom: 4, marginHorizontal: 4, backgroundColor: theme.accent + '15', borderWidth: 1, borderColor: theme.accent + '44', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 8 }}>
               <Ionicons name="attach-outline" size={14} color={theme.accent} />
               <T size={11} weight="700" color={theme.accent} numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>{attach.name}</T>
-              <Pressable onPress={() => setAttach(null)} hitSlop={8} accessibilityLabel="حذف پیوست" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close-circle" size={16} color={theme.muted} />
+              <Pressable onPress={() => setAttach(null)} hitSlop={8} accessibilityLabel="حذف پیوست" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close-circle" size={16} color={theme.muted} />
               </Pressable>
             </View>
           )}
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, paddingHorizontal: 4 }}>
             <Pressable onPress={() => setImageMode((v) => !v)} accessibilityRole="button" accessibilityState={{ selected: imageMode }}
               accessibilityLabel={imageMode ? 'خاموش‌کردن حالت تصویرسازی' : 'انتخاب حالت تصویرسازی'}
-              style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', borderRadius: 999, paddingHorizontal: 11, minHeight: 36, justifyContent: 'center', paddingVertical: 7, backgroundColor: imageMode ? theme.accent + '20' : theme.cardAlt, borderWidth: 1, borderColor: imageMode ? theme.accent + '66' : theme.border }}>
+              style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', borderRadius: 999, paddingHorizontal: 12, minHeight: 36, justifyContent: 'center', paddingVertical: 8, backgroundColor: imageMode ? theme.accent + '20' : theme.cardAlt, borderWidth: 1, borderColor: imageMode ? theme.accent + '66' : theme.border }}>
               <Ionicons name={imageMode ? 'image' : 'image-outline'} size={14} color={imageMode ? theme.accent : theme.subtext} />
               <T size={10.5} weight="800" color={imageMode ? theme.accent : theme.subtext}>{imageMode ? 'حالت تصویر روشن' : 'ساخت تصویر'}</T>
             </Pressable>
             {Platform.OS === 'web' && <T size={10.5} color={theme.muted}>Enter: ارسال • Shift+Enter: خط تازه</T>}
           </View>
-          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 7 }}>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }}>
             <TextInput
               value={input}
               onChangeText={setInput}
@@ -1769,24 +1769,24 @@ export function AiAssistant() {
               onSubmitEditing={() => sendRef.current()}
               // فونت ورودی از همان خانوادهٔ متن برنامه: پیش‌تر textarea با فونت پیش‌فرض مرورگر
               // (-apple-system/…/Times) رندر می‌شد و فارسیِ کادر با کل رابط ناهمگون بود.
-              style={{ flex: 1, fontFamily: 'Vazirmatn', paddingHorizontal: 10, paddingVertical: 9, color: theme.text, fontSize: 13.5, lineHeight: 22, textAlign: 'right', maxHeight: 96, backgroundColor: 'transparent' }}
+              style={{ flex: 1, fontFamily: 'Vazirmatn', paddingHorizontal: 8, paddingVertical: 8, color: theme.text, fontSize: 14, lineHeight: 22, textAlign: 'right', maxHeight: 96, backgroundColor: 'transparent' }}
             />
             <Pressable onPress={toggleVoice} accessibilityLabel="گفتن با صدا" hitSlop={6}
-              style={{ width: 42, height: 42, borderRadius: 22, backgroundColor: listening ? theme.danger : theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+              style={{ width: 42, height: 42, borderRadius: 24, backgroundColor: listening ? theme.danger : theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name={listening ? 'stop-circle-outline' : 'mic-outline'} size={20} color={listening ? inkOn(theme.danger, theme) : theme.primary} />
             </Pressable>
             <Pressable onPress={() => void pickAttach()} accessibilityLabel="پیوست فایل متنی یا PDF" hitSlop={6}
-              style={{ width: 42, height: 42, borderRadius: 22, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+              style={{ width: 42, height: 42, borderRadius: 24, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="attach-outline" size={19} color={theme.subtext} />
             </Pressable>
             {busy ? (
               <Pressable onPress={stopGeneration} accessibilityLabel="توقف تولید" hitSlop={6}
-                style={{ width: 42, height: 42, borderRadius: 22, backgroundColor: theme.danger, alignItems: 'center', justifyContent: 'center' }}>
+                style={{ width: 42, height: 42, borderRadius: 24, backgroundColor: theme.danger, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="stop" size={18} color="#fff" />
               </Pressable>
             ) : (
               <Pressable onPress={send} accessibilityLabel={imageMode ? 'ساخت تصویر از درخواست' : 'ارسال درخواست'} hitSlop={6}
-                style={{ width: 42, height: 42, borderRadius: 22, backgroundColor: primaryActionColor(theme), alignItems: 'center', justifyContent: 'center' }}>
+                style={{ width: 42, height: 42, borderRadius: 24, backgroundColor: primaryActionColor(theme), alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={imageMode ? 'image' : 'send'} size={18} color="#fff" />
               </Pressable>
             )}
@@ -1798,19 +1798,19 @@ export function AiAssistant() {
       {toolsOpen && (
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 60, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
           <Pressable onPress={() => setToolsOpen(false)} accessibilityLabel="بستن همهٔ ابزارها" style={{ flex: 1 }} />
-          <View style={{ backgroundColor: theme.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, maxHeight: '86%', paddingBottom: insets.bottom + 14, paddingHorizontal: gutter, borderWidth: 1, borderColor: theme.border }}>
-            <View style={{ alignItems: 'center', paddingVertical: 9 }}>
-              <View style={{ width: 44, height: 4, borderRadius: 2, backgroundColor: theme.border }} />
+          <View style={{ backgroundColor: theme.card, borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '86%', paddingBottom: insets.bottom + 14, paddingHorizontal: gutter, borderWidth: 1, borderColor: theme.border }}>
+            <View style={{ alignItems: 'center', paddingVertical: 8 }}>
+              <View style={{ width: 44, height: 4, borderRadius: 4, backgroundColor: theme.border }} />
             </View>
             <Row gap={7} style={{ justifyContent: 'space-between', marginBottom: 8 }}>
               <Row gap={7}>
                 <Ionicons name="grid-outline" size={17} color={theme.primary} />
                 <T size={14} weight="800" color={theme.text}>همهٔ ابزارها</T>
               </Row>
-              <Pressable onPress={() => setToolsOpen(false)} hitSlop={8} accessibilityLabel="بستن" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={19} color={theme.muted} />
+              <Pressable onPress={() => setToolsOpen(false)} hitSlop={8} accessibilityLabel="بستن" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={19} color={theme.muted} />
               </Pressable>
             </Row>
-            <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 16, paddingBottom: 10 }} keyboardShouldPersistTaps="handled">
+            <ScrollView style={{ maxHeight: 560 }} contentContainerStyle={{ gap: 16, paddingBottom: 8 }} keyboardShouldPersistTaps="handled">
               {TOOL_CATEGORIES.map((cat) => (
                 <View key={cat.id} style={{ gap: 8 }}>
                   <Row gap={6}>
@@ -1823,9 +1823,9 @@ export function AiAssistant() {
                       const ready = isToolReady(item);
                       if (!ready) {
                         return (
-                          <View key={item.id} style={{ width: '100%', flexDirection: 'row-reverse', alignItems: 'center', gap: 9, backgroundColor: theme.cardAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 11, opacity: 0.75 }}>
+                          <View key={item.id} style={{ width: '100%', flexDirection: 'row-reverse', alignItems: 'center', gap: 8, backgroundColor: theme.cardAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 12, opacity: 0.75 }}>
                             <Ionicons name={item.icon as any} size={17} color={theme.muted} />
-                            <View style={{ flex: 1, gap: 2 }}>
+                            <View style={{ flex: 1, gap: 4 }}>
                               <T size={12} weight="800" color={theme.subtext}>{item.title}</T>
                               <T size={10.5} color={theme.muted} numberOfLines={1}>{item.desc}</T>
                             </View>
@@ -1835,11 +1835,11 @@ export function AiAssistant() {
                       }
                       return (
                         <Pressable key={item.id} onPress={() => applyTool(item)} accessibilityLabel={`شروع ابزار ${item.title}`}
-                          style={{ width: '100%', flexDirection: 'row-reverse', alignItems: 'center', gap: 9, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 14, padding: 11 }}>
-                          <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                          style={{ width: '100%', flexDirection: 'row-reverse', alignItems: 'center', gap: 8, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 16, padding: 12 }}>
+                          <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                             <Ionicons name={item.icon as any} size={17} color={theme.primary} />
                           </View>
-                          <View style={{ flex: 1, gap: 2 }}>
+                          <View style={{ flex: 1, gap: 4 }}>
                             <T size={12} weight="800" color={theme.text}>{item.title}</T>
                             <T size={10.5} color={theme.muted} numberOfLines={1}>{item.desc}</T>
                           </View>
@@ -1860,13 +1860,13 @@ export function AiAssistant() {
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, zIndex: 60 }}>
           <Pressable onPress={() => setHistoryOpen(false)} accessibilityLabel="بستن تاریخچه"
             style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)' }} />
-          <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '92%', maxWidth: 384, backgroundColor: theme.card, borderLeftWidth: 1, borderLeftColor: theme.border, paddingTop: insets.top + 12, paddingHorizontal: 13, paddingBottom: insets.bottom + 14, gap: 10 }}>
+          <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: '92%', maxWidth: 384, backgroundColor: theme.card, borderLeftWidth: 1, borderLeftColor: theme.border, paddingTop: insets.top + 12, paddingHorizontal: 12, paddingBottom: insets.bottom + 14, gap: 8 }}>
             <Row gap={7} style={{ justifyContent: 'space-between' }}>
               <Row gap={7}>
                 <Ionicons name="time-outline" size={17} color={theme.primary} />
                 <T size={14} weight="800" color={theme.text}>تاریخچه گفتگوها</T>
               </Row>
-              <Pressable onPress={() => setHistoryOpen(false)} hitSlop={8} accessibilityLabel="بستن" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={19} color={theme.muted} />
+              <Pressable onPress={() => setHistoryOpen(false)} hitSlop={8} accessibilityLabel="بستن" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={19} color={theme.muted} />
               </Pressable>
             </Row>
             <TextInput
@@ -1876,10 +1876,10 @@ export function AiAssistant() {
               placeholderTextColor={theme.muted}
               autoFocus
               textAlign="right"
-              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9, color: theme.text, backgroundColor: theme.cardAlt, fontSize: 12.5, textAlignVertical: 'center', writingDirection: 'rtl' }}
+              style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, color: theme.text, backgroundColor: theme.cardAlt, fontSize: 12, textAlignVertical: 'center', writingDirection: 'rtl' }}
             />
             <Pressable onPress={newChat} accessibilityLabel="گفتگوی جدید"
-              style={{ flexDirection: 'row-reverse', gap: 5, alignItems: 'center', alignSelf: 'flex-start', backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}>
+              style={{ flexDirection: 'row-reverse', gap: 4, alignItems: 'center', alignSelf: 'flex-start', backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
               <Ionicons name="add" size={15} color="#fff" />
               <T size={11.5} weight="800" color="#fff">گفتگوی جدید</T>
             </Pressable>
@@ -1888,7 +1888,7 @@ export function AiAssistant() {
                 const stars = starredMessages(threads).slice(0, 6);
                 if (!stars.length) return null;
                 return (
-                  <View style={{ gap: 6 }}>
+                  <View style={{ gap: 8 }}>
                     <Row gap={5}>
                       <Ionicons name="star" size={13} color={theme.warning} />
                       <T size={11.5} weight="800" color={theme.subtext}>نشان‌دارها</T>
@@ -1896,9 +1896,9 @@ export function AiAssistant() {
                     {stars.map((s) => (
                       <Pressable key={`${s.threadId}:${s.messageId}`} onPress={() => switchThread(s.threadId)}
                         accessibilityLabel={`رفتن به پیام نشان‌دار در ${s.threadTitle}`}
-                        style={{ flexDirection: 'row-reverse', gap: 8, backgroundColor: theme.warning + '0F', borderWidth: 1, borderColor: theme.warning + '33', borderRadius: 10, padding: 10 }}>
+                        style={{ flexDirection: 'row-reverse', gap: 8, backgroundColor: theme.warning + '0F', borderWidth: 1, borderColor: theme.warning + '33', borderRadius: 12, padding: 8 }}>
                         <Ionicons name="star" size={14} color={theme.warning} />
-                        <View style={{ flex: 1, gap: 2 }}>
+                        <View style={{ flex: 1, gap: 4 }}>
                           <T size={11} color={theme.text} numberOfLines={2} style={{ textAlign: 'right', lineHeight: 19 }}>{s.text}</T>
                           <T size={10.5} color={theme.muted} numberOfLines={1}>{s.threadTitle}</T>
                         </View>
@@ -1910,20 +1910,20 @@ export function AiAssistant() {
               {(() => {
                 const found = searchThreads([...threads].sort((a, b) => b.updatedAt - a.updatedAt), historyQuery);
                 if (!found.length) {
-                  return <T size={12} color={theme.muted} center style={{ paddingTop: 26, lineHeight: 22 }}>{historyQuery.trim() ? 'چیزی با این عبارت پیدا نشد.' : 'هنوز گفتگویی ذخیره نشده است.'}</T>;
+                  return <T size={12} color={theme.muted} center style={{ paddingTop: 24, lineHeight: 22 }}>{historyQuery.trim() ? 'چیزی با این عبارت پیدا نشد.' : 'هنوز گفتگویی ذخیره نشده است.'}</T>;
                 }
                 return found.map((t) => {
                   const isActive = t.id === activeId;
                   if (renameId === t.id) {
                     return (
-                      <View key={t.id} style={{ gap: 7, backgroundColor: theme.cardAlt, borderWidth: 1, borderColor: theme.primary + '55', borderRadius: 14, padding: 10 }}>
+                      <View key={t.id} style={{ gap: 8, backgroundColor: theme.cardAlt, borderWidth: 1, borderColor: theme.primary + '55', borderRadius: 16, padding: 8 }}>
                         <TextInput value={renameDraft} onChangeText={setRenameDraft} placeholder="عنوان گفتگو" placeholderTextColor={theme.muted} autoFocus textAlign="right"
-                          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, color: theme.text, backgroundColor: theme.card, fontSize: 12.5 }} />
+                          style={{ borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 8, color: theme.text, backgroundColor: theme.card, fontSize: 12 }} />
                         <Row gap={7}>
-                          <Pressable onPress={() => renameThreadNow(t.id)} accessibilityLabel="ذخیرهٔ عنوان" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+                          <Pressable onPress={() => renameThreadNow(t.id)} accessibilityLabel="ذخیرهٔ عنوان" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
                             <T size={11} weight="800" color="#fff">ذخیره</T>
                           </Pressable>
-                          <Pressable onPress={() => { setRenameId(''); setRenameDraft(''); }} accessibilityLabel="انصراف از تغییر نام" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+                          <Pressable onPress={() => { setRenameId(''); setRenameDraft(''); }} accessibilityLabel="انصراف از تغییر نام" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
                             <T size={11} weight="700" color={theme.subtext}>انصراف</T>
                           </Pressable>
                         </Row>
@@ -1932,13 +1932,13 @@ export function AiAssistant() {
                   }
                   if (confirmDeleteId === t.id) {
                     return (
-                      <View key={t.id} style={{ gap: 7, backgroundColor: theme.danger + '0F', borderWidth: 1, borderColor: theme.danger + '44', borderRadius: 14, padding: 10 }}>
+                      <View key={t.id} style={{ gap: 8, backgroundColor: theme.danger + '0F', borderWidth: 1, borderColor: theme.danger + '44', borderRadius: 16, padding: 8 }}>
                         <T size={11.5} weight="700" color={theme.danger}>«{t.title}» حذف شود؟ این کار برگشت‌پذیر نیست.</T>
                         <Row gap={7}>
-                          <Pressable onPress={() => removeThread(t.id)} accessibilityLabel="تأیید حذف گفتگو" style={{ backgroundColor: theme.danger, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+                          <Pressable onPress={() => removeThread(t.id)} accessibilityLabel="تأیید حذف گفتگو" style={{ backgroundColor: theme.danger, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
                             <T size={11} weight="800" color="#fff">حذف شود</T>
                           </Pressable>
-                          <Pressable onPress={() => setConfirmDeleteId('')} accessibilityLabel="انصراف از حذف" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+                          <Pressable onPress={() => setConfirmDeleteId('')} accessibilityLabel="انصراف از حذف" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
                             <T size={11} weight="700" color={theme.subtext}>انصراف</T>
                           </Pressable>
                         </Row>
@@ -1946,8 +1946,8 @@ export function AiAssistant() {
                     );
                   }
                   return (
-                    <View key={t.id} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 7, backgroundColor: isActive ? theme.primarySoft : theme.cardAlt, borderWidth: 1, borderColor: isActive ? theme.primary + '55' : theme.border, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 10 }}>
-                      <Pressable onPress={() => switchThread(t.id)} accessibilityLabel={`باز کردن گفتگو: ${t.title}`} style={{ flex: 1, gap: 2 }}>
+                    <View key={t.id} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, backgroundColor: isActive ? theme.primarySoft : theme.cardAlt, borderWidth: 1, borderColor: isActive ? theme.primary + '55' : theme.border, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 8 }}>
+                      <Pressable onPress={() => switchThread(t.id)} accessibilityLabel={`باز کردن گفتگو: ${t.title}`} style={{ flex: 1, gap: 4 }}>
                         <Row gap={5} style={{ justifyContent: 'space-between' }}>
                           <T size={12} weight="800" color={theme.text} numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>{t.title}</T>
                           {isActive && <Pill label="فعال" color={theme.primary} bg={theme.primary + '1A'} />}
@@ -1955,9 +1955,9 @@ export function AiAssistant() {
                         <T size={10.5} color={theme.muted} numberOfLines={1}>{threadPreview(t)}</T>
                         <T size={10.5} color={theme.muted}>{new Date(t.updatedAt).toLocaleDateString('fa-IR')} • {toFa(t.messages.length)} پیام</T>
                       </Pressable>
-                      <Pressable onPress={() => { setRenameId(t.id); setRenameDraft(t.title); setConfirmDeleteId(''); }} hitSlop={7} accessibilityLabel={`تغییر نام گفتگو ${t.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="pencil-outline" size={16} color={theme.muted} />
+                      <Pressable onPress={() => { setRenameId(t.id); setRenameDraft(t.title); setConfirmDeleteId(''); }} hitSlop={7} accessibilityLabel={`تغییر نام گفتگو ${t.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="pencil-outline" size={16} color={theme.muted} />
                       </Pressable>
-                      <Pressable onPress={() => setConfirmDeleteId(t.id)} hitSlop={7} accessibilityLabel={`حذف گفتگو ${t.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={16} color={theme.danger} />
+                      <Pressable onPress={() => setConfirmDeleteId(t.id)} hitSlop={7} accessibilityLabel={`حذف گفتگو ${t.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={16} color={theme.danger} />
                       </Pressable>
                     </View>
                   );

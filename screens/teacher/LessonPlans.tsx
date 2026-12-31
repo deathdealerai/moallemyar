@@ -34,9 +34,9 @@ function PlanBody({ body, headingColor }: { body: string; headingColor: string }
         if (!line) return <View key={`sp-${i}`} style={{ height: 8 }} />;
         const isHeading = line.length <= 72 && (/[:：]\s*$/.test(line) || HEADING_RE.test(line));
         return isHeading ? (
-          <T key={i} weight="800" size={14.5} color={headingColor} style={{ marginTop: 13, marginBottom: 2 }}>{line}</T>
+          <T key={i} weight="800" size={14.5} color={headingColor} style={{ marginTop: 12, marginBottom: 4 }}>{line}</T>
         ) : (
-          <T key={i} selectable size={14} style={{ lineHeight: 26, marginBottom: 5, textAlign: 'right' }}>{line}</T>
+          <T key={i} selectable size={14} style={{ lineHeight: 26, marginBottom: 4, textAlign: 'right' }}>{line}</T>
         );
       })}
     </>
@@ -131,13 +131,13 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
         subtitle="روزانه • هفتگی • سالانه • سناریوی تدریس"
         right={(
           <Pressable onPress={() => setImportOpen(true)} accessibilityRole="button" accessibilityLabel="ورود طرح درس از فایل"
-            style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
+            style={{ width: 46, height: 46, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
             <Ionicons name="cloud-download-outline" size={22} color="#fff" />
           </Pressable>
         )}
       />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
-        {!!msg && <FlashNote msg={msg} style={{ marginBottom: 10 }} />}
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+        {!!msg && <FlashNote msg={msg} style={{ marginBottom: 8 }} />}
         {plans.length === 0 ? (
           <EmptyState icon="school-outline" title="طرح درسی نداری" subtitle="با دکمهٔ + موضوع را انتخاب کن؛ دستیار هوشمند پیش‌نویس کامل (اهداف، فعالیت معلم/دانش‌آموز، ارزشیابی) می‌سازد" />
         ) : (
@@ -145,17 +145,17 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
             <SectionHeader icon="school-outline" title="طرح درس‌های من" subtitle={`${toFa(plans.length)} طرح`} />
             <HoldToDeleteHint label="برای حذف طرح درس، ۳ ثانیه روی کارت آن نگه دارید" />
             {plans.map((p) => (
-              <Card key={p.id} style={{ marginBottom: 11, paddingVertical: 13 }} onPress={() => setDetailId(p.id)}
+              <Card key={p.id} style={{ marginBottom: 12, paddingVertical: 12 }} onPress={() => setDetailId(p.id)}
                 onLongPress={() => planDelete.ask(p)} delayLongPress={LONG_PRESS_MS}
                 accessibilityLabel={`طرح درس ${p.subject} پایهٔ ${p.grade}`} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Row gap={12} style={{ flex: 1 }}>
-                    <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                    <View style={{ width: 42, height: 42, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                       <Ionicons name="school-outline" size={21} color={theme.primary} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <T weight="700" numberOfLines={1}>{p.subject} — پایهٔ {p.grade}{p.topic ? ` • ${p.topic}` : ''}</T>
-                      <T size={12} color={theme.muted} numberOfLines={1} style={{ marginTop: 3 }}>{p.kind} • {shortDateLabel(p.dateKey)}</T>
+                      <T size={12} color={theme.muted} numberOfLines={1} style={{ marginTop: 4 }}>{p.kind} • {shortDateLabel(p.dateKey)}</T>
                     </View>
                   </Row>
                   <Row gap={8}>
@@ -163,12 +163,12 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
                     <Ionicons name="chevron-back" size={18} color={theme.muted} />
                   </Row>
                 </Row>
-                <Row style={{ justifyContent: 'space-between', marginTop: 11 }}>
-                  <T size={11.5} color={theme.subtext} numberOfLines={1} style={{ flex: 1, marginLeft: 10 }}>{p.body.replace(/\s+/g, ' ').slice(0, 90)}…</T>
+                <Row style={{ justifyContent: 'space-between', marginTop: 12 }}>
+                  <T size={11.5} color={theme.subtext} numberOfLines={1} style={{ flex: 1, marginLeft: 8 }}>{p.body.replace(/\s+/g, ' ').slice(0, 90)}…</T>
                   <Row gap={14}>
-                    <Pressable onPress={() => copyPlan(p)} hitSlop={8} accessibilityLabel="کپی طرح درس" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="copy-outline" size={18} color={theme.primary} /></Pressable>
-                    <Pressable onPress={() => sharePlan(p)} hitSlop={8} accessibilityLabel="اشتراک طرح درس با همکار" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="share-social-outline" size={18} color={theme.primary} /></Pressable>
-                    <Pressable onPress={() => planDelete.ask(p)} hitSlop={8} accessibilityLabel="حذف طرح درس" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
+                    <Pressable onPress={() => copyPlan(p)} hitSlop={8} accessibilityLabel="کپی طرح درس" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="copy-outline" size={18} color={theme.primary} /></Pressable>
+                    <Pressable onPress={() => sharePlan(p)} hitSlop={8} accessibilityLabel="اشتراک طرح درس با همکار" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="share-social-outline" size={18} color={theme.primary} /></Pressable>
+                    <Pressable onPress={() => planDelete.ask(p)} hitSlop={8} accessibilityLabel="حذف طرح درس" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
                   </Row>
                 </Row>
               </Card>
@@ -182,9 +182,9 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
       <Modal visible={!!detail} animationType="slide" statusBarTranslucent onRequestClose={() => setDetailId(null)}>
         {detail && (
           <View style={{ flex: 1, backgroundColor: theme.bg }}>
-            <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 10, flexDirection: 'row-reverse', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: theme.border, backgroundColor: theme.card }}>
+            <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 12, paddingBottom: 8, flexDirection: 'row-reverse', alignItems: 'center', gap: 8, borderBottomWidth: 1, borderBottomColor: theme.border, backgroundColor: theme.card }}>
               <Pressable onPress={() => setDetailId(null)} accessibilityRole="button" accessibilityLabel="بستن نمای طرح درس"
-                style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                style={{ width: 40, height: 40, borderRadius: 16, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="chevron-forward" size={22} color={theme.text} />
               </Pressable>
               <View style={{ flex: 1 }}>
@@ -192,15 +192,15 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
                 <T size={11.5} color={theme.muted} numberOfLines={1}>{detail.topic || detail.kind}</T>
               </View>
               <Pressable onPress={() => { const p = detail; setDetailId(null); openEdit(p); }} accessibilityRole="button" accessibilityLabel="ویرایش طرح درس"
-                style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                style={{ width: 40, height: 40, borderRadius: 16, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="pencil-outline" size={19} color={theme.primary} />
               </Pressable>
               <Pressable onPress={() => { setDetailId(null); planDelete.ask(detail); }} accessibilityRole="button" accessibilityLabel="حذف طرح درس"
-                style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                style={{ width: 40, height: 40, borderRadius: 16, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="trash-outline" size={19} color={theme.danger} />
               </Pressable>
             </View>
-            <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: insets.bottom + 44 }}>
+            <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: insets.bottom + 44 }}>
               {!!msg && <FlashNote msg={msg} style={{ marginBottom: 8 }} />}
               <Row gap={7} style={{ flexWrap: 'wrap', marginBottom: 4 }}>
                 <Pill label={detail.kind} color={theme.accent} bg={theme.accent + '18'} />
@@ -211,7 +211,7 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
               </Row>
               <View style={{ height: 6 }} />
               <PlanBody body={detail.body} headingColor={theme.primary} />
-              <Row gap={8} style={{ marginTop: 22 }}>
+              <Row gap={8} style={{ marginTop: 24 }}>
                 <Button label="کپی متن" icon="copy-outline" variant="soft" onPress={() => void copyPlan(detail)} style={{ flex: 1 }} />
                 <Button label="اشتراک" icon="share-social-outline" variant="soft" onPress={() => void sharePlan(detail)} style={{ flex: 1 }} />
               </Row>
@@ -228,25 +228,25 @@ export function LessonPlans({ onBack }: { onBack: () => void }) {
       </Modal>
 
       <Sheet visible={open} onClose={() => setOpen(false)} title={form.id ? 'ویرایش طرح درس' : 'طرح درس جدید'}>
-        <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>نوع طرح</T>
+        <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 8 }}>نوع طرح</T>
         <SelectRow options={KINDS.map((k) => ({ label: k, value: k }))} value={form.kind} onChange={(v) => setForm({ ...form, kind: v as LessonPlanKind })} />
-        <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>پایه</T>
+        <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 8 }}>پایه</T>
         <Dropdown title="پایه" options={ALL_GRADES.map((g) => ({ label: g, value: g }))} value={form.grade}
           onChange={(v) => { const s = subjectsForGrade(v); setForm({ ...form, grade: v, subject: s.includes(form.subject) ? form.subject : (s[0] || form.subject) }); }} />
-        <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>درس</T>
+        <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 8 }}>درس</T>
         <Dropdown title="درس" options={subjects.map((s) => ({ label: s, value: s }))} value={form.subject} onChange={(v) => setForm({ ...form, subject: v })} />
         <Field label="موضوع / فصل (اختیاری)" value={form.topic} onChangeText={(t) => setForm({ ...form, topic: t })} placeholder="مثلاً درس سوم: کسرهای مساوی" />
         <Button label="✨ تولید هوشمند پیش‌نویس" icon="sparkles-outline" variant="soft" onPress={generate} />
         <View style={{ height: 10 }} />
         <Field label="متن طرح درس" value={form.body} onChangeText={(t) => setForm({ ...form, body: t })} multiline placeholder="اهداف کلی و جزئی، پیش‌نیاز، روش تدریس، فعالیت معلم و دانش‌آموز، ارزشیابی آغازین و پایانی، تکلیف…" />
         {!!form.id && (
-          <Row gap={8} style={{ marginBottom: 9 }}>
+          <Row gap={8} style={{ marginBottom: 8 }}>
             <Button label="ذخیره Word" icon="document-text-outline" variant="soft" disabled={!!exportBusy} onPress={() => void exportPlan(form, 'docx')} style={{ flex: 1 }} />
             <Button label="ذخیره PDF" icon="document-outline" variant="soft" disabled={!!exportBusy} onPress={() => void exportPlan(form, 'pdf')} style={{ flex: 1 }} />
           </Row>
         )}
         <Button label="ذخیرهٔ طرح درس" icon="save-outline" onPress={save} />
-        {!!form.id && <View style={{ marginTop: 10 }}><Button label="حذف طرح درس" icon="trash-outline" variant="danger" onPress={() => { const target = form; setOpen(false); planDelete.ask(target); }} /></View>}
+        {!!form.id && <View style={{ marginTop: 8 }}><Button label="حذف طرح درس" icon="trash-outline" variant="danger" onPress={() => { const target = form; setOpen(false); planDelete.ask(target); }} /></View>}
       </Sheet>
       <ConfirmDeleteSheet
         visible={!!planDelete.pending}

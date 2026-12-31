@@ -56,7 +56,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
       <View style={{ flex: 1, backgroundColor: '#F4F3FB', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
         <Card style={{ width: '100%', maxWidth: 460 }}>
           <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-            <View style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: '#DC262618', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: '#DC262618', alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="warning-outline" size={30} color="#DC2626" />
             </View>
             <T weight="800" size={17} style={{ marginTop: 12, textAlign: 'center' }}>یک خطای پیش‌بینی‌نشده رخ داد</T>
@@ -64,14 +64,14 @@ export class ErrorBoundary extends React.Component<Props, State> {
               اطلاعات ذخیره‌شدهٔ شما پاک نشده است. با «تلاش دوباره» برنامه ادامه می‌دهد؛ اگر تکرار شد، از تنظیمات
               یک نسخهٔ پشتیبان بگیرید و برنامه را دوباره باز کنید.
             </T>
-            <T size={11.5} color="#9CA3AF" style={{ marginTop: 10, textAlign: 'center' }}>
+            <T size={11.5} color="#9CA3AF" style={{ marginTop: 8, textAlign: 'center' }}>
               {String(error.message || error).slice(0, 160)}
             </T>
             {this.state.saved && (
               <T size={11.5} color="#0E9F6E" style={{ marginTop: 8 }}>گزارش خطا برای پیگیری ذخیره شد.</T>
             )}
             <Button label="تلاش دوباره" icon="refresh" style={{ marginTop: 16, alignSelf: 'stretch' }} onPress={this.retry} />
-            <Pressable onPress={this.retry} accessibilityRole="button" accessibilityLabel="تلاش دوباره" style={{ marginTop: 10 }}>
+            <Pressable onPress={this.retry} accessibilityRole="button" accessibilityLabel="تلاش دوباره" style={{ marginTop: 8 }}>
               <T size={12} color="#6B7280">بازگشت به داشبورد</T>
             </Pressable>
           </View>

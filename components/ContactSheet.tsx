@@ -73,14 +73,14 @@ export function ContactSheetProvider({ children }: { children: React.ReactNode }
   const rowStyle = {
     flexDirection: 'row-reverse' as const,
     alignItems: 'center' as const,
-    gap: 10,
+    gap: 8,
     backgroundColor: theme.card,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: theme.border,
     paddingHorizontal: 12,
-    paddingVertical: 13,
-    marginBottom: 9,
+    paddingVertical: 12,
+    marginBottom: 8,
   };
 
   return (
@@ -89,8 +89,8 @@ export function ContactSheetProvider({ children }: { children: React.ReactNode }
       <Sheet visible={!!target} onClose={close} title="تماس و پیامک">
         {target && (
           <>
-            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-              <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+              <View style={{ width: 42, height: 42, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="person-outline" size={21} color={theme.primary} />
               </View>
               <View style={{ flex: 1 }}>

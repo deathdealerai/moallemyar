@@ -18,7 +18,7 @@ function SegCell({ item, active, tourId, onPress }: { item: SegItem; active: boo
         accessibilityRole="tab"
         accessibilityLabel={item.label}
         accessibilityState={{ selected: active }}
-        style={{ minHeight: 44, paddingVertical: 10, borderRadius: 10, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+        style={{ minHeight: 44, paddingVertical: 8, borderRadius: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 4 }}
       >
         {item.icon ? <Ionicons name={item.icon as any} size={(item.size || 12.5) + 2.5} color={active ? '#fff' : theme.muted} /> : null}
         <T weight="700" size={item.size || 12.5} color={active ? '#fff' : theme.subtext} numberOfLines={1}>{item.label}</T>
@@ -45,7 +45,7 @@ export function Segmented({ items, value, onChange, style, tourPrefix }: { items
     <View
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
       style={[
-        { backgroundColor: theme.card, borderRadius: 14, padding: 5, borderWidth: 1, borderColor: theme.border, overflow: 'hidden' },
+        { backgroundColor: theme.card, borderRadius: 16, padding: 4, borderWidth: 1, borderColor: theme.border, overflow: 'hidden' },
         style,
       ]}
     >
@@ -56,7 +56,7 @@ export function Segmented({ items, value, onChange, style, tourPrefix }: { items
             top: 5,
             bottom: 5,
             width: cell - 4,
-            borderRadius: 10,
+            borderRadius: 12,
             backgroundColor: primaryActionColor(theme),
             // RTL: خانهٔ اول از سمت راست
             right: 3,

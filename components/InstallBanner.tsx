@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, View } from 'react-native';
 import { Ionicons } from '../lib/icons';
 import { T, Row, useTheme } from './ui';
+import { inkOn, primaryActionColor } from '../lib/theme';
 import { PressableScale } from './motion';
 
 const STORAGE_KEY = 'moallemyar.install.dismissed';
@@ -14,6 +15,8 @@ function getDeferred(): any {
 
 export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
   const theme = useTheme();
+  const installBg = primaryActionColor(theme);
+  const installInk = inkOn(installBg, theme);
   const [visible, setVisible] = useState(false);
   const [iosHint, setIosHint] = useState(false);
   const [hasPrompt, setHasPrompt] = useState(false);
@@ -88,10 +91,10 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
           width: '100%',
           maxWidth: 520,
           backgroundColor: theme.card,
-          borderRadius: 18,
+          borderRadius: 20,
           borderWidth: 1,
           borderColor: theme.border,
-          padding: 14,
+          padding: 16,
           shadowColor: '#000',
           shadowOpacity: 0.14,
           shadowRadius: 18,
@@ -100,28 +103,29 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
         }}
       >
         <Row gap={12} style={{ alignItems: 'center' }}>
-          <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 42, height: 42, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="phone-portrait-outline" size={21} color={theme.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <T size={13} weight="800">معلم‌یار را نصب کن</T>
-            <T size={11.5} color={theme.muted} style={{ marginTop: 2, lineHeight: 18 }}>
+            <T size={11.5} color={theme.muted} style={{ marginTop: 4, lineHeight: 18 }}>
               {hasPrompt
                 ? 'مثل یک اپ واقعی، روی صفحهٔ اصلی و بدون نیاز به مرورگر.'
                 : 'در منوی مرورگر ← «افزودن به صفحهٔ اصلی». بعد از آن آفلاین هم باز می‌شود.'}
             </T>
           </View>
           <PressableScale onPress={dismiss} haptic={null} scaleTo={0.9} accessibilityRole="button" accessibilityLabel="بستن">
-            <View style={{ width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
+            <View style={{ width: 30, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
               <Ionicons name="close" size={16} color={theme.muted} />
             </View>
           </PressableScale>
         </Row>
 
-        <PressableScale onPress={install} style={{ marginTop: 10 }} scaleTo={0.975} haptic="medium">
-          <Row gap={6} style={{ alignItems: 'center', justifyContent: 'center', backgroundColor: theme.dark ? theme.primaryDeep : theme.primary, borderRadius: 14, paddingVertical: 11 }}>
-            <Ionicons name={iosHint && !hasPrompt ? 'information-circle-outline' : 'download-outline'} size={16} color="#fff" />
-            <T size={12.5} weight="800" color="#fff">{iosHint && !hasPrompt ? 'راهنمای نصب' : 'نصب روی دستگاه'}</T>
+        <PressableScale onPress={install} style={{ marginTop: 8 }} scaleTo={0.975} haptic="medium">
+          {/* پیش‌تر سفید روی primaryDeep در تم تیره ۳٫۳:۱ می‌شد (نقض AA)؛ حالا جوهر روی همان سطح محاسبه می‌شود */}
+          <Row gap={6} style={{ alignItems: 'center', justifyContent: 'center', backgroundColor: installBg, borderRadius: 16, paddingVertical: 12 }}>
+            <Ionicons name={iosHint && !hasPrompt ? 'information-circle-outline' : 'download-outline'} size={16} color={installInk} />
+            <T size={12.5} weight="800" color={installInk}>{iosHint && !hasPrompt ? 'راهنمای نصب' : 'نصب روی دستگاه'}</T>
           </Row>
         </PressableScale>
       </View>

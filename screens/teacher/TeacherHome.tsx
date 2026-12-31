@@ -176,7 +176,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="اعلان‌ها — اجازهٔ دستگاه و تنظیم یادآورها"
-            style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 14, backgroundColor: '#FFFFFF18', borderWidth: 1, borderColor: '#FFFFFF28', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
+            style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 16, backgroundColor: '#FFFFFF18', borderWidth: 1, borderColor: '#FFFFFF28', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}
           >
             <Ionicons name="notifications-outline" size={21} color="#FFFFFF" />
           </Pressable>
@@ -190,10 +190,10 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
           colors={primaryGradient(theme)}
           start={{ x: 0.02, y: 0 }}
           end={{ x: 0.98, y: 1 }}
-          style={{ borderRadius: 28, padding: 19, overflow: 'hidden' }}
+          style={{ borderRadius: 28, padding: 20, overflow: 'hidden' }}
         >
-          <View pointerEvents="none" style={{ position: 'absolute', left: -45, top: -58, width: 170, height: 170, borderRadius: 90, backgroundColor: '#FFFFFF12' }} />
-          <View pointerEvents="none" style={{ position: 'absolute', right: -44, bottom: -88, width: 200, height: 200, borderRadius: 100, backgroundColor: '#FFFFFF10' }} />
+          <View pointerEvents="none" style={{ position: 'absolute', left: -45, top: -58, width: 170, height: 170, borderRadius: 28, backgroundColor: '#FFFFFF12' }} />
+          <View pointerEvents="none" style={{ position: 'absolute', right: -44, bottom: -88, width: 200, height: 200, borderRadius: 999, backgroundColor: '#FFFFFF10' }} />
           <Row style={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
             <View style={{ flex: 1, paddingLeft: 8 }}>
               <Pill label={firstTodayEntry ? 'اولین زنگ امروز' : 'برنامهٔ امروز'} color="#FFFFFF" bg="#FFFFFF24" />
@@ -202,7 +202,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
                   ? `${firstTodayEntry.assignment.subject || firstTodayEntry.assignment.className || 'کلاس امروز'}`
                   : 'برای امروز آماده شو'}
               </T>
-              <T size={12.5} color="#FFFFFF" style={{ marginTop: 3, lineHeight: 21 }} numberOfLines={2}>
+              <T size={12.5} color="#FFFFFF" style={{ marginTop: 4, lineHeight: 21 }} numberOfLines={2}>
                 {firstTodayEntry
                   ? [`زنگ ${toFa(firstTodayEntry.period)}`, firstTodayEntry.assignment.className ? `کلاس ${firstTodayEntry.assignment.className}` : '', firstTodayClass?.grade ? `پایهٔ ${firstTodayClass.grade}` : ''].filter(Boolean).join(' • ')
                   : 'اگر امروز کلاس داری، زنگ‌ها را در برنامهٔ هفتگی ثبت کن.'}
@@ -214,29 +214,29 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
               accessibilityRole="button"
               accessibilityLabel="باز کردن تقویم آموزشی"
               style={({ pressed }) => ({
-                width: 52, height: 52, borderRadius: 18, backgroundColor: pressed ? '#FFFFFF33' : '#FFFFFF22',
+                width: 52, height: 52, borderRadius: 20, backgroundColor: pressed ? '#FFFFFF33' : '#FFFFFF22',
                 borderWidth: 1, borderColor: '#FFFFFF38', alignItems: 'center', justifyContent: 'center',
               })}
             >
               <Ionicons name={firstTodayEntry ? 'school-outline' : 'calendar-outline'} size={26} color="#FFF2C6" />
             </Pressable>
           </Row>
-          <View style={{ flexDirection: width < 390 ? 'column' : 'row-reverse', gap: 8, marginTop: 15 }}>
+          <View style={{ flexDirection: width < 390 ? 'column' : 'row-reverse', gap: 8, marginTop: 16 }}>
             <Pressable
               onPress={startToday}
               accessibilityRole="button"
               accessibilityLabel={startTodayLabel}
-              style={({ pressed }) => ({ flex: 1, minHeight: 44, backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 10, flexDirection: 'row-reverse', justifyContent: 'center', gap: 7, alignItems: 'center', opacity: pressed ? 0.88 : 1 })}
+              style={({ pressed }) => ({ flex: 1, minHeight: 44, backgroundColor: '#FFFFFF', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', justifyContent: 'center', gap: 8, alignItems: 'center', opacity: pressed ? 0.88 : 1 })}
             >
               <Ionicons name={nextClinicStep ? 'play' : 'calendar-outline'} size={15} color={heroInk} />
-              <T size={12} weight="800" color={heroInk} numberOfLines={1}>{startTodayLabel}</T>
-              <Ionicons name="chevron-back" size={14} color={heroInk} />
+              {/* کار ۵۵: فلش انتهایی حذف شد — با مقیاس تایپ تازه، برچسب در ۴۱۲px بریده می‌شد */}
+              <T size={12} weight="800" color={heroInk} numberOfLines={1} style={{ flexShrink: 1 }}>{startTodayLabel}</T>
             </Pressable>
             <Pressable
               onPress={() => goTab(3)}
               accessibilityRole="button"
               accessibilityLabel="رفتن به دستیار هوشمند"
-              style={({ pressed }) => ({ flex: 1, minHeight: 44, backgroundColor: '#FFFFFF18', borderWidth: 1, borderColor: '#FFFFFF38', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 9, flexDirection: 'row-reverse', justifyContent: 'center', gap: 7, alignItems: 'center', opacity: pressed ? 0.82 : 1 })}
+              style={({ pressed }) => ({ flex: 1, minHeight: 44, backgroundColor: '#FFFFFF18', borderWidth: 1, borderColor: '#FFFFFF38', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', justifyContent: 'center', gap: 8, alignItems: 'center', opacity: pressed ? 0.82 : 1 })}
             >
               <Ionicons name="sparkles" size={15} color="#FFFFFF" />
               <T size={12} weight="800" color="#FFFFFF" numberOfLines={1}>
@@ -246,15 +246,15 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
           </View>
         </LinearGradient>
 
-        <Card style={{ marginTop: 13, paddingVertical: 14, borderColor: theme.primary + '35' }}>
+        <Card style={{ marginTop: 12, paddingVertical: 16, borderColor: theme.primary + '35' }}>
           <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <Row gap={10} style={{ flex: 1, alignItems: 'flex-start' }}>
-              <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 40, height: 40, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="checkbox-outline" size={21} color={theme.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <T size={14} weight="800">شروع روز معلم</T>
-                <T size={11} color={theme.muted} style={{ marginTop: 3, lineHeight: 17 }}>
+                <T size={11} color={theme.muted} style={{ marginTop: 4, lineHeight: 17 }}>
                   {clinicDoneCount === clinicSteps.length
                     ? 'برای امروز آماده‌ای؛ خسته نباشی!'
                     : 'سه کار کوتاه برای آماده‌شدن کلاس‌ها'}
@@ -268,7 +268,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
             />
           </Row>
           <View accessibilityLabel={`پیشرفت ${clinicDoneCount} از ${clinicSteps.length}`} accessibilityRole="progressbar"
-            style={{ flexDirection: 'row-reverse', gap: 5, marginTop: 13, marginBottom: 7 }}>
+            style={{ flexDirection: 'row-reverse', gap: 4, marginTop: 12, marginBottom: 8 }}>
             {clinicSteps.map((step) => (
               <View key={`progress-${step.id}`} style={{ flex: 1, height: 4, borderRadius: 4, backgroundColor: step.done ? theme.success : theme.cardAlt }} />
             ))}
@@ -279,14 +279,14 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
               accessibilityRole="button"
               accessibilityLabel={`${step.title} — ${step.subtitle}؛ ${step.done ? 'انجام شده' : 'انجام نشده'}`}
               onPress={() => step.id === 'attendance' ? navigate('Attendance') : step.id === 'homework' ? navigate('Homework') : navigate('TeacherSchedule')}
-              style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, paddingVertical: 8, opacity: pressed ? 0.75 : 1 })}
+              style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingVertical: 8, opacity: pressed ? 0.75 : 1 })}
             >
-              <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: step.done ? theme.success : theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: step.done ? theme.success : theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={step.done ? 'checkmark' : 'ellipse-outline'} size={16} color={step.done ? inkOn(theme.success, theme) : theme.muted} />
               </View>
               <View style={{ flex: 1 }}>
                 <T size={12.5} weight="800" color={step.done ? theme.muted : theme.text}>{step.title}</T>
-                <T size={10.8} color={theme.muted} style={{ marginTop: 2, lineHeight: 16 }}>{step.subtitle}</T>
+                <T size={10.8} color={theme.muted} style={{ marginTop: 4, lineHeight: 16 }}>{step.subtitle}</T>
               </View>
               <Ionicons name="chevron-back" size={15} color={theme.muted} />
             </Pressable>
@@ -295,8 +295,8 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
 
         {/* شاخص‌های روز — یک کارت با سه ستون و جداکنندهٔ موی‌باریک
             (پیش‌تر ۲ کارت + یک کارتِ تمام‌عرض بود که در عرض ۴۱۲px می‌شکست) */}
-        <View ref={tStats as any} collapsable={false} style={{ marginTop: 13 }}>
-          <Card style={{ paddingVertical: 12, paddingHorizontal: 6 }}>
+        <View ref={tStats as any} collapsable={false} style={{ marginTop: 12 }}>
+          <Card style={{ paddingVertical: 12, paddingHorizontal: 8 }}>
             <Row gap={0} style={{ alignItems: 'stretch' }}>
               {[
                 { icon: 'flag-outline', value: tasks.length, label: 'کارهای امروز', foot: tasks.length ? 'در انتظار انجام' : 'روز خلوت', color: theme.warning },
@@ -305,7 +305,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
               ].map((stat, index) => (
                 <React.Fragment key={stat.label}>
                   {index > 0 && <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: theme.border, alignSelf: 'stretch', marginVertical: 4 }} />}
-                  <View style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 2, paddingHorizontal: 4 }}>
+                  <View style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 4, paddingHorizontal: 4 }}>
                     <Row gap={5} style={{ justifyContent: 'center' }}>
                       <Ionicons name={stat.icon as any} size={13} color={stat.color} />
                       <T size={11} weight="700" color={theme.subtext} numberOfLines={1}>{stat.label}</T>
@@ -324,19 +324,19 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
         {quick.length === 0 && (
           <Card style={{ borderColor: theme.warning + '45', backgroundColor: theme.warning + '0A' }}>
             <Row gap={11} style={{ alignItems: 'flex-start' }}>
-              <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.warning + '18', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 40, height: 40, borderRadius: 16, backgroundColor: theme.warning + '18', alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="eye-off-outline" size={20} color={theme.warning} />
               </View>
               <View style={{ flex: 1 }}>
                 <T weight="800">همهٔ میان‌برها مخفی شده‌اند</T>
-                <T size={11.5} color={theme.muted} style={{ marginTop: 3, lineHeight: 18 }}>از «ویرایش» می‌توانی هر کدام را دوباره نمایش بدهی یا ترتیبشان را عوض کنی.</T>
+                <T size={11.5} color={theme.muted} style={{ marginTop: 4, lineHeight: 18 }}>از «ویرایش» می‌توانی هر کدام را دوباره نمایش بدهی یا ترتیبشان را عوض کنی.</T>
               </View>
-              <Pressable onPress={() => setQuickEdit(true)} hitSlop={8} accessibilityLabel="ویرایش میان‌برهای شروع سریع" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chevron-back" size={18} color={theme.warning} />
+              <Pressable onPress={() => setQuickEdit(true)} hitSlop={8} accessibilityLabel="ویرایش میان‌برهای شروع سریع" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="chevron-back" size={18} color={theme.warning} />
               </Pressable>
             </Row>
           </Card>
         )}
-        <View ref={tQuick as any} collapsable={false} style={{ gap: 9 }}>
+        <View ref={tQuick as any} collapsable={false} style={{ gap: 8 }}>
           {quickRows.map((row, rowIndex) => (
             <Row key={`quick-${rowIndex}`} gap={9} style={{ alignItems: 'stretch' }}>
               {row.map((q) => (
@@ -344,14 +344,14 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
                   key={q.label}
                   accessibilityRole="button"
                   onPress={() => (q.screen ? navigate(q.screen) : goTab(q.tab ?? 0))}
-                  style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 76, flexDirection: 'row-reverse', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'flex-start', gap: 10, overflow: 'hidden', backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, opacity: pressed ? 0.92 : 1 })}
+                  style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 76, flexDirection: 'row-reverse', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'flex-start', gap: 8, overflow: 'hidden', backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8, opacity: pressed ? 0.92 : 1 })}
                 >
-                  <View style={{ width: 41, height: 41, flexShrink: 0, borderRadius: 14, backgroundColor: q.color + '18', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 41, height: 41, flexShrink: 0, borderRadius: 16, backgroundColor: q.color + '18', alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name={q.icon as any} size={20} color={q.color} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0, flexShrink: 1, justifyContent: 'center' }}>
                     <T size={12.5} weight="800" numberOfLines={2} style={{ minWidth: 0, flexShrink: 1, lineHeight: 18 }}>{q.label}</T>
-                    <T size={10.5} color={theme.muted} numberOfLines={2} style={{ minWidth: 0, flexShrink: 1, marginTop: 3, lineHeight: 15 }}>{q.detail}</T>
+                    <T size={10.5} color={theme.muted} numberOfLines={2} style={{ minWidth: 0, flexShrink: 1, marginTop: 4, lineHeight: 15 }}>{q.detail}</T>
                   </View>
                 </Pressable>
               ))}
@@ -365,7 +365,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
           {tasks.length === 0 ? (
             <Card style={{ borderColor: theme.success + '45', backgroundColor: theme.success + '0A' }}>
               <Row gap={12} style={{ alignItems: 'flex-start' }}>
-                <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: theme.success + '18', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 42, height: 42, borderRadius: 16, backgroundColor: theme.success + '18', alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name="checkmark-done-circle-outline" size={24} color={theme.success} />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -373,20 +373,20 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
                   <T size={12} color={theme.subtext} style={{ marginTop: 4, lineHeight: 20 }}>کار ناتمامی برای امروز پیدا نکردم. می‌توانی برای فردا برنامه‌ریزی کنی یا یک فعالیت تازه بسازی.</T>
                 </View>
               </Row>
-              <Pressable onPress={() => navigate('Planner')} style={{ marginTop: 11, alignSelf: 'flex-start', backgroundColor: theme.success + '18', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 }}>
+              <Pressable onPress={() => navigate('Planner')} style={{ marginTop: 12, alignSelf: 'flex-start', backgroundColor: theme.success + '18', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
                 <T size={11.5} weight="800" color={theme.success}>برنامه‌ریزی فردا</T>
               </Pressable>
             </Card>
           ) : tasks.map((t) => (
-            <Card key={t.id} style={{ marginBottom: 9, paddingVertical: 11 }} onPress={() => openTask(t.kind)} accessibilityLabel={t.title}>
+            <Card key={t.id} style={{ marginBottom: 8, paddingVertical: 12 }} onPress={() => openTask(t.kind)} accessibilityLabel={t.title}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <Row gap={11} style={{ flex: 1 }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.warning + '1F', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 16, backgroundColor: theme.warning + '1F', alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name={(KIND_ICON[t.kind] || 'flag-outline') as any} size={20} color={theme.warning} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <T weight="700" numberOfLines={1}>{t.title}</T>
-                    <T size={11.5} color={theme.muted} numberOfLines={2} style={{ marginTop: 3, lineHeight: 18 }}>{t.subtitle}</T>
+                    <T size={11.5} color={theme.muted} numberOfLines={2} style={{ marginTop: 4, lineHeight: 18 }}>{t.subtitle}</T>
                   </View>
                 </Row>
                 <Pill label={KIND_LABEL[t.kind] || 'کار'} color={theme.warning} bg={theme.warning + '1A'} />
@@ -401,12 +401,12 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
           {todaySchedule.length === 0 ? (
             <Card>
               <Row gap={11}>
-                <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 40, height: 40, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name="calendar-clear-outline" size={20} color={theme.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <T weight="700">هنوز زنگی برای امروز ثبت نشده</T>
-                  <T size={11.5} color={theme.muted} style={{ marginTop: 3, lineHeight: 18 }}>برنامه را تکمیل کن تا این‌جا خلاصهٔ روزت را ببینی.</T>
+                  <T size={11.5} color={theme.muted} style={{ marginTop: 4, lineHeight: 18 }}>برنامه را تکمیل کن تا این‌جا خلاصهٔ روزت را ببینی.</T>
                 </View>
                 <Pressable onPress={() => navigate('TeacherSchedule')} hitSlop={8} accessibilityRole="button" accessibilityLabel="تکمیل برنامهٔ هفتگی معلم" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name="chevron-back" size={18} color={theme.primary} />
@@ -423,15 +423,15 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
                 return (
                   <Pressable key={entry.id} onPress={() => navigate('TeacherSchedule')} accessibilityRole="button" accessibilityLabel={`${assignment.subject || 'برنامه'} ${assignment.className ? `کلاس ${assignment.className}` : ''}`}>
                     <Row gap={10} style={{ alignItems: 'stretch' }}>
-                      <View style={{ width: 52, minHeight: 68, borderRadius: 14, backgroundColor: color + '16', alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 52, minHeight: 68, borderRadius: 16, backgroundColor: color + '16', alignItems: 'center', justifyContent: 'center' }}>
                         <T size={10.5} weight="700" color={color}>{partLabel || 'زنگ'}</T>
                         <T size={18} weight="800" color={color}>{toFa(entry.period)}</T>
                       </View>
-                      <View style={{ flex: 1, backgroundColor: theme.card, borderRadius: 18, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 13, paddingVertical: 10, flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }}>
+                      <View style={{ flex: 1, backgroundColor: theme.card, borderRadius: 20, borderWidth: 1, borderColor: theme.border, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }}>
                         <View style={{ width: 4, height: 42, borderRadius: 4, backgroundColor: color }} />
                         <View style={{ flex: 1 }}>
                           <T size={13} weight="800" numberOfLines={1}>{assignment.subject || 'درس تعیین نشده'}</T>
-                          <T size={11.5} color={theme.muted} numberOfLines={1} style={{ marginTop: 3 }}>
+                          <T size={11.5} color={theme.muted} numberOfLines={1} style={{ marginTop: 4 }}>
                             {[assignment.className ? `کلاس ${assignment.className}${cls?.grade ? ` • پایهٔ ${cls.grade}` : ''}` : '', assignment.school, assignment.teacher].filter(Boolean).join(' • ') || 'جزئیات برنامه ثبت نشده'}
                           </T>
                         </View>
@@ -450,15 +450,15 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
         {upcomingEvents.length === 0 ? (
           <EmptyState icon="calendar-clear-outline" title="رویدادی ثبت نشده" subtitle="امتحان یا جلسهٔ بعدی را اضافه کن تا از این‌جا پیگیرش باشی" />
         ) : upcomingEvents.map((e) => (
-          <Card key={e.id} style={{ marginBottom: 8, paddingVertical: 11 }} onPress={() => navigate('Calendar')}>
+          <Card key={e.id} style={{ marginBottom: 8, paddingVertical: 12 }} onPress={() => navigate('Calendar')}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Row gap={11} style={{ flex: 1 }}>
-                <View style={{ width: 39, height: 39, borderRadius: 14, backgroundColor: theme.accent + '18', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 39, height: 39, borderRadius: 16, backgroundColor: theme.accent + '18', alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name={e.type === 'holiday' ? 'sunny-outline' : e.type === 'alarm' ? 'alarm-outline' : 'calendar-outline'} size={19} color={theme.accent} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <T weight="700" numberOfLines={1}>{e.title}</T>
-                  <T size={11.5} color={theme.muted} style={{ marginTop: 3 }}>{weekDayNameOfKey(e.dateKey)} {shortDateLabel(e.dateKey)}{e.time ? ` • ${toFa(e.time)}` : ''}</T>
+                  <T size={11.5} color={theme.muted} style={{ marginTop: 4 }}>{weekDayNameOfKey(e.dateKey)} {shortDateLabel(e.dateKey)}{e.time ? ` • ${toFa(e.time)}` : ''}</T>
                 </View>
               </Row>
               <Pill label={e.type === 'holiday' ? 'تعطیلی' : e.type === 'alarm' ? 'یادآوری' : 'رویداد'} color={theme.accent} bg={theme.accent + '18'} />
@@ -468,9 +468,9 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
 
         {/* محتوای روزانهٔ کوچک و کاربردی */}
         {preparationPrompt && (
-          <Card style={{ marginTop: 17, borderColor: theme.accent + '45', backgroundColor: theme.accent + '0E' }}>
+          <Card style={{ marginTop: 16, borderColor: theme.accent + '45', backgroundColor: theme.accent + '0E' }}>
             <Row gap={10} style={{ alignItems: 'flex-start' }}>
-              <View style={{ width: 38, height: 38, borderRadius: 14, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 38, height: 38, borderRadius: 16, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="sparkles-outline" size={19} color={theme.primary} />
               </View>
               <View style={{ flex: 1 }}>
@@ -478,16 +478,16 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
                 <T size={12.5} color={theme.text} style={{ marginTop: 4, lineHeight: 21 }}>{preparationPrompt}</T>
               </View>
             </Row>
-            <Pressable onPress={() => goTab(3)} style={{ marginTop: 10, alignSelf: 'flex-start', flexDirection: 'row-reverse', alignItems: 'center', gap: 5 }}>
+            <Pressable onPress={() => goTab(3)} style={{ marginTop: 8, alignSelf: 'flex-start', flexDirection: 'row-reverse', alignItems: 'center', gap: 4 }}>
               <T size={11.5} weight="800" color={theme.primary}>ساخت طرح درس، سؤال و کاربرگ</T>
               <Ionicons name="chevron-back" size={13} color={theme.primary} />
             </Pressable>
           </Card>
         )}
 
-        <Card style={{ marginTop: 17, borderColor: theme.primary + '35', backgroundColor: theme.primarySoft }}>
+        <Card style={{ marginTop: 16, borderColor: theme.primary + '35', backgroundColor: theme.primarySoft }}>
           <Row gap={10} style={{ alignItems: 'flex-start' }}>
-            <View style={{ width: 38, height: 38, borderRadius: 14, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 38, height: 38, borderRadius: 16, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="heart-outline" size={19} color={theme.primary} />
             </View>
             <View style={{ flex: 1 }}>
@@ -495,7 +495,7 @@ export function TeacherHome({ navigate, goTab }: { navigate: (n: string, p?: any
               <T size={12.5} color={theme.text} style={{ marginTop: 4, lineHeight: 21 }}>{dailyNudge}</T>
             </View>
           </Row>
-          <Pressable onPress={() => goTab(3)} style={{ marginTop: 10, alignSelf: 'flex-start', flexDirection: 'row-reverse', alignItems: 'center', gap: 5 }}>
+          <Pressable onPress={() => goTab(3)} style={{ marginTop: 8, alignSelf: 'flex-start', flexDirection: 'row-reverse', alignItems: 'center', gap: 4 }}>
             <T size={11.5} weight="800" color={theme.primary}>برای کلاس ایده بگیر</T>
             <Ionicons name="chevron-back" size={13} color={theme.primary} />
           </Pressable>
@@ -540,9 +540,9 @@ function HomeQuickEditor({ visible, onClose }: { visible: boolean; onClose: () =
     return (
       <Row
         key={`${shown ? 'v' : 'h'}-${label}`}
-        style={{ gap: 9, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 14, paddingHorizontal: 11, paddingVertical: 9, alignItems: 'center' }}
+        style={{ gap: 8, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, alignItems: 'center' }}
       >
-        <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+        <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <Ionicons name={def.icon as any} size={17} color={theme.primary} />
         </View>
         <T size={13} weight="700" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{label}</T>
@@ -575,7 +575,7 @@ function HomeQuickEditor({ visible, onClose }: { visible: boolean; onClose: () =
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={shown ? `مخفی کردن ${label}` : `نمایش ${label}`}
-          style={{ padding: 5, borderRadius: 10, backgroundColor: shown ? theme.primarySoft : theme.cardAlt }}
+          style={{ padding: 4, borderRadius: 12, backgroundColor: shown ? theme.primarySoft : theme.cardAlt }}
         >
           <Ionicons name={shown ? 'eye-outline' : 'eye-off-outline'} size={18} color={shown ? theme.primary : theme.muted} />
         </Pressable>
@@ -585,14 +585,14 @@ function HomeQuickEditor({ visible, onClose }: { visible: boolean; onClose: () =
 
   return (
     <Sheet visible={visible} onClose={onClose} title="میان‌برهای شروع سریع">
-      <View style={{ paddingHorizontal: 16, paddingBottom: 26, paddingTop: 4, gap: 8 }}>
+      <View style={{ paddingHorizontal: 16, paddingBottom: 24, paddingTop: 4, gap: 8 }}>
         <T size={12} color={theme.subtext} style={{ lineHeight: 20 }}>
           ترتیب را با فلش‌ها عوض و با چشم آیتم‌ها را نمایش/مخفی کن؛ تغییرها بلافاصله ذخیره می‌شود.
         </T>
         {vis.map((label, i) => renderRow(label, i, true))}
         {hidden.length > 0 && (
           <>
-            <View style={{ height: 1, backgroundColor: theme.border, marginVertical: 5 }} />
+            <View style={{ height: 1, backgroundColor: theme.border, marginVertical: 4 }} />
             <T size={11} weight="800" color={theme.muted}>مخفی‌شده</T>
             {hidden.map((label) => renderRow(label, null, false))}
           </>
@@ -604,7 +604,7 @@ function HomeQuickEditor({ visible, onClose }: { visible: boolean; onClose: () =
           }}
           accessibilityRole="button"
           accessibilityLabel="بازنشانی میان‌برها به پیش‌فرض"
-          style={{ marginTop: 8, alignSelf: 'flex-start', backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 }}
+          style={{ marginTop: 8, alignSelf: 'flex-start', backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 }}
         >
           <T size={12} weight="800" color={theme.primary}>بازنشانی به پیش‌فرض</T>
         </Pressable>

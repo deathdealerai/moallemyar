@@ -26,7 +26,7 @@ export function SearchField({ value, onChangeText, placeholder = 'جستجو…'
         style={{ flex: 1, fontFamily: 'VazirmatnMedium', fontSize: 14, color: theme.text, textAlign: 'right', writingDirection: 'rtl', paddingVertical: 0 }}
       />
       {value ? (
-        <Pressable onPress={() => onChangeText('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="پاک کردن جست‌وجو" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close-circle" size={17} color={theme.muted} />
+        <Pressable onPress={() => onChangeText('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="پاک کردن جست‌وجو" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close-circle" size={17} color={theme.muted} />
         </Pressable>
       ) : null}
     </Row>
@@ -67,12 +67,12 @@ export function Button({ label, onPress, icon, variant = 'primary', style, disab
             colors={primaryGradient(theme)}
             start={{ x: 1, y: 0 }}
             end={{ x: 0, y: 1 }}
-            style={{ borderRadius: R.sm, paddingVertical: 14, paddingHorizontal: 18, shadowColor: theme.primary, shadowOpacity: 0.32, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}
+            style={{ borderRadius: R.sm, paddingVertical: 16, paddingHorizontal: 16, shadowColor: theme.primary, shadowOpacity: 0.32, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 4 }}
           >
             {content}
           </LinearGradient>
         ) : (
-          <View style={{ backgroundColor: c.bg, borderRadius: R.sm, paddingVertical: 14, paddingHorizontal: 18, borderWidth: c.border ? 1 : 0, borderColor: c.border }}>
+          <View style={{ backgroundColor: c.bg, borderRadius: R.sm, paddingVertical: 16, paddingHorizontal: 16, borderWidth: c.border ? 1 : 0, borderColor: c.border }}>
             {content}
           </View>
         )}
@@ -85,7 +85,7 @@ export function Field({ label, value, onChangeText, placeholder, multiline, keyb
   const theme = useTheme();
   const [focused, setFocused] = React.useState(false);
   return (
-    <View style={{ gap: 7, marginBottom: 14 }}>
+    <View style={{ gap: 8, marginBottom: 16 }}>
       <Row gap={5}>
         <T size={12.5} weight="600" color={focused ? theme.primary : theme.subtext}>{label}</T>
         {hint ? <T size={11.5} color={theme.muted}>({hint})</T> : null}
@@ -107,12 +107,12 @@ export function Field({ label, value, onChangeText, placeholder, multiline, keyb
           borderWidth: focused ? 1.5 : 1,
           borderColor: focused ? theme.primary : theme.border,
           borderRadius: R.sm,
-          paddingHorizontal: 14,
+          paddingHorizontal: 16,
           paddingVertical: multiline ? 12 : 12,
           color: theme.text,
           textAlign: 'right',
           writingDirection: 'rtl',
-          fontSize: 15,
+          fontSize: 16,
           minHeight: multiline ? 96 : 48,
           textAlignVertical: multiline ? 'top' : 'center',
         }}
@@ -127,7 +127,7 @@ export function FAB({ onPress, icon = 'add', bottom = 24, label = 'افزودن'
   const scale = React.useRef(new Animated.Value(1)).current;
   const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: Platform.OS !== 'web', speed: 30, bounciness: 8 }).start();
   const SIZE = 58;
-  const RADIUS = 22;
+  const RADIUS = 20;   // پلهٔ مجاز مقیاس شعاع (بود ۲۲، خارج از مقیاس)
   return (
     <Animated.View
       ref={innerRef as any}
@@ -183,7 +183,7 @@ export function SelectRow({ options, value, onChange }: { options: { label: stri
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             accessibilityLabel={o.label}
-            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 10, backgroundColor: active ? contrastSafeColor(theme.primary) : theme.card, borderWidth: 1, borderColor: active ? contrastSafeColor(theme.primary) : theme.border }}
+            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 12, backgroundColor: active ? contrastSafeColor(theme.primary) : theme.card, borderWidth: 1, borderColor: active ? contrastSafeColor(theme.primary) : theme.border }}
           >
             <T weight="600" size={14} color={active ? '#fff' : theme.subtext}>{o.label}</T>
           </Pressable>
@@ -204,14 +204,14 @@ export function Dropdown({ options, value, onChange, placeholder, title }: { opt
         accessibilityRole="button"
         accessibilityLabel={current?.label || placeholder || 'انتخاب کنید'}
         accessibilityState={{ expanded: open }}
-        style={{ minHeight: 48, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12 }}
+        style={{ minHeight: 48, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12 }}
       >
         <T weight="700" size={15} color={current ? theme.text : theme.muted}>{current ? current.label : (placeholder || 'انتخاب کنید')}</T>
         <Ionicons name="chevron-down" size={20} color={theme.muted} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 24 }} onPress={() => setOpen(false)}>
-          <Pressable style={{ backgroundColor: theme.bg, borderRadius: 18, maxHeight: '70%', overflow: 'hidden' }} onPress={() => {}}>
+          <Pressable style={{ backgroundColor: theme.bg, borderRadius: 20, maxHeight: '70%', overflow: 'hidden' }} onPress={() => {}}>
             <View style={{ padding: 16, borderBottomWidth: 1, borderBottomColor: theme.border }}><T weight="800" size={16} center>{title || 'انتخاب سال تحصیلی'}</T></View>
             <ScrollView>
               {options.map((o) => {
@@ -223,7 +223,7 @@ export function Dropdown({ options, value, onChange, placeholder, title }: { opt
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={o.label}
-                    style={{ minHeight: 48, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 12, backgroundColor: active ? theme.primarySoft : 'transparent', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }}
+                    style={{ minHeight: 48, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: active ? theme.primarySoft : 'transparent', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }}
                   >
                     <T weight={active ? '800' : '500'} size={15} color={active ? theme.primary : theme.text}>{o.label}</T>
                     {active && <Ionicons name="checkmark-circle" size={20} color={theme.primary} />}

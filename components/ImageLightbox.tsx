@@ -48,7 +48,7 @@ export function ImageLightbox({ uri, onClose }: { uri: string | null; onClose: (
         )}
         {/* راهنمای بالای صفحه — فقط نمایشی است تا لمسِ کاربر بسته‌کردن باشد */}
         <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 12, left: 0, right: 0, alignItems: 'center' }}>
-          <View style={{ backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7, flexDirection: 'row-reverse', gap: 6, alignItems: 'center' }}>
+          <View style={{ backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 8, alignItems: 'center' }}>
             <Ionicons name="contract-outline" size={14} color="#FFFFFF" />
             <T size={11.5} weight="700" color="#FFFFFF">برای بستن، روی صفحه بزن</T>
           </View>

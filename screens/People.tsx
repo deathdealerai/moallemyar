@@ -297,7 +297,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
       {!embedded && <Header title="کلاس‌ها و دانش‌آموزان" subtitle="مدیریت کلاس‌ها، دانش‌آموزان و پروندهٔ تحصیلی" onBack={onBack} />}
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
           {data.classes.length > 0 ? (
-            <Row gap={8} style={{ marginBottom: 6 }}>
+            <Row gap={8} style={{ marginBottom: 8 }}>
               <View style={{ flex: 1 }}><SelectRow options={data.classes.map((c) => ({ label: c.name, value: c.id }))} value={classId} onChange={setClassId} /></View>
             </Row>
           ) : (
@@ -309,7 +309,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
               action={(
                 <Row gap={8} style={{ justifyContent: 'center' }}>
                   <Button label="ساخت کلاس جدید" icon="add" onPress={openNewClass} />
-                  <Pressable accessibilityLabel="وارد کردن اطلاعات" onPress={openExcelImport} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card }}>
+                  <Pressable accessibilityLabel="وارد کردن اطلاعات" onPress={openExcelImport} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingHorizontal: 16, minHeight: 44, borderRadius: 16, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card }}>
                     <Ionicons name="cloud-upload-outline" size={17} color={theme.subtext} />
                     <T weight="700" size={12.5} color={theme.subtext}>{iBusy ? 'در حال خواندن…' : 'وارد کردن اطلاعات'}</T>
                   </Pressable>
@@ -320,8 +320,8 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
           {data.classes.length > 0 && (
           <View ref={tToolbar as any} collapsable={false}>
         <Row gap={8} style={{ marginBottom: 12 }}>
-            <Pressable onPress={openNewClass} style={{ flex: 1, backgroundColor: theme.primarySoft, paddingVertical: 11, borderRadius: 10, alignItems: 'center', flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}><Ionicons name="add" size={18} color={theme.primary} /><T weight="700" color={theme.primary} size={13}>کلاس جدید</T></Pressable>
-            <Pressable accessibilityLabel="وارد کردن اطلاعات" onPress={openExcelImport} style={{ flex: 1, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, paddingVertical: 11, borderRadius: 10, alignItems: 'center', flexDirection: 'row-reverse', justifyContent: 'center', gap: 6 }}><Ionicons name="cloud-upload-outline" size={18} color={theme.subtext} /><T weight="700" color={theme.subtext} size={13}>{iBusy ? 'در حال خواندن…' : 'وارد کردن اطلاعات'}</T></Pressable>
+            <Pressable onPress={openNewClass} style={{ flex: 1, backgroundColor: theme.primarySoft, paddingVertical: 12, borderRadius: 12, alignItems: 'center', flexDirection: 'row-reverse', justifyContent: 'center', gap: 8 }}><Ionicons name="add" size={18} color={theme.primary} /><T weight="700" color={theme.primary} size={13}>کلاس جدید</T></Pressable>
+            <Pressable accessibilityLabel="وارد کردن اطلاعات" onPress={openExcelImport} style={{ flex: 1, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, paddingVertical: 12, borderRadius: 12, alignItems: 'center', flexDirection: 'row-reverse', justifyContent: 'center', gap: 8 }}><Ionicons name="cloud-upload-outline" size={18} color={theme.subtext} /><T weight="700" color={theme.subtext} size={13}>{iBusy ? 'در حال خواندن…' : 'وارد کردن اطلاعات'}</T></Pressable>
           </Row></View>
           )}
 
@@ -329,23 +329,23 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
           {cls && (
             <Card style={{ marginBottom: 12 }}>
               <Row style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-                <Row gap={10}><View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="easel-outline" size={22} color={theme.primary} /></View><View><T weight="800" size={16}>{cls.name}</T><T size={12} color={theme.muted}>{cls.grade ? `پایه ${cls.grade}` : 'کلاس'}</T></View></Row>
+                <Row gap={10}><View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="easel-outline" size={22} color={theme.primary} /></View><View><T weight="800" size={16}>{cls.name}</T><T size={12} color={theme.muted}>{cls.grade ? `پایه ${cls.grade}` : 'کلاس'}</T></View></Row>
                 <Row gap={10} style={{ alignItems: 'center' }}>
                   {cls ? (
-                    <Pressable accessibilityRole="button" accessibilityLabel="ویرایش کلاس" onPress={() => openEditClass(cls)} hitSlop={8} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="create-outline" size={20} color={theme.primary} />
+                    <Pressable accessibilityRole="button" accessibilityLabel="ویرایش کلاس" onPress={() => openEditClass(cls)} hitSlop={8} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="create-outline" size={20} color={theme.primary} />
                     </Pressable>
                   ) : null}
-                  <Pressable accessibilityRole="button" accessibilityLabel="حذف کلاس" onPress={() => cls && classDelete.ask(cls)} hitSlop={8} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="حذف کلاس" onPress={() => cls && classDelete.ask(cls)} hitSlop={8} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
                 </Row>
               </Row>
               <Row gap={8}>
                 <StatBox theme={theme} label="دانش‌آموز" value={cls.students.length} color={theme.primary} />
-                <View style={{ flex: 2, backgroundColor: theme.cardAlt, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, justifyContent: 'center' }}>
+                <View style={{ flex: 2, backgroundColor: theme.cardAlt, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, justifyContent: 'center' }}>
                   <Row gap={6} style={{ alignItems: 'center' }}>
                     <Ionicons name="ribbon-outline" size={15} color={theme.success} />
                     <T size={11.5} color={theme.muted}>نمایندهٔ کلاس</T>
                   </Row>
-                  <T size={13} weight="800" color={reps.length ? theme.text : theme.muted} numberOfLines={1} style={{ marginTop: 3 }}>
+                  <T size={13} weight="800" color={reps.length ? theme.text : theme.muted} numberOfLines={1} style={{ marginTop: 4 }}>
                     {reps.length ? reps[0].name : 'تعیین نشده'}
                   </T>
                 </View>
@@ -361,18 +361,18 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                 const s = attStats(st.id);
                 return (
                   <Pressable key={st.id} accessibilityRole="button" accessibilityLabel={`پروندهٔ ${st.name}`} onPress={() => setDetail(st)} onLongPress={() => setRepConfirm(st)} delayLongPress={3000}>
-                    <Card style={{ marginBottom: 10 }}>
+                    <Card style={{ marginBottom: 8 }}>
                       <Row style={{ justifyContent: 'space-between' }}>
                         <Row gap={10} style={{ flex: 1 }}>
-                          <View style={{ width: 34, height: 34, borderRadius: 18, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}><T size={13} weight="700" color={theme.subtext}>{toFa(i + 1)}</T></View>
+                          <View style={{ width: 34, height: 34, borderRadius: 20, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}><T size={13} weight="700" color={theme.subtext}>{toFa(i + 1)}</T></View>
                           <View style={{ flex: 1 }}>
-                            <Row gap={6}><T weight="600">{st.name}</T>{st.isRep && <View style={{ backgroundColor: theme.success + '22', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}><T size={11.5} weight="700" color={theme.success}>نماینده</T></View>}</Row>
+                            <Row gap={6}><T weight="600">{st.name}</T>{st.isRep && <View style={{ backgroundColor: theme.success + '22', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 }}><T size={11.5} weight="700" color={theme.success}>نماینده</T></View>}</Row>
                             <T size={12} color={theme.muted}>{st.parentPhone ? toFa(st.parentPhone) : 'بدون شماره'}{(s.absence || s.late) ? ` • غیبت ${toFa(s.absence)} • تأخیر ${toFa(s.late)}` : ''}</T>
                           </View>
                         </Row>
                         <Row gap={12}>
-                          <Pressable accessibilityLabel="ویرایش دانش‌آموز" onPress={() => { setSForm(st); setSOpen(true); }} hitSlop={6} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="create-outline" size={19} color={theme.accent} /></Pressable>
-                          <Pressable accessibilityLabel="حذف دانش‌آموز" onPress={() => removeStudent(st.id)} hitSlop={6} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
+                          <Pressable accessibilityLabel="ویرایش دانش‌آموز" onPress={() => { setSForm(st); setSOpen(true); }} hitSlop={6} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="create-outline" size={19} color={theme.accent} /></Pressable>
+                          <Pressable accessibilityLabel="حذف دانش‌آموز" onPress={() => removeStudent(st.id)} hitSlop={6} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
                         </Row>
                       </Row>
                     </Card>
@@ -424,7 +424,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                 key={f.key}
                 accessibilityLabel={f.label}
                 onPress={() => setSForm({ ...sForm, flags: { ...(sForm.flags || {}), [f.key]: !on } })}
-                style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: on ? f.color + '1F' : theme.cardAlt, borderWidth: 1.2, borderColor: on ? f.color : theme.border }}
+                style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: on ? f.color + '1F' : theme.cardAlt, borderWidth: 1.2, borderColor: on ? f.color : theme.border }}
               >
                 <Ionicons name={f.icon as any} size={16} color={on ? f.color : theme.muted} />
                 <T size={12.5} weight={on ? '700' : '500'} color={on ? f.color : theme.subtext}>{f.label}</T>
@@ -440,7 +440,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
         <Field label="نام کلاس" value={cName} onChangeText={setCName} placeholder="۷ٰ١ الف" />
         <Field label="پایه (اختیاری)" value={cGrade} onChangeText={setCGrade} placeholder="هفتم" />
         {cEditId ? (
-          <T size={11.5} color={theme.muted} style={{ marginBottom: 10, lineHeight: 18 }}>
+          <T size={11.5} color={theme.muted} style={{ marginBottom: 8, lineHeight: 18 }}>
             با تغییر نام کلاس، همین نام در برنامهٔ کلاسی، برنامهٔ امتحانی و جلسات با اولیا هم به‌روز می‌شود.
           </T>
         ) : null}
@@ -474,7 +474,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
           </>
         ) : (
           <>
-            <T size={12.5} color={theme.subtext} style={{ marginBottom: 10, lineHeight: 22 }}>
+            <T size={12.5} color={theme.subtext} style={{ marginBottom: 8, lineHeight: 22 }}>
               فایل Excel (XLS/XLSX)، CSV، PDF، Word (.docx) یا عکس متن را انتخاب کنید. پیش‌نمایش اسامی و مشخصات را پیش از ثبت بازبینی کنید؛ فهرست PDF اسکن‌شده هم با تشخیص تصویری خوانده می‌شود.
             </T>
             <Card style={{ marginBottom: 12, backgroundColor: theme.primarySoft }}>
@@ -486,12 +486,12 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
               </T>
             </Card>
             {iParsed && iParsed.mapping.columns.length > 0 && (
-              <Card style={{ marginBottom: 10, backgroundColor: theme.cardAlt }}>
+              <Card style={{ marginBottom: 8, backgroundColor: theme.cardAlt }}>
                 <Row gap={6} style={{ alignItems: 'center', marginBottom: 8 }}>
                   <Ionicons name="sparkles-outline" size={15} color={theme.primary} />
                   <T size={12} weight="800">ستون‌های شناسایی‌شده (هوشمند)</T>
                 </Row>
-                <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 }}>
+                <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
                   {iParsed.mapping.columns.map((c) => (
                     <Pressable
                       key={c.index}
@@ -499,7 +499,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                       onPress={() => setIEditCol(iEditCol === c.index ? null : c.index)}
                       style={{
                         backgroundColor: iEditCol === c.index ? theme.primary : theme.primarySoft,
-                        borderRadius: 9, paddingHorizontal: 8, paddingVertical: 4,
+                        borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4,
                         flexDirection: 'row-reverse', alignItems: 'center', gap: 4,
                       }}
                     >
@@ -508,14 +508,14 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                     </Pressable>
                   ))}
                 </View>
-                <T size={11.5} color={theme.muted} style={{ marginTop: 6 }}>اگر ستونی اشتباه تشخیص داده شد، روی آن بزنید و نقشش را درست کنید.</T>
+                <T size={11.5} color={theme.muted} style={{ marginTop: 8 }}>اگر ستونی اشتباه تشخیص داده شد، روی آن بزنید و نقشش را درست کنید.</T>
 
                 {iEditCol !== null && (
-                  <View style={{ marginTop: 8, backgroundColor: theme.card, borderRadius: 10, padding: 10, borderWidth: 1, borderColor: theme.border }}>
+                  <View style={{ marginTop: 8, backgroundColor: theme.card, borderRadius: 12, padding: 8, borderWidth: 1, borderColor: theme.border }}>
                     <T size={11.5} weight="800" face="body" color={theme.subtext} style={{ marginBottom: 8 }}>
                       نقش ستون «{iParsed.mapping.headers[iEditCol] || `ستون ${toFa(iEditCol + 1)}`}»
                     </T>
-                    <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 }}>
+                    <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
                       {(['name', 'first', 'last', 'father', 'nid', 'phone', 'birth', 'class', 'row', 'other'] as ColRole[]).map((r) => {
                         const active = iParsed.mapping.roles[iEditCol] === r;
                         return (
@@ -525,7 +525,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                             onPress={() => { setIOverrides({ ...iOverrides, [iEditCol]: r }); setIEditCol(null); }}
                             style={{
                               backgroundColor: active ? theme.primary : theme.cardAlt,
-                              borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6,
+                              borderRadius: 999, paddingHorizontal: 8, paddingVertical: 8,
                               borderWidth: 1, borderColor: active ? theme.primary : theme.border,
                             }}
                           >
@@ -540,7 +540,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                   <Pressable
                     accessibilityLabel="تغییر ترتیب نام"
                     onPress={() => { setIFamTouched(true); setIFamilyFirst((v) => (iFamTouched ? !v : !(iParsed?.mapping.familyFirst ?? false))); }}
-                    style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6, marginTop: 10, backgroundColor: theme.card, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 9, borderWidth: 1, borderColor: theme.border }}
+                    style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 8, backgroundColor: theme.card, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 8, borderWidth: 1, borderColor: theme.border }}
                   >
                     <Ionicons name="swap-horizontal" size={16} color={theme.primary} />
                     <T size={11.5} weight="700" color={theme.subtext} style={{ flex: 1 }}>
@@ -559,7 +559,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
               const status = importPreview.statuses[i];
               const dup = status !== 'new';
               return (
-                <Row key={`${r.name}-${i}`} gap={8} style={{ justifyContent: 'space-between', paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }}>
+                <Row key={`${r.name}-${i}`} gap={8} style={{ justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.border }}>
                   <View style={{ flex: 1 }}>
                     <T size={12.5} weight="600" numberOfLines={1}>{r.name}</T>
                     <T size={11.5} color={theme.muted} numberOfLines={1}>
@@ -583,7 +583,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
       <Sheet visible={!!repConfirm} onClose={() => setRepConfirm(null)} title="نماینده کلاس">
         {repConfirm && (
           <>
-            <Card style={{ marginBottom: 14, backgroundColor: theme.cardAlt }}><Row gap={10}><Ionicons name="ribbon-outline" size={22} color={theme.primary} /><T style={{ flex: 1 }}>{repConfirm.isRep ? `«${repConfirm.name}» هم‌اکنون نماینده است. لغو انتخاب شود؟` : `«${repConfirm.name}» به عنوان نماینده کلاس انتخاب شود؟`}</T></Row></Card>
+            <Card style={{ marginBottom: 16, backgroundColor: theme.cardAlt }}><Row gap={10}><Ionicons name="ribbon-outline" size={22} color={theme.primary} /><T style={{ flex: 1 }}>{repConfirm.isRep ? `«${repConfirm.name}» هم‌اکنون نماینده است. لغو انتخاب شود؟` : `«${repConfirm.name}» به عنوان نماینده کلاس انتخاب شود؟`}</T></Row></Card>
             <Row gap={10}>
               <View style={{ flex: 1 }}><Button label={repConfirm.isRep ? 'لغو نمایندگی' : 'تأیید نماینده'} icon={repConfirm.isRep ? 'close' : 'checkmark'} variant={repConfirm.isRep ? 'danger' : 'primary'} onPress={() => setRep(repConfirm, !repConfirm.isRep)} /></View>
               <View style={{ flex: 1 }}><Button label="انصراف" icon="arrow-undo-outline" variant="ghost" onPress={() => setRepConfirm(null)} /></View>
@@ -599,13 +599,13 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
             <Card style={{ marginBottom: 12 }}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <Row gap={10} style={{ flex: 1 }}>
-                  <View style={{ width: 46, height: 46, borderRadius: 22, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person" size={24} color={theme.primary} /></View>
-                  <View style={{ flex: 1 }}><Row gap={6}><T weight="800" size={16}>{liveDetail.name}</T>{liveDetail.isRep && <View style={{ backgroundColor: theme.success + '22', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 }}><T size={11.5} weight="700" color={theme.success}>نماینده</T></View>}</Row><T size={12} color={theme.muted}>{liveDetail.parentPhone ? toFa(liveDetail.parentPhone) : 'بدون شماره تماس'}{liveDetail.birthDate ? ` · تولد ${toFa(liveDetail.birthDate)}` : ''}</T>
-                  <T size={11.5} color={theme.muted} style={{ marginTop: 2 }}>{liveDetail.fatherName ? `نام پدر: ${liveDetail.fatherName}` : 'نام پدر ثبت نشده'}{liveDetail.nationalId ? ` · کد ملی ${toFa(liveDetail.nationalId)}` : ''}</T>
+                  <View style={{ width: 46, height: 46, borderRadius: 24, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="person" size={24} color={theme.primary} /></View>
+                  <View style={{ flex: 1 }}><Row gap={6}><T weight="800" size={16}>{liveDetail.name}</T>{liveDetail.isRep && <View style={{ backgroundColor: theme.success + '22', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 }}><T size={11.5} weight="700" color={theme.success}>نماینده</T></View>}</Row><T size={12} color={theme.muted}>{liveDetail.parentPhone ? toFa(liveDetail.parentPhone) : 'بدون شماره تماس'}{liveDetail.birthDate ? ` · تولد ${toFa(liveDetail.birthDate)}` : ''}</T>
+                  <T size={11.5} color={theme.muted} style={{ marginTop: 4 }}>{liveDetail.fatherName ? `نام پدر: ${liveDetail.fatherName}` : 'نام پدر ثبت نشده'}{liveDetail.nationalId ? ` · کد ملی ${toFa(liveDetail.nationalId)}` : ''}</T>
                   {!!(liveDetail.flags && STUDENT_FLAGS.some((f) => liveDetail.flags?.[f.key])) && (
-                    <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                    <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                       {STUDENT_FLAGS.filter((f) => liveDetail.flags?.[f.key]).map((f) => (
-                        <View key={f.key} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 4, backgroundColor: f.color + '1A', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
+                        <View key={f.key} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 4, backgroundColor: f.color + '1A', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 }}>
                           <Ionicons name={f.icon as any} size={12} color={f.color} />
                           <T size={11.5} weight="700" color={f.color}>{f.label}</T>
                         </View>
@@ -634,20 +634,20 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                 declining ? 'روند نزولی اخیر؛ تکلیف جبرانی و گفت‌وگوی کوتاه پیشنهاد می‌شود.' : 'روند اخیر نگران‌کننده نیست.',
               ].join('\n');
               return (
-                <Card style={{ marginBottom: 14 }}>
-                  <Row gap={8} style={{ marginBottom: 10 }}>
+                <Card style={{ marginBottom: 16 }}>
+                  <Row gap={8} style={{ marginBottom: 8 }}>
                     <Ionicons name="trending-up-outline" size={20} color={theme.primary} />
                     <T size={14} weight="800">پیگیری فردی و پیشرفت</T>
                   </Row>
                   {recentGrades.length > 0 && (
-                    <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-end', height: 70, gap: 6, marginBottom: 10 }}>
+                    <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-end', height: 70, gap: 8, marginBottom: 8 }}>
                       {recentGrades.map((g, i) => {
                         const value = Number(g.value);
                         const height = Number.isFinite(value) ? Math.max(8, Math.min(62, (value / 20) * 62)) : 8;
                         return (
                           <View key={g.id} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: 62 }}>
-                            <View style={{ width: '72%', height, borderRadius: 7, backgroundColor: declining ? theme.warning : theme.primary }} />
-                            <T size={10.5} color={theme.muted} style={{ marginTop: 3 }}>{toFa(i + 1)}</T>
+                            <View style={{ width: '72%', height, borderRadius: 8, backgroundColor: declining ? theme.warning : theme.primary }} />
+                            <T size={10.5} color={theme.muted} style={{ marginTop: 4 }}>{toFa(i + 1)}</T>
                           </View>
                         );
                       })}
@@ -658,10 +658,10 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                     <Pill label={`${toFa(delivered)} تکلیف تحویل`} color={theme.success} bg={theme.success + '18'} />
                     {declining && <Pill label="نیاز به پیگیری" color={theme.warning} bg={theme.warning + '18'} />}
                   </Row>
-                  <T size={12} color={theme.subtext} style={{ marginTop: 9, lineHeight: 20 }}>
+                  <T size={12} color={theme.subtext} style={{ marginTop: 8, lineHeight: 20 }}>
                     {declining ? 'توصیهٔ انسانی: تکلیف جبرانی کوتاه و گفت‌وگوی انگیزشی پیشنهاد شود؛ نتیجه با معلم بازبینی شود.' : 'برای حفظ روند: بازخورد مشخص و یک گام بعدی کوچک برای این دانش‌آموز تعیین شود.'}
                   </T>
-                  <Row gap={8} style={{ marginTop: 10 }}>
+                  <Row gap={8} style={{ marginTop: 8 }}>
                     <Button label="ثبت تکلیف جبرانی" icon="book-outline" variant="soft" onPress={() => navigate('Homework')} style={{ flex: 1 }} />
                     <Button label="اشتراک خلاصه" icon="share-social-outline" variant="ghost" onPress={async () => { await shareText('خلاصهٔ پیشرفت دانش‌آموز', progressText); }} style={{ flex: 1 }} />
                   </Row>
@@ -678,18 +678,18 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
             {/* سابقهٔ تاریخ‌دار حضور و غیاب (ثبت خودکار از صفحهٔ حضور) */}
             <T size={14} weight="800" style={{ marginBottom: 8 }}>سابقهٔ حضور و غیاب (با تاریخ)</T>
             {attHistory(liveDetail.id).length === 0 ? (
-              <Card style={{ marginBottom: 14 }}>
+              <Card style={{ marginBottom: 16 }}>
                 <Row gap={10}>
                   <Ionicons name="calendar-clear-outline" size={20} color={theme.muted} />
                   <T size={12} color={theme.muted} style={{ flex: 1 }}>تا امروز غیبت یا تأخیری برای این دانش‌آموز ثبت نشده است.</T>
                 </Row>
               </Card>
             ) : (
-              <Card style={{ marginBottom: 14, padding: 0 }}>
+              <Card style={{ marginBottom: 16, padding: 0 }}>
                 {attHistory(liveDetail.id).map((h, i) => (
-                  <Row key={`${h.dateKey}-${i}`} style={{ justifyContent: 'space-between', paddingVertical: 9, paddingHorizontal: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: theme.border }}>
+                  <Row key={`${h.dateKey}-${i}`} style={{ justifyContent: 'space-between', paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: theme.border }}>
                     <Row gap={9} style={{ flex: 1 }}>
-                      <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: (h.status === 'late' ? theme.warning : theme.danger) + '1A', alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: (h.status === 'late' ? theme.warning : theme.danger) + '1A', alignItems: 'center', justifyContent: 'center' }}>
                         <Ionicons name={h.status === 'late' ? 'time-outline' : 'close-circle-outline'} size={16} color={h.status === 'late' ? theme.warning : theme.danger} />
                       </View>
                       <T size={12.5} weight="700" style={{ flex: 1 }}>{dateLabelOf(h.dateKey)}</T>
@@ -697,16 +697,16 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                     <T size={11.5} weight="800" color={h.status === 'late' ? theme.warning : theme.danger}>{h.status === 'late' ? 'تأخیر' : 'غایب'}</T>
                   </Row>
                 ))}
-                <T size={10.5} color={theme.muted} style={{ padding: 10, lineHeight: 17 }}>
+                <T size={10.5} color={theme.muted} style={{ padding: 8, lineHeight: 17 }}>
                   این سوابق به‌طور خودکار از ثبت حضور و غیاب همان روز ساخته می‌شوند و جزو داده‌های ذخیره‌شدهٔ برنامه‌اند.
                 </T>
               </Card>
             )}
 
             <T size={14} weight="800" style={{ marginBottom: 8 }}>ثبت سابقه جدید</T>
-            <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+            <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
               {(Object.keys(RECORD_META) as StudentRecordType[]).map((k) => (
-                <Pressable key={k} onPress={() => { setRecAdd(k); setRecNote(''); }} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6, backgroundColor: theme.cardAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 9 }}>
+                <Pressable key={k} onPress={() => { setRecAdd(k); setRecNote(''); }} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, backgroundColor: theme.cardAlt, borderWidth: 1, borderColor: theme.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
                   <Ionicons name={RECORD_META[k].icon as any} size={16} color={theme.primary} />
                   <T size={13} weight="600" color={theme.subtext}>{RECORD_META[k].label}</T>
                 </Pressable>
@@ -720,10 +720,10 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
               <Card key={r.id} style={{ marginBottom: 8 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <Row gap={10} style={{ flex: 1 }}>
-                    <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={RECORD_META[r.type].icon as any} size={19} color={theme.primary} /></View>
+                    <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={RECORD_META[r.type].icon as any} size={19} color={theme.primary} /></View>
                     <View style={{ flex: 1 }}><T weight="700">{RECORD_META[r.type].label}</T><T size={12} color={theme.muted}>{toFa(r.date)}{r.note ? ` • ${r.note}` : ''}</T></View>
                   </Row>
-                  <Pressable onPress={() => removeRecord(liveDetail, r.id)} hitSlop={8} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
+                  <Pressable onPress={() => removeRecord(liveDetail, r.id)} hitSlop={8} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
                 </Row>
               </Card>
             ))}
@@ -757,15 +757,15 @@ function NoteRow({ theme, note, onRemove }: { theme: any; note: DatedNote; onRem
     <Card style={{ marginBottom: 8 }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Row gap={10} style={{ flex: 1 }}>
-          <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="calendar-outline" size={17} color={theme.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <T size={11.5} weight="700" color={theme.primary}>{toFa(note.date)}</T>
-            <T size={12.5} color={theme.subtext} style={{ lineHeight: 21, marginTop: 2 }}>{note.text}</T>
+            <T size={12.5} color={theme.subtext} style={{ lineHeight: 21, marginTop: 4 }}>{note.text}</T>
           </View>
         </Row>
-        <Pressable onPress={onRemove} hitSlop={8} accessibilityLabel="حذف یادداشت" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={17} color={theme.danger} /></Pressable>
+        <Pressable onPress={onRemove} hitSlop={8} accessibilityLabel="حذف یادداشت" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={17} color={theme.danger} /></Pressable>
       </Row>
     </Card>
   );
@@ -773,9 +773,9 @@ function NoteRow({ theme, note, onRemove }: { theme: any; note: DatedNote; onRem
 
 function StatBox({ theme, label, value, color }: { theme: any; label: string; value: number; color: string }) {
   return (
-    <View style={{ flex: 1, backgroundColor: theme.cardAlt, borderRadius: 10, paddingVertical: 12, alignItems: 'center' }}>
+    <View style={{ flex: 1, backgroundColor: theme.cardAlt, borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}>
       <T weight="800" size={20} color={color}>{toFa(value)}</T>
-      <T size={11.5} color={theme.muted} center style={{ marginTop: 2 }}>{label}</T>
+      <T size={11.5} color={theme.muted} center style={{ marginTop: 4 }}>{label}</T>
     </View>
   );
 }

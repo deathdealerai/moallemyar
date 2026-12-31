@@ -93,8 +93,8 @@ function TabItem({ index, item, active, theme, onPress, haptics, onTabKey }: { i
           justifyContent: 'center',
           gap: compact ? 2 : 3,
           paddingHorizontal: compact ? 2 : 10,
-          paddingVertical: 5,
-          borderRadius: 14,
+          paddingVertical: 4,
+          borderRadius: 16,
           backgroundColor: active ? theme.primarySoft : 'transparent',
           transform: [{ scale: active ? 1.02 : 1 }],
         }}
@@ -257,10 +257,10 @@ function Shell() {
   if (!ready) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
-        <Image source={require('./assets/icon-256.png')} style={{ width: 96, height: 96, borderRadius: 22 }} contentFit="cover" />
+        <Image source={require('./assets/icon-256.png')} style={{ width: 96, height: 96, borderRadius: 24 }} contentFit="cover" />
         <T weight="800" size={20} style={{ marginTop: 12 }}>معلم‌یار</T>
         <T size={12} color={theme.subtext} style={{ marginTop: 4 }}>دستیار هوشمند معلمان ایران</T>
-        <T size={11} color={theme.muted} style={{ marginTop: 10 }}>طراحی و توسعه: مهدی همتی علمدارلو ©</T>
+        <T size={11} color={theme.muted} style={{ marginTop: 8 }}>طراحی و توسعه: مهدی همتی علمدارلو ©</T>
       </View>
     );
   }
@@ -318,17 +318,17 @@ function Shell() {
           </Suspense>
         </View>
         {isDesktop && stack.length === 0 && (
-          <View role="navigation" aria-label="منوی اصلی" style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 252, backgroundColor: theme.dark ? theme.card : '#FFFFFF', borderLeftWidth: 1, borderColor: theme.border, paddingTop: (insets.top || 8) + 16, paddingHorizontal: 14, paddingBottom: 16 }}>
-            <View style={{ paddingHorizontal: 8, marginBottom: 18, flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }}>
-              <Image source={require('./assets/icon-256.png')} style={{ width: 46, height: 46, borderRadius: 10 }} contentFit="cover" accessibilityLabel="معلم‌یار" />
+          <View role="navigation" aria-label="منوی اصلی" style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 252, backgroundColor: theme.dark ? theme.card : '#FFFFFF', borderLeftWidth: 1, borderColor: theme.border, paddingTop: (insets.top || 8) + 16, paddingHorizontal: 16, paddingBottom: 16 }}>
+            <View style={{ paddingHorizontal: 8, marginBottom: 16, flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }}>
+              <Image source={require('./assets/icon-256.png')} style={{ width: 46, height: 46, borderRadius: 12 }} contentFit="cover" accessibilityLabel="معلم‌یار" />
               <View>
                 <T size={21} weight="800" color={theme.primary}>معلم‌یار</T>
-                <T size={11.5} color={theme.subtext} style={{ marginTop: 3 }}>دستیار هوشمند معلمان ایران</T>
+                <T size={11.5} color={theme.subtext} style={{ marginTop: 4 }}>دستیار هوشمند معلمان ایران</T>
               </View>
             </View>
             {TABS.map((t, i) => (
               <Pressable key={t.label} onPress={() => { haptics('light'); goTab(i); }} accessibilityRole="button" accessibilityLabel={t.label} accessibilityState={{ selected: tab === i }}
-                style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 14, marginBottom: 6, backgroundColor: tab === i ? theme.primarySoft : pressed ? theme.cardAlt : 'transparent', borderWidth: 1, borderColor: tab === i ? theme.primary + '35' : 'transparent' })}>
+                style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 16, marginBottom: 8, backgroundColor: tab === i ? theme.primarySoft : pressed ? theme.cardAlt : 'transparent', borderWidth: 1, borderColor: tab === i ? theme.primary + '35' : 'transparent' })}>
                 <View {...({ 'aria-hidden': true } as any)}>
                   <Ionicons name={(tab === i ? t.icon : t.iconOff) as any} size={21} color={tab === i ? theme.primary : theme.muted} />
                 </View>
@@ -338,7 +338,7 @@ function Shell() {
             <View style={{ flex: 1 }} />
             <View style={{ paddingHorizontal: 8, borderTopWidth: 1, borderTopColor: theme.border, paddingTop: 12 }}>
               <T size={11.5} weight="700" color={theme.subtext}>طراحی و توسعه: مهدی همتی علمدارلو</T>
-              <T size={11} color={theme.muted} style={{ marginTop: 3 }}>© تمامی حقوق محفوظ است</T>
+              <T size={11} color={theme.muted} style={{ marginTop: 4 }}>© تمامی حقوق محفوظ است</T>
             </View>
           </View>
         )}
@@ -353,11 +353,11 @@ function Shell() {
               width: barWidth,
               flexDirection: 'row-reverse',
               backgroundColor: theme.tabBar,
-              borderRadius: 22,
+              borderRadius: 24,
               borderWidth: 1,
               borderColor: theme.border,
-              paddingVertical: 7,
-              paddingHorizontal: 6,
+              paddingVertical: 8,
+              paddingHorizontal: 8,
               shadowColor: theme.shadow,
               shadowOpacity: theme.dark ? 0.5 : 0.12,
               shadowRadius: 20,
@@ -386,7 +386,7 @@ function Shell() {
               accessibilityRole="button"
               accessibilityLabel="هشدار ذخیره‌سازی"
               onPress={() => { navigate('Settings'); clearSaveError(); }}
-              style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, backgroundColor: theme.danger, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10 }}
+              style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, backgroundColor: theme.danger, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 }}
             >
               <Ionicons name="warning-outline" size={18} color="#fff" />
               <T size={12} weight="700" color="#fff" style={{ flex: 1, lineHeight: 19 }} numberOfLines={3}>
@@ -431,22 +431,22 @@ function Shell() {
               style={({ pressed }) => ({
                 flexDirection: 'row-reverse',
                 alignItems: 'center',
-                gap: 10,
-                paddingVertical: 10,
+                gap: 8,
+                paddingVertical: 8,
                 paddingHorizontal: 12,
-                borderRadius: 14,
+                borderRadius: 16,
                 borderWidth: 1,
                 borderColor: pressed ? theme.primary : theme.border,
                 backgroundColor: pressed ? theme.primarySoft : theme.cardAlt,
                 marginBottom: 8,
               })}
             >
-              <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: theme.primary + '1A', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.primary + '1A', alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={sec.icon as any} size={20} color={theme.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <T size={13} weight="800">{sec.title}</T>
-                <T size={10.5} color={theme.muted} numberOfLines={1} style={{ marginTop: 2 }}>{sec.sub}</T>
+                <T size={10.5} color={theme.muted} numberOfLines={1} style={{ marginTop: 4 }}>{sec.sub}</T>
               </View>
               <Ionicons name="chevron-back" size={18} color={theme.muted} />
             </Pressable>
@@ -458,10 +458,10 @@ function Shell() {
             style={({ pressed }) => ({
               flexDirection: 'row-reverse',
               alignItems: 'center',
-              gap: 10,
-              paddingVertical: 11,
+              gap: 8,
+              paddingVertical: 12,
               paddingHorizontal: 12,
-              borderRadius: 14,
+              borderRadius: 16,
               backgroundColor: pressed ? theme.primary : theme.primary,
               marginTop: 4,
             })}
@@ -472,7 +472,7 @@ function Shell() {
           </Pressable>
         </Sheet>
         <Sheet visible={askSample} onClose={() => setAskSample(false)} title="داده‌های نمونه">
-          <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 10, backgroundColor: theme.primarySoft, borderRadius: 14, padding: 12, marginBottom: 12 }}>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 8, backgroundColor: theme.primarySoft, borderRadius: 16, padding: 12, marginBottom: 12 }}>
             <Ionicons name="information-circle-outline" size={18} color={theme.primary} />
             <T size={12} color={theme.subtext} style={{ flex: 1, lineHeight: 20 }}>
               داده‌های نمونه (کلاس‌ها، دانش‌آموزان و جلسات نمونه) می‌توانند با اطلاعات واقعی کلاس‌های خودت قاطی شوند.
@@ -488,7 +488,7 @@ function Shell() {
             style={{ marginBottom: 8 }}
           />
           <Button label="بعداً" icon="time-outline" variant="soft" onPress={() => setAskSample(false)} />
-          <T size={10.5} color={theme.muted} style={{ textAlign: 'center', marginTop: 10, lineHeight: 18 }}>
+          <T size={10.5} color={theme.muted} style={{ textAlign: 'center', marginTop: 8, lineHeight: 18 }}>
             پیش از پاک‌کردن می‌توانی از تنظیمات یک فایل پشتیبان بگیری ({toFa(storeData.classes.length)} کلاس فعلی).
           </T>
         </Sheet>

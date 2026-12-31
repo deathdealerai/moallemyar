@@ -86,13 +86,13 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
           <View
             style={{
               backgroundColor: '#241F33',
-              borderRadius: 14,
-              paddingHorizontal: 14,
+              borderRadius: 16,
+              paddingHorizontal: 16,
               paddingTop: 12,
-              paddingBottom: 14,
+              paddingBottom: 16,
               flexDirection: 'row-reverse',
               alignItems: 'center',
-              gap: 10,
+              gap: 8,
               overflow: 'hidden',
               shadowColor: '#1B1626',
               shadowOpacity: 0.28,
@@ -116,7 +116,7 @@ export function SnackbarProvider({ children }: { children: React.ReactNode }) {
                   setSnack(null);
                   if (fn) fn();
                 }}
-                style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.16)' }}
+                style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.16)' }}
               >
                 <T size={12.5} weight="800" color="#D9CDFF">
                   {snack.actionLabel}

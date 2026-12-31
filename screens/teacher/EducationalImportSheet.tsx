@@ -92,7 +92,7 @@ export function EducationalImportSheet({ visible, onClose, sections, title, onIm
 
   return (
     <Sheet visible={visible} onClose={close} title={title}>
-      <T size={12.5} color={theme.subtext} style={{ lineHeight: 21, marginBottom: 11 }}>
+      <T size={12.5} color={theme.subtext} style={{ lineHeight: 21, marginBottom: 12 }}>
         فایل JSON، XLSX یا CSV را از دستگاه انتخاب کن. ابتدا فقط رکوردهای مرتبط با این بخش پیش‌نمایش می‌شوند؛ تا وقتی «تأیید و ادغام» را نزنی، داده‌ای تغییر نمی‌کند.
       </T>
       <Button
@@ -101,35 +101,35 @@ export function EducationalImportSheet({ visible, onClose, sections, title, onIm
         variant="soft"
         disabled={!!busy}
         onPress={() => void pick()}
-        style={{ marginBottom: 10 }}
+        style={{ marginBottom: 8 }}
       />
-      {!!message && <T size={11.5} color={theme.warning} style={{ marginBottom: 10, lineHeight: 19 }}>{message}</T>}
+      {!!message && <T size={11.5} color={theme.warning} style={{ marginBottom: 8, lineHeight: 19 }}>{message}</T>}
       {!!preview && (
         <>
-          <Card style={{ marginBottom: 10, backgroundColor: theme.primarySoft, borderColor: theme.primary + '35' }}>
+          <Card style={{ marginBottom: 8, backgroundColor: theme.primarySoft, borderColor: theme.primary + '35' }}>
             <T size={12} weight="800" color={theme.primary} style={{ marginBottom: 4 }}>پیش‌نمایش آماده است</T>
-            <T size={11} color={theme.subtext} style={{ marginBottom: 7 }}>{fileName}</T>
+            <T size={11} color={theme.subtext} style={{ marginBottom: 8 }}>{fileName}</T>
             <T size={11.5} color={theme.subtext} style={{ lineHeight: 19 }}>
               {toFa(total)} رکورد در {toFa(preview.sections.length)} بخش آموزشی پیدا شد. فایل هیچ دادهٔ نامرتبطی را وارد نمی‌کند.
             </T>
           </Card>
-          <Card style={{ marginBottom: 10 }}>
+          <Card style={{ marginBottom: 8 }}>
             {preview.sections.map((key, index) => (
-              <View key={key} style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: index === preview.sections.length - 1 ? 0 : 1, borderBottomColor: theme.border }}>
+              <View key={key} style={{ flexDirection: 'row-reverse', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: index === preview.sections.length - 1 ? 0 : 1, borderBottomColor: theme.border }}>
                 <T size={11.5} weight="700" color={theme.subtext}>{sectionMeta(key)?.label || key}</T>
                 <T size={11.5} color={theme.muted}>{toFa(counts[key] || 0)} رکورد</T>
               </View>
             ))}
           </Card>
           {!!previewMerge && (
-            <Card style={{ marginBottom: 10, backgroundColor: theme.cardAlt }}>
+            <Card style={{ marginBottom: 8, backgroundColor: theme.cardAlt }}>
               <T size={11.2} color={theme.subtext} style={{ lineHeight: 19 }}>
                 با تأیید: {toFa(previewMerge.added)} رکورد افزوده می‌شود، {toFa(previewMerge.updated)} رکورد دارای شناسهٔ یکسان به‌روزرسانی می‌شود و {toFa(previewMerge.skipped)} موردِ بدون تغییر نادیده می‌ماند. رکوردهای دیگر حفظ می‌شوند و چیزی حذف نمی‌شود.
               </T>
             </Card>
           )}
           {!!preview.warnings.length && (
-            <Card style={{ marginBottom: 10, backgroundColor: theme.warning + '12', borderColor: theme.warning + '35' }}>
+            <Card style={{ marginBottom: 8, backgroundColor: theme.warning + '12', borderColor: theme.warning + '35' }}>
               {preview.warnings.map((warning, index) => <T key={index} size={10.8} color={theme.warning} style={{ lineHeight: 19 }}>{warning}</T>)}
             </Card>
           )}

@@ -49,9 +49,9 @@ export function EdTools({ navigate, goTab }: { navigate: (n: string, p?: any) =>
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="ابزارهای آموزشی" subtitle="تدریس • طرح درس • آزمون • ارزشیابی" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <SectionHeader icon="copy-outline" title="قالب‌های آمادهٔ دورهٔ تحصیلی" subtitle="یک انتخاب، بدون نیاز به نوشتن پرامپت" />
-        <View style={{ gap: 9, marginBottom: 10 }}>
+        <View style={{ gap: 8, marginBottom: 8 }}>
           {templateRows.map((row, rowIndex) => (
             <Row key={`tpl-${rowIndex}`} gap={9} style={{ alignItems: 'stretch' }}>
               {row.map((item) => (
@@ -60,14 +60,14 @@ export function EdTools({ navigate, goTab }: { navigate: (n: string, p?: any) =>
                   accessibilityRole="button"
                   accessibilityLabel={item.title}
                   onPress={item.go}
-                  style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 76, flexDirection: 'row-reverse', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'flex-start', gap: 10, overflow: 'hidden', backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 18, paddingHorizontal: 11, paddingVertical: 10, opacity: pressed ? 0.92 : 1 })}
+                  style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 76, flexDirection: 'row-reverse', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'flex-start', gap: 8, overflow: 'hidden', backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8, opacity: pressed ? 0.92 : 1 })}
                 >
-                  <View style={{ width: 41, height: 41, flexShrink: 0, borderRadius: 14, backgroundColor: item.color + '18', alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 41, height: 41, flexShrink: 0, borderRadius: 16, backgroundColor: item.color + '18', alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name={item.icon as any} size={20} color={item.color} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0, flexShrink: 1, justifyContent: 'center' }}>
                     <T size={12.5} weight="800" numberOfLines={2} style={{ minWidth: 0, flexShrink: 1, lineHeight: 18 }}>{item.title}</T>
-                    <T size={10.5} color={theme.muted} numberOfLines={2} style={{ minWidth: 0, flexShrink: 1, marginTop: 3, lineHeight: 15 }}>{item.detail}</T>
+                    <T size={10.5} color={theme.muted} numberOfLines={2} style={{ minWidth: 0, flexShrink: 1, marginTop: 4, lineHeight: 15 }}>{item.detail}</T>
                   </View>
                 </Pressable>
               ))}
@@ -77,15 +77,15 @@ export function EdTools({ navigate, goTab }: { navigate: (n: string, p?: any) =>
         <SectionHeader icon="construct-outline" title="ابزارهای تدریس و ارزشیابی" subtitle="همهٔ ابزارهای ماژول‌های ۴ و ۵ در یک‌جا؛ خروجی دستیار هوشمند مستقیم به این‌جا منتقل می‌شود" />
         <View ref={tGrid as any} collapsable={false}>
         {tools.map((t) => (
-          <Card key={t.title} style={{ marginBottom: 11, paddingVertical: 14 }} onPress={t.go} accessibilityLabel={t.title}>
+          <Card key={t.title} style={{ marginBottom: 12, paddingVertical: 16 }} onPress={t.go} accessibilityLabel={t.title}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Row gap={12} style={{ flex: 1 }}>
-                <View style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 46, height: 46, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name={t.icon as any} size={23} color={theme.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <T weight="800" size={15} numberOfLines={1}>{t.title}</T>
-                  <T size={12} color={theme.muted} style={{ marginTop: 3, lineHeight: 18 }}>{t.subtitle}</T>
+                  <T size={12} color={theme.muted} style={{ marginTop: 4, lineHeight: 18 }}>{t.subtitle}</T>
                 </View>
               </Row>
               <Row gap={8}>
@@ -96,7 +96,7 @@ export function EdTools({ navigate, goTab }: { navigate: (n: string, p?: any) =>
           </Card>
         ))}
         </View>
-        <Card style={{ marginTop: 6, paddingVertical: 13 }}>
+        <Card style={{ marginTop: 8, paddingVertical: 12 }}>
           <Row gap={12}>
             <Ionicons name="sparkles-outline" size={24} color={theme.primary} />
             <T size={12.5} color={theme.subtext} style={{ flex: 1, lineHeight: 20 }}>

@@ -120,12 +120,12 @@ export function VoiceNoteSheet({
         </Row>
       </Card>
 
-      <View style={{ alignItems: 'center', paddingVertical: 14 }}>
+      <View style={{ alignItems: 'center', paddingVertical: 16 }}>
         <Pressable
           accessibilityLabel={recording ? 'پایان ضبط' : 'شروع ضبط'}
           onPress={() => (recording ? void stop() : void start())}
           style={{
-            width: 86, height: 86, borderRadius: 43, alignItems: 'center', justifyContent: 'center',
+            width: 86, height: 86, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
             backgroundColor: recording ? theme.danger : theme.primary,
             borderWidth: 6, borderColor: recording ? theme.danger + '33' : theme.primary + '33',
           }}
@@ -142,7 +142,7 @@ export function VoiceNoteSheet({
             <Pressable
               accessibilityLabel="پخش یادداشت"
               onPress={() => { try { if (status.playing) player.pause(); else { player.seekTo(0); player.play(); } } catch {} }}
-              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}
+              style={{ width: 44, height: 44, borderRadius: 24, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}
             >
               <Ionicons name={status.playing ? 'pause' : 'play'} size={20} color={theme.primary} />
             </Pressable>
@@ -154,7 +154,7 @@ export function VoiceNoteSheet({
       <Field label="برچسب (اختیاری)" value={title} onChangeText={setTitle} placeholder="مثلاً جلسهٔ مشاوره" />
 
       {!!err && (
-        <Card style={{ marginBottom: 10, backgroundColor: theme.danger + '12' }}>
+        <Card style={{ marginBottom: 8, backgroundColor: theme.danger + '12' }}>
           <Row gap={8} style={{ alignItems: 'center' }}>
             <Ionicons name="alert-circle-outline" size={18} color={theme.danger} />
             <T size={12} color={theme.subtext} style={{ flex: 1, lineHeight: 20 }}>{err}</T>
@@ -199,7 +199,7 @@ export function AudioNoteRow({
   useEffect(() => { if (done) { try { player.seekTo(0); } catch {} } }, [done, player]);
 
   return (
-    <Card style={{ marginBottom: 8, paddingVertical: 10 }}>
+    <Card style={{ marginBottom: 8, paddingVertical: 8 }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Row gap={10} style={{ flex: 1 }}>
           <Pressable
@@ -207,7 +207,7 @@ export function AudioNoteRow({
             accessibilityRole="button"
             disabled={!src}
             onPress={() => { try { if (status.playing) player.pause(); else player.play(); } catch {} }}
-            style={{ width: 38, height: 38, borderRadius: 18, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: 38, height: 38, borderRadius: 20, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}
           >
             <Ionicons name={status.playing ? 'pause' : 'play'} size={18} color={theme.primary} />
           </Pressable>
@@ -216,14 +216,14 @@ export function AudioNoteRow({
             {!!meta && <T size={11.5} color={theme.muted} numberOfLines={1}>{meta}</T>}
             {missing && <T size={11.5} color={theme.danger} numberOfLines={1}>فایل صوتی در دسترس نیست</T>}
             {status.playing && (
-              <View style={{ height: 3, backgroundColor: theme.cardAlt, borderRadius: 9, marginTop: 6, overflow: 'hidden' }}>
-                <View style={{ height: 3, borderRadius: 9, backgroundColor: theme.primary, width: `${Math.min(100, Math.max(0, (status.currentTime / Math.max(1, status.duration || 1)) * 100))}%` }} />
+              <View style={{ height: 3, backgroundColor: theme.cardAlt, borderRadius: 8, marginTop: 8, overflow: 'hidden' }}>
+                <View style={{ height: 3, borderRadius: 8, backgroundColor: theme.primary, width: `${Math.min(100, Math.max(0, (status.currentTime / Math.max(1, status.duration || 1)) * 100))}%` }} />
               </View>
             )}
           </View>
         </Row>
         {onRemove && (
-          <Pressable onPress={onRemove} hitSlop={10} accessibilityLabel="حذف یادداشت صوتی" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} />
+          <Pressable onPress={onRemove} hitSlop={10} accessibilityLabel="حذف یادداشت صوتی" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} />
           </Pressable>
         )}
       </Row>

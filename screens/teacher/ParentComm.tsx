@@ -23,15 +23,15 @@ export function ParentComm({ navigate, goTab }: { navigate: (n: string, p?: any)
   const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(''), 3500); };
 
   const Item = ({ icon, title, subtitle, onPress }: { icon: string; title: string; subtitle: string; onPress: () => void }) => (
-    <Card style={{ marginBottom: 10, paddingVertical: 12 }} onPress={onPress} accessibilityLabel={title}>
+    <Card style={{ marginBottom: 8, paddingVertical: 12 }} onPress={onPress} accessibilityLabel={title}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Row gap={12} style={{ flex: 1 }}>
-          <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 42, height: 42, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name={icon as any} size={21} color={theme.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <T weight="700" numberOfLines={1}>{title}</T>
-            <T size={12} color={theme.muted} numberOfLines={2} style={{ marginTop: 2 }}>{subtitle}</T>
+            <T size={12} color={theme.muted} numberOfLines={2} style={{ marginTop: 4 }}>{subtitle}</T>
           </View>
         </Row>
         <Ionicons name="chevron-back" size={18} color={theme.muted} />
@@ -44,7 +44,7 @@ export function ParentComm({ navigate, goTab }: { navigate: (n: string, p?: any)
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="ارتباط با والدین" subtitle="فقط ابزار آماده‌سازی و مستندسازی برای خودِ معلم" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <Card style={{ paddingVertical: 12 }}>
           <Row gap={12}>
             <Ionicons name="shield-checkmark-outline" size={24} color={theme.success} />
@@ -53,7 +53,7 @@ export function ParentComm({ navigate, goTab }: { navigate: (n: string, p?: any)
             </T>
           </Row>
         </Card>
-        {!!msg && <FlashNote msg={msg} style={{ marginTop: 10 }} />}
+        {!!msg && <FlashNote msg={msg} style={{ marginTop: 8 }} />}
 
         <SectionHeader icon="sparkles-outline" title="پیام هوشمند به والدین" />
         <Item icon="sparkles-outline" title="تولید پیام با هوش مصنوعی"
@@ -70,12 +70,12 @@ export function ParentComm({ navigate, goTab }: { navigate: (n: string, p?: any)
         {(data.sms || []).length === 0 ? (
           <EmptyState icon="mail-outline" title="قالبی ثبت نشده" subtitle="از بخش پیامک، قالب‌های آمادهٔ خودت را بساز تا این‌جا فهرست شوند" />
         ) : (data.sms || []).map((t) => (
-          <Card key={t.id} style={{ marginBottom: 10, paddingVertical: 12 }} onPress={() => copyTpl(t.body)} accessibilityLabel={`کپی قالب ${t.title}`}>
+          <Card key={t.id} style={{ marginBottom: 8, paddingVertical: 12 }} onPress={() => copyTpl(t.body)} accessibilityLabel={`کپی قالب ${t.title}`}>
             <Row gap={12}>
               <Ionicons name="document-text-outline" size={20} color={theme.primary} />
               <View style={{ flex: 1 }}>
                 <T weight="700" size={13.5}>{t.title}</T>
-                <T size={12} color={theme.subtext} numberOfLines={2} style={{ marginTop: 3 }}>{t.body}</T>
+                <T size={12} color={theme.subtext} numberOfLines={2} style={{ marginTop: 4 }}>{t.body}</T>
               </View>
               <Ionicons name="copy-outline" size={18} color={theme.primary} />
             </Row>
@@ -86,15 +86,15 @@ export function ParentComm({ navigate, goTab }: { navigate: (n: string, p?: any)
         {(data.meetings || []).length === 0 ? (
           <EmptyState icon="people-outline" title="ملاقاتی ثبت نشده" subtitle="نتیجهٔ هر ملاقات با والدین را در «ملاقات با والدین» ثبت کن تا سابقه‌اش بماند" />
         ) : [...(data.meetings || [])].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8).map((m) => (
-          <Card key={m.id} style={{ marginBottom: 10, paddingVertical: 12 }} onPress={() => navigate('Meetings')}>
+          <Card key={m.id} style={{ marginBottom: 8, paddingVertical: 12 }} onPress={() => navigate('Meetings')}>
             <Row gap={12}>
               <Ionicons name={m.done ? 'checkmark-circle-outline' : 'time-outline'} size={21} color={m.done ? theme.success : theme.warning} />
               <View style={{ flex: 1 }}>
                 <T weight="700" numberOfLines={1}>{m.student || m.parent} — {m.topic || 'ملاقات با ولی'}</T>
-                <T size={12} color={theme.muted} style={{ marginTop: 2 }}>
+                <T size={12} color={theme.muted} style={{ marginTop: 4 }}>
                   {shortDateLabel(m.date)}{m.time ? ` • ${m.time}` : ''} • {m.done ? 'برگزار شده' : 'در انتظار'}
                 </T>
-                {!!m.notes && <T size={12} color={theme.subtext} numberOfLines={2} style={{ marginTop: 3 }}>{m.notes}</T>}
+                {!!m.notes && <T size={12} color={theme.subtext} numberOfLines={2} style={{ marginTop: 4 }}>{m.notes}</T>}
               </View>
             </Row>
           </Card>

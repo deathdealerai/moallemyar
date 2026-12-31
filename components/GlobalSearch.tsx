@@ -145,12 +145,12 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(20,16,32,0.45)', alignItems: 'center', paddingTop: 64, paddingHorizontal: 14 }} onPress={onClose}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(20,16,32,0.45)', alignItems: 'center', paddingTop: 64, paddingHorizontal: 16 }} onPress={onClose}>
         <Pressable
-          style={{ width: '100%', maxWidth: 640, backgroundColor: theme.bg, borderRadius: 18, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 16 }}
+          style={{ width: '100%', maxWidth: 640, backgroundColor: theme.bg, borderRadius: 20, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 24, shadowOffset: { width: 0, height: 12 }, elevation: 16 }}
           onPress={() => undefined}
         >
-          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
             <Ionicons name="search" size={20} color={theme.primary} />
             <TextInput
               ref={inputRef as any}
@@ -159,15 +159,15 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
               placeholder="بخش، دانش‌آموز، امتحان، طرح درس، جلسه…"
               placeholderTextColor={theme.muted}
               accessibilityLabel="جست‌وجوی سراسری"
-              style={{ flex: 1, fontFamily: 'Vazirmatn', fontSize: 14.5, color: theme.text, textAlign: 'right', paddingVertical: 4, outlineStyle: 'none' as any }}
+              style={{ flex: 1, fontFamily: 'Vazirmatn', fontSize: 14, color: theme.text, textAlign: 'right', paddingVertical: 4, outlineStyle: 'none' as any }}
             />
-            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="بستن جست‌وجو" style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="بستن جست‌وجو" style={{ width: 30, height: 30, borderRadius: 12, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="close" size={17} color={theme.subtext} />
             </Pressable>
           </View>
 
           {q.trim().length < 2 ? (
-            <View style={{ padding: 18 }}>
+            <View style={{ padding: 16 }}>
               <T size={12.5} color={theme.subtext} style={{ lineHeight: 21 }}>
                 دو حرف کافی است: نام دانش‌آموز، عنوان جلسه، درس، یا نام یک بخش («امتحان»، «طرح درس»، «نمرات»، «حضور»…).
               </T>
@@ -179,21 +179,21 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
             <ScrollView style={{ maxHeight: 430 }} keyboardShouldPersistTaps="handled">
               {pages.length > 0 && (
                 <View>
-                  <T size={10.5} weight="800" color={theme.muted} style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6 }}>رفتن به بخش</T>
+                  <T size={10.5} weight="800" color={theme.muted} style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 }}>رفتن به بخش</T>
                   {pages.map(({ page, why }) => (
                     <Pressable
                       key={page.key}
                       accessibilityRole="button"
                       accessibilityLabel={`بخش ${page.title}`}
                       onPress={() => { onClose(); onOpen(page.target); }}
-                      style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 11, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? theme.cardAlt : 'transparent' })}
+                      style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: pressed ? theme.cardAlt : 'transparent' })}
                     >
-                      <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                         <Ionicons name={page.icon as any} size={19} color={theme.primary} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <T size={13} weight="800" numberOfLines={1}>{page.title}</T>
-                        <T size={10.5} color={theme.subtext} numberOfLines={1} style={{ marginTop: 2 }}>{page.sub}</T>
+                        <T size={10.5} color={theme.subtext} numberOfLines={1} style={{ marginTop: 4 }}>{page.sub}</T>
                       </View>
                       <T size={10.5} color={theme.muted}>{why}</T>
                       <Ionicons name="return-down-back" size={15} color={theme.primary} />
@@ -204,21 +204,21 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
 
               {hits.length > 0 && (
                 <View>
-                  <T size={10.5} weight="800" color={theme.muted} style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6 }}>داده‌ها</T>
+                  <T size={10.5} weight="800" color={theme.muted} style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8 }}>داده‌ها</T>
                   {hits.map((h) => (
                     <Pressable
                       key={h.id}
                       accessibilityRole="button"
                       accessibilityLabel={`${h.kind}: ${h.title}`}
                       onPress={() => { onClose(); onOpen(h.target); }}
-                      style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 11, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? theme.cardAlt : 'transparent' })}
+                      style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: pressed ? theme.cardAlt : 'transparent' })}
                     >
-                      <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                         <Ionicons name={h.icon as any} size={17} color={h.color} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <T size={12.5} weight="700" numberOfLines={1}>{h.title}</T>
-                        <T size={10.5} color={theme.subtext} numberOfLines={1} style={{ marginTop: 2 }}>
+                        <T size={10.5} color={theme.subtext} numberOfLines={1} style={{ marginTop: 4 }}>
                           {h.kind}{h.sub ? ` • ${h.sub}` : ''}
                         </T>
                       </View>
@@ -235,7 +235,7 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
                   </T>
                 </View>
               )}
-              <View style={{ paddingHorizontal: 14, paddingVertical: 10 }}>
+              <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
                 <T size={10.5} color={theme.muted}>{toFa(pages.length)} بخش · {toFa(hits.length)} نتیجه</T>
               </View>
             </ScrollView>

@@ -189,13 +189,13 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
         <View ref={tMonth} collapsable={false}>
         <Card>
           <Row style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-            <Pressable onPress={prevMonth} style={{ padding: 6 }}><Ionicons name="chevron-forward" size={22} color={theme.primary} /></Pressable>
+            <Pressable onPress={prevMonth} style={{ padding: 8 }}><Ionicons name="chevron-forward" size={22} color={theme.primary} /></Pressable>
             <T weight="800" size={17}>{jMonths[view.m - 1]} {toFa(view.y)}</T>
-            <Pressable onPress={nextMonth} style={{ padding: 6 }}><Ionicons name="chevron-back" size={22} color={theme.primary} /></Pressable>
+            <Pressable onPress={nextMonth} style={{ padding: 8 }}><Ionicons name="chevron-back" size={22} color={theme.primary} /></Pressable>
           </Row>
           <View style={{ flexDirection: 'row-reverse' }}>
             {jWeekShort.map((w, i) => (
-              <View key={i} style={{ flex: 1, alignItems: 'center', paddingBottom: 6 }}><T size={12} weight="700" color={i === 5 ? theme.danger : theme.muted}>{w}</T></View>
+              <View key={i} style={{ flex: 1, alignItems: 'center', paddingBottom: 8 }}><T size={12} weight="700" color={i === 5 ? theme.danger : theme.muted}>{w}</T></View>
             ))}
           </View>
           <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap' }}>
@@ -211,12 +211,12 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
               const hasAtt = Object.keys(data.attendance[cellKey] || {}).length > 0;
               return (
                 <Pressable key={idx} accessibilityLabel={`گزارش روز ${toFa(c)} ${jMonths[view.m - 1]} ${toFa(view.y)}`} onPress={() => { setSelected(c); setReportKey(jalaliKey(view.y, view.m, c)); }} style={{ width: `${100 / 7}%`, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
-                  <View style={{ width: 38, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: isSel ? theme.primary : isToday ? theme.primarySoft : 'transparent' }}>
+                  <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: isSel ? theme.primary : isToday ? theme.primarySoft : 'transparent' }}>
                     <T weight={isToday || isSel ? '800' : '500'} color={isSel ? inkOn(theme.primary, theme) : (isFriday || hol) ? theme.danger : theme.text}>{toFa(c)}</T>
                     {(hasEvent || hasAtt) && (
-                      <View style={{ position: 'absolute', bottom: 3, flexDirection: 'row-reverse', gap: 2 }}>
-                        {hasEvent && <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: isSel ? inkOn(theme.primary, theme) : theme.warning }} />}
-                        {hasAtt && <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: isSel ? inkOn(theme.primary, theme) : theme.success }} />}
+                      <View style={{ position: 'absolute', bottom: 3, flexDirection: 'row-reverse', gap: 4 }}>
+                        {hasEvent && <View style={{ width: 4, height: 4, borderRadius: 4, backgroundColor: isSel ? inkOn(theme.primary, theme) : theme.warning }} />}
+                        {hasAtt && <View style={{ width: 4, height: 4, borderRadius: 4, backgroundColor: isSel ? inkOn(theme.primary, theme) : theme.success }} />}
                       </View>
                     )}
                   </View>
@@ -228,7 +228,7 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
         </View>
 
         <View ref={tUpcoming} collapsable={false}>
-        <Row gap={8} style={{ marginTop: 20, marginBottom: 10 }}>
+        <Row gap={8} style={{ marginTop: 20, marginBottom: 8 }}>
           <Ionicons name="sparkles-outline" size={18} color={theme.primary} />
           <T weight="800" size={16} face="body">مناسبت‌های ۳۰ روز آینده</T>
         </Row>
@@ -237,8 +237,8 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
         ) : (
           <Card style={{ padding: 0 }}>
             {upcoming.map((u, i) => (
-              <Pressable key={u.key + i} onPress={() => { setView({ y: u.jy, m: u.jm }); setSelected(u.jd); }} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, padding: 14, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: theme.border }}>
-                <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: u.official ? theme.danger + '18' : theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable key={u.key + i} onPress={() => { setView({ y: u.jy, m: u.jm }); setSelected(u.jd); }} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, padding: 16, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: theme.border }}>
+                <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: u.official ? theme.danger + '18' : theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                   <T weight="800" size={17} color={u.official ? theme.danger : theme.primary}>{toFa(u.jd)}</T>
                   <T size={11.5} color={u.official ? theme.danger : theme.primary}>{jMonths[u.jm - 1]}</T>
                 </View>
@@ -254,11 +254,11 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
 
         </View>
         <View ref={tDay} collapsable={false}>
-        <Row style={{ justifyContent: 'space-between', marginTop: 22, marginBottom: 8 }}>
+        <Row style={{ justifyContent: 'space-between', marginTop: 24, marginBottom: 8 }}>
           <T weight="800" size={16}>{formatJalali(view.y, view.m, selected)}</T>
         </Row>
         {selHoliday && (
-          <Card style={{ marginBottom: 10, backgroundColor: theme.dark ? '#2A1620' : '#FEF2F2', borderColor: theme.danger + '40' }}>
+          <Card style={{ marginBottom: 8, backgroundColor: theme.dark ? '#2A1620' : '#FEF2F2', borderColor: theme.danger + '40' }}>
             <Row gap={10}><Ionicons name="flag" size={20} color={theme.danger} /><T weight="700" color={theme.danger}>{selHoliday} (تعطیل رسمی)</T></Row>
           </Card>
         )}
@@ -269,15 +269,15 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
           {dayEvents.map((e) => {
           const meta = typeMeta[e.type];
           return (
-            <Card key={e.id} style={{ marginBottom: 10 }}
+            <Card key={e.id} style={{ marginBottom: 8 }}
               onLongPress={() => eventDelete.ask(e)} delayLongPress={LONG_PRESS_MS}
               accessibilityLabel={e.title} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
               <Row style={{ justifyContent: 'space-between' }}>
                 <Row gap={10} style={{ flex: 1 }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: meta.color + '22', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={meta.icon as any} size={20} color={meta.color} /></View>
+                  <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: meta.color + '22', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={meta.icon as any} size={20} color={meta.color} /></View>
                   <View style={{ flex: 1 }}><T weight="700">{e.title}</T><T size={12} color={theme.muted}>{meta.label}{e.time ? ` • ساعت ${toFa(e.time)}` : ''}</T></View>
                 </Row>
-                <Pressable onPress={() => eventDelete.ask(e)} hitSlop={8} accessibilityLabel={`حذف ${e.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={20} color={theme.danger} /></Pressable>
+                <Pressable onPress={() => eventDelete.ask(e)} hitSlop={8} accessibilityLabel={`حذف ${e.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={20} color={theme.danger} /></Pressable>
               </Row>
             </Card>
           );
@@ -301,7 +301,7 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
         title={dayReport ? `گزارش ${dayReport.weekday} ${dayReport.label}` : 'گزارش روز'}
       >
         {dayReport && (
-          <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ paddingBottom: 6 }} showsVerticalScrollIndicator={false}>
+          <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ paddingBottom: 8 }} showsVerticalScrollIndicator={false}>
             {/* حضور و غیاب */}
             <T size={13.5} weight="800" style={{ marginBottom: 8 }}>حضور و غیاب</T>
             {!dayReport.attRecorded ? (
@@ -313,20 +313,20 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
               </Card>
             ) : (
               <>
-                <Row gap={8} style={{ marginBottom: 10 }}>
+                <Row gap={8} style={{ marginBottom: 8 }}>
                   {[
                     { k: 'حاضر', v: dayReport.att.present, c: theme.success },
                     { k: 'تأخیر', v: dayReport.att.late, c: theme.warning },
                     { k: 'غایب (همه انواع)', v: dayReport.att.absent + dayReport.att.excused + dayReport.att.unexcused, c: theme.danger },
                     { k: 'ثبت‌نشده', v: dayReport.att.unmarked, c: theme.muted },
                   ].map((x) => (
-                    <View key={x.k} style={{ flex: 1, backgroundColor: theme.card, borderRadius: 14, borderWidth: 1, borderColor: theme.border, paddingVertical: 9, alignItems: 'center' }}>
+                    <View key={x.k} style={{ flex: 1, backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.border, paddingVertical: 8, alignItems: 'center' }}>
                       <T size={17} weight="800" color={x.c}>{toFa(x.v)}</T>
                       <T size={10.5} color={theme.muted}>{x.k}</T>
                     </View>
                   ))}
                 </Row>
-                <T size={11.5} color={theme.muted} style={{ marginBottom: 10 }}>
+                <T size={11.5} color={theme.muted} style={{ marginBottom: 8 }}>
                   درصد حضور این روز: {toFa(dayReport.att.percent)}٪ از {toFa(dayReport.att.total)} دانش‌آموز
                 </T>
                 {dayReport.absentees.length === 0 ? (
@@ -336,7 +336,7 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
                 ) : (
                   <Card style={{ marginBottom: 12, padding: 0 }}>
                     {dayReport.absentees.slice(0, 12).map((x, i) => (
-                      <Row key={`${x.name}-${i}`} style={{ justifyContent: 'space-between', paddingVertical: 9, paddingHorizontal: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: theme.border }}>
+                      <Row key={`${x.name}-${i}`} style={{ justifyContent: 'space-between', paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: theme.border }}>
                         <Row gap={8} style={{ flex: 1 }}>
                           <Ionicons name={x.status === 'late' ? 'time-outline' : 'close-circle-outline'} size={17} color={x.status === 'late' ? theme.warning : theme.danger} />
                           <T size={12.5} weight="700" style={{ flex: 1 }} numberOfLines={1}>{x.name}</T>
@@ -346,7 +346,7 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
                       </Row>
                     ))}
                     {dayReport.absentees.length > 12 && (
-                      <T size={11} color={theme.muted} style={{ padding: 10 }}>و {toFa(dayReport.absentees.length - 12)} نفر دیگر…</T>
+                      <T size={11} color={theme.muted} style={{ padding: 8 }}>و {toFa(dayReport.absentees.length - 12)} نفر دیگر…</T>
                     )}
                   </Card>
                 )}
@@ -362,7 +362,7 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
             ) : (
               <Card style={{ marginBottom: 12, padding: 0 }}>
                 {dayReport.tasks.slice(0, 8).map((t, i) => (
-                  <Row key={t.id} style={{ justifyContent: 'space-between', padding: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: theme.border }}>
+                  <Row key={t.id} style={{ justifyContent: 'space-between', padding: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: theme.border }}>
                     <T size={12.5} weight="700" numberOfLines={1} style={{ flex: 1 }}>{t.title}</T>
                     <T size={11} color={t.status === 'done' ? theme.success : theme.muted}>
                       {t.status === 'done' ? 'انجام‌شده' : t.status === 'doing' ? 'در حال اجرا' : 'در انتظار'}
@@ -375,13 +375,13 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
             {/* رویدادها */}
             <T size={13.5} weight="800" style={{ marginTop: 4, marginBottom: 8 }}>رویدادها و مناسبت‌های این روز</T>
             {dayReport.events.length === 0 ? (
-              <Card style={{ marginBottom: 10 }}>
+              <Card style={{ marginBottom: 8 }}>
                 <Row gap={10}><Ionicons name="calendar-outline" size={19} color={theme.muted} /><T size={12} color={theme.muted} style={{ flex: 1 }}>رویدادی ثبت نشده است.</T></Row>
               </Card>
             ) : (
-              <Card style={{ marginBottom: 10, padding: 0 }}>
+              <Card style={{ marginBottom: 8, padding: 0 }}>
                 {dayReport.events.map((e, i) => (
-                  <Row key={e.id} style={{ justifyContent: 'space-between', padding: 11, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: theme.border }}>
+                  <Row key={e.id} style={{ justifyContent: 'space-between', padding: 12, borderTopWidth: i === 0 ? 0 : 1, borderTopColor: theme.border }}>
                     <T size={12.5} weight="700" numberOfLines={1} style={{ flex: 1 }}>{e.title}</T>
                     <T size={11} color={theme.muted}>{e.time ? `ساعت ${toFa(e.time)}` : ''}</T>
                   </Row>
@@ -395,9 +395,9 @@ export function Calendar({ onBack }: { onBack?: () => void } = {}) {
       </Sheet>
 
       <Sheet visible={open} onClose={() => setOpen(false)} title="افزودن رویداد">
-        <T size={13} color={theme.muted} style={{ marginBottom: 10 }}>تاریخ: {formatJalali(view.y, view.m, selected)}</T>
+        <T size={13} color={theme.muted} style={{ marginBottom: 8 }}>تاریخ: {formatJalali(view.y, view.m, selected)}</T>
         <Field label="عنوان" value={form.title} onChangeText={(t) => setForm({ ...form, title: t })} placeholder="مثلاً جلسهٔ اولیا" />
-        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>نوع</T>
+        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>نوع</T>
         <SelectRow options={[{ label: 'رویداد', value: 'event' }, { label: 'آلارم', value: 'alarm' }, { label: 'تعطیلی', value: 'holiday' }]} value={form.type} onChange={(v) => setForm({ ...form, type: v as any })} />
         <TimeField label="ساعت (اختیاری)" value={form.time || ''} onChange={(t) => setForm({ ...form, time: t })} />
         {form.type === 'alarm' && (

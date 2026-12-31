@@ -90,20 +90,20 @@ export function GradeBook({ onBack }: { onBack: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header onBack={onBack} title="دفتر نمرات" subtitle={kind === 'descriptive' ? 'ارزشیابی کیفی و توصیفی ابتدایی' : 'نمرات مستمر و پایانی متوسطه'} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 110, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 110, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         {classes.length === 0 ? (
           <EmptyState icon="document-text-outline" title="کلاسی ثبت نشده" subtitle="اول از «کلاس من» یک کلاس و دانش‌آموزانش را اضافه کن" />
         ) : (
           <>
             <View ref={tMain as any} collapsable={false}>
-            <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>کلاس</T>
+            <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 8 }}>کلاس</T>
             <SelectRow options={classes.map((c) => ({ label: c.name, value: c.id }))} value={cls?.id || ''} onChange={setClassId} />
-            <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>نوع ارزشیابی</T>
+            <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 8 }}>نوع ارزشیابی</T>
             <SelectRow options={KIND_OPTIONS} value={kind} onChange={(v) => setKind(v as GradeKind)} />
-            <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>درس</T>
+            <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 8 }}>درس</T>
             <Dropdown title="درس" options={subjects.map((s) => ({ label: s, value: s }))} value={subject} onChange={setSubject} />
             </View>
-            {!!msg && <FlashNote msg={msg} style={{ marginBottom: 10 }} />}
+            {!!msg && <FlashNote msg={msg} style={{ marginBottom: 8 }} />}
             {classAvg != null && (
               <Card style={{ marginBottom: 12, paddingVertical: 12 }}>
                 <Row gap={12}>
@@ -118,15 +118,15 @@ export function GradeBook({ onBack }: { onBack: () => void }) {
               const avg = gradeAverage(data.grades, st.id);
               const decline = hasDecline(data.grades, st.id);
               return (
-                <Card key={st.id} style={{ marginBottom: 10, paddingVertical: 12 }}>
+                <Card key={st.id} style={{ marginBottom: 8, paddingVertical: 12 }}>
                   <Row style={{ justifyContent: 'space-between' }}>
                     <Row gap={12} style={{ flex: 1 }}>
-                      <View style={{ width: 40, height: 40, borderRadius: 18, backgroundColor: theme.accent + '20', alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: theme.accent + '20', alignItems: 'center', justifyContent: 'center' }}>
                         <T size={13} weight="800" color={theme.accent}>{(st.name || '?').trim().charAt(0)}</T>
                       </View>
                       <View style={{ flex: 1 }}>
                         <T weight="700" numberOfLines={1}>{st.name}</T>
-                        <T size={12} color={theme.muted} style={{ marginTop: 2 }}>
+                        <T size={12} color={theme.muted} style={{ marginTop: 4 }}>
                           {latest ? `آخرین: ${kind === 'descriptive' ? latest : toFa(latest)} • ${shortDateLabel(gs[0].dateKey)}` : 'هنوز ثبت نشده'}
                           {avg != null ? ` • میانگین کلی: ${toFa(avg.toFixed(1))}` : ''}
                         </T>
@@ -134,17 +134,17 @@ export function GradeBook({ onBack }: { onBack: () => void }) {
                     </Row>
                     <Row gap={6}>
                       {decline && <Pill label="⚠ افت" color={theme.danger} bg={theme.danger + '1A'} />}
-                      <Pressable onPress={() => openEdit(st.id)} hitSlop={8} accessibilityLabel={`ثبت نمره ${st.name}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="create-outline" size={20} color={theme.primary} />
+                      <Pressable onPress={() => openEdit(st.id)} hitSlop={8} accessibilityLabel={`ثبت نمره ${st.name}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="create-outline" size={20} color={theme.primary} />
                       </Pressable>
                     </Row>
                   </Row>
                   {kind === 'descriptive' && (
-                    <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7, marginTop: 10 }}>
+                    <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                       {DESCRIPTIVE_LEVELS.map((lvl) => {
                         const active = latest === lvl;
                         return (
                           <Pressable key={lvl} onPress={() => saveGrade(st.id, lvl)} accessibilityRole="button" accessibilityLabel={`${st.name}: ${lvl}`}
-                            style={{ backgroundColor: active ? theme.primary : theme.cardAlt, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 7 }}>
+                            style={{ backgroundColor: active ? theme.primary : theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}>
                             <T size={11.5} weight="700" color={active ? inkOn(theme.primary, theme) : theme.subtext}>{lvl}</T>
                           </Pressable>
                         );
@@ -152,11 +152,11 @@ export function GradeBook({ onBack }: { onBack: () => void }) {
                     </View>
                   )}
                   {gs.length > 0 && (
-                    <View style={{ marginTop: 9 }}>
+                    <View style={{ marginTop: 8 }}>
                       {gs.slice(0, 3).map((g) => (
-                        <Row key={g.id} style={{ justifyContent: 'space-between', paddingVertical: 2 }}>
+                        <Row key={g.id} style={{ justifyContent: 'space-between', paddingVertical: 4 }}>
                           <T size={11.5} color={theme.muted}>{shortDateLabel(g.dateKey)} — {kind === 'descriptive' ? g.value : toFa(g.value)}{g.note ? ` • ${g.note}` : ''}</T>
-                          <Pressable onPress={() => removeGrade(g.id)} hitSlop={6} accessibilityLabel="حذف نمره" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={15} color={theme.danger} /></Pressable>
+                          <Pressable onPress={() => removeGrade(g.id)} hitSlop={6} accessibilityLabel="حذف نمره" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={15} color={theme.danger} /></Pressable>
                         </Row>
                       ))}
                     </View>

@@ -70,7 +70,7 @@ export function SectionHeader({ title, subtitle, actionLabel, onAction, icon, st
       <Row style={{ justifyContent: 'space-between' }}>
         <Row gap={8}>
           {icon ? (
-            <View style={{ width: 26, height: 26, borderRadius: 9, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name={icon} size={14} color={theme.primary} />
             </View>
           ) : null}
@@ -84,7 +84,7 @@ export function SectionHeader({ title, subtitle, actionLabel, onAction, icon, st
             accessibilityRole="button"
             accessibilityLabel={actionLabel}
             accessibilityState={{ disabled: !onAction }}
-            style={({ pressed }) => ({ minHeight: 36, justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 6, borderRadius: 10, opacity: pressed ? 0.72 : 1 })}
+            style={({ pressed }) => ({ minHeight: 36, justifyContent: 'center', paddingHorizontal: 8, paddingVertical: 8, borderRadius: 12, opacity: pressed ? 0.72 : 1 })}
           >
             <Row gap={2}>
               <T size={12} weight="700" color={theme.primary}>{actionLabel}</T>
@@ -103,7 +103,7 @@ export function SectionHeader({ title, subtitle, actionLabel, onAction, icon, st
 export function StatTile({ label, value, valueNode, icon, color, foot, footColor, style, compact = false }: { label: string; value?: string; valueNode?: React.ReactNode; icon: any; color: string; foot?: string; footColor?: string; style?: StyleProp<ViewStyle>; compact?: boolean }) {
   const theme = useTheme();
   const iconView = (
-    <View style={{ width: compact ? 38 : 40, height: compact ? 38 : 40, borderRadius: 14, backgroundColor: color + '16', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: compact ? 38 : 40, height: compact ? 38 : 40, borderRadius: 16, backgroundColor: color + '16', alignItems: 'center', justifyContent: 'center' }}>
       <Ionicons name={icon} size={20} color={color} />
     </View>
   );
@@ -116,7 +116,7 @@ export function StatTile({ label, value, valueNode, icon, color, foot, footColor
             <T size={12.5} color={theme.subtext} weight="600" numberOfLines={1} style={{ flex: 1 }}>{label}</T>
             {valueNode ?? <T size={22} weight="800" numberOfLines={1}>{value}</T>}
           </Row>
-          {foot ? <T size={10.5} color={theme.muted} numberOfLines={1} style={{ marginTop: 2 }}>{foot}</T> : null}
+          {foot ? <T size={10.5} color={theme.muted} numberOfLines={1} style={{ marginTop: 4 }}>{foot}</T> : null}
         </View>
       </View>
     );
@@ -125,10 +125,10 @@ export function StatTile({ label, value, valueNode, icon, color, foot, footColor
     <View style={[{ backgroundColor: theme.card, borderRadius: R.lg, padding: SP.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border }, cardShadow(theme), style]}>
       {iconView}
       <T size={13} color={theme.subtext} weight="600" style={{ marginTop: 12 }} numberOfLines={1}>{label}</T>
-      <View style={{ marginTop: 2 }}>{valueNode ?? <T size={26} weight="800">{value}</T>}</View>
+      <View style={{ marginTop: 4 }}>{valueNode ?? <T size={26} weight="800">{value}</T>}</View>
       {foot ? (
         <Row gap={5} style={{ marginTop: 8 }}>
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: footColor || color }} />
+          <View style={{ width: 6, height: 6, borderRadius: 4, backgroundColor: footColor || color }} />
           <T size={11.5} color={theme.muted} numberOfLines={1} style={{ flex: 1 }}>{foot}</T>
         </Row>
       ) : null}
@@ -142,13 +142,13 @@ export function ListRow({ icon, iconColor, title, subtitle, right, onPress, styl
   const theme = useTheme();
   const c = iconColor || theme.primary;
   const body = (
-    <Row gap={12} style={[{ backgroundColor: theme.card, borderRadius: R.md, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border, paddingHorizontal: 12, paddingVertical: 11 }, style]}>
+    <Row gap={12} style={[{ backgroundColor: theme.card, borderRadius: R.md, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border, paddingHorizontal: 12, paddingVertical: 12 }, style]}>
       {icon ? (
-        <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: c + '14', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: c + '14', alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name={icon} size={18} color={c} />
         </View>
       ) : null}
-      <View style={{ flex: 1, gap: 2 }}>
+      <View style={{ flex: 1, gap: 4 }}>
         <Row gap={6}>
           <T size={13.5} weight="700" numberOfLines={1} style={{ flexShrink: 1 }}>{title}</T>
           {badge}
@@ -166,7 +166,8 @@ export function ListRow({ icon, iconColor, title, subtitle, right, onPress, styl
 
 export function IconCircle({ name, color, bg, size = 20 }: { name: any; color: string; bg: string; size?: number }) {
   return (
-    <View style={{ width: size + 22, height: size + 22, borderRadius: (size + 22) / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+    // دایره با توکن pill، نه محاسبهٔ نصف‌قطر
+    <View style={{ width: size + 22, height: size + 22, borderRadius: 999, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
       {name === 'school-on-hand' || name === 'school-building' ? <IconSchoolBuilding size={size + 2} color={color} />
         : name === 'megaphone' ? <IconHorn size={size + 2} color={color} />
         : <Ionicons name={name} size={size} color={color} />}
@@ -183,7 +184,7 @@ export function Pill({ label, color, bg }: { label: string; color: string; bg: s
     ? readableOnTint(color, bg, theme.card, theme.dark)
     : color;
   return (
-    <View style={{ alignSelf: 'flex-start', backgroundColor: bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+    <View style={{ alignSelf: 'flex-start', backgroundColor: bg, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 }}>
       <T size={12} weight="700" color={ink}>{label}</T>
     </View>
   );
@@ -203,17 +204,17 @@ export function EmptyState({ icon, title, subtitle, action }: { icon: any; title
     return () => loop.stop();
   }, [float]);
   return (
-    <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 54, gap: 12 }}>
+    <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 56, gap: 12 }}>
       <Animated.View style={{ transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }}>
-        <View style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border }}>
+        <View style={{ width: 104, height: 104, borderRadius: 28, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ width: 76, height: 76, borderRadius: 28, backgroundColor: theme.card, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.border }}>
             <Ionicons name={icon} size={34} color={theme.primary} />
           </View>
         </View>
       </Animated.View>
       <T size={16} weight="700" center>{title}</T>
       {subtitle && <T size={13} color={theme.muted} center style={{ maxWidth: 270, lineHeight: 22 }}>{subtitle}</T>}
-      {action ? <View style={{ marginTop: 6 }}>{action}</View> : null}
+      {action ? <View style={{ marginTop: 8 }}>{action}</View> : null}
     </View>
   );
 }

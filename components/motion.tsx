@@ -260,7 +260,7 @@ export function Confetti({ trigger, colors }: { trigger: number; colors?: string
             position: 'absolute',
             width: p.size,
             height: p.size * 1.6,
-            borderRadius: 2,
+            borderRadius: 4,
             backgroundColor: p.color,
             opacity: p.op,
             transform: [

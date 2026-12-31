@@ -9,7 +9,7 @@ import { useTheme } from './ui';
 export function ScreenSkeleton() {
   const theme = useTheme();
   const block = (h: number, w: string | number = '100%', r = 16) => (
-    <View style={{ height: h, width: w as any, borderRadius: r, backgroundColor: theme.cardAlt, marginBottom: 10 }} />
+    <View style={{ height: h, width: w as any, borderRadius: r, backgroundColor: theme.cardAlt, marginBottom: 8 }} />
   );
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, padding: 16 }} accessibilityLabel="در حال باز کردن صفحه">
@@ -17,7 +17,7 @@ export function ScreenSkeleton() {
       {block(70)}
       {block(70)}
       {block(70)}
-      <View style={{ flexDirection: 'row-reverse', gap: 10 }}>
+      <View style={{ flexDirection: 'row-reverse', gap: 8 }}>
         {block(76, '48%')}
         {block(76, '48%')}
       </View>

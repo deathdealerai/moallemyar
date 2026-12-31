@@ -305,7 +305,8 @@ console.log('کوچک‌ترین هدف‌های لمسی:');
 for (const x of agg.smallTargetsTop.slice(0, 12)) console.log(`  ${x.w}×${x.h} «${x.label}» @ ${x.route} ${x.path}`);
 
 // ---- گیت کیفیت (اجرا با --gate) ----
-const ALLOWED_RADII = new Set(['0px', '10px', '14px', '18px', '22px', '28px', '999px']);
+// کار ۵۵ — مقیاس شعاع سامانهٔ طراحی: ۴/۸/۱۲/۱۶/۲۰/۲۴/۲۸ + pill
+const ALLOWED_RADII = new Set(['4px','8px','12px','16px','20px','24px','28px','999px','50%']);
 const ALLOWED_FONTS = new Set(['Vazirmatn', 'VazirmatnMedium', 'VazirmatnBold', 'BTitr', 'BNazanin', 'Lalezar', 'ionicons', 'Ionicons']);
 const problems = [];
 if (agg.withErrors.length) problems.push(`خطای کنسول در ${agg.withErrors.length} مسیر`);

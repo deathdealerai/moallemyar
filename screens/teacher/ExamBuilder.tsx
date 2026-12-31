@@ -129,7 +129,7 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
   const gradingExam = exams.find((e) => e.id === gradeOpenId);
   const gradingQs = gradingExam ? gradingExam.questionIds.map((id) => questions.find((x) => x.id === id)).filter(Boolean) as TeacherQuestion[] : [];
 
-  const lbl = (s: string) => <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>{s}</T>;
+  const lbl = (s: string) => <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 8 }}>{s}</T>;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -139,19 +139,19 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
         subtitle="بانک سؤال • پاسخ‌نامه • بارم‌بندی • تصحیح"
         right={(
           <Pressable onPress={() => setImportOpen(true)} accessibilityRole="button" accessibilityLabel="ورود آزمون و بانک سؤال از فایل"
-            style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
+            style={{ width: 46, height: 46, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
             <Ionicons name="cloud-download-outline" size={22} color="#fff" />
           </Pressable>
         )}
       />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 150, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
-        {!!msg && <FlashNote msg={msg} style={{ marginBottom: 10 }} />}
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 150, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+        {!!msg && <FlashNote msg={msg} style={{ marginBottom: 8 }} />}
         <View ref={tMain as any} collapsable={false}>
         <SearchField value={q} onChangeText={setQ} placeholder="جستجو در بانک سؤال…" />
-        <View style={{ marginTop: 10 }}>
+        <View style={{ marginTop: 8 }}>
           <SelectRow options={[{ label: 'همه انواع', value: '' }, ...QTYPES.map((t) => ({ label: t, value: t }))]} value={filterType} onChange={setFilterType} />
         </View>
-        <Row gap={10} style={{ marginTop: 2 }}>
+        <Row gap={10} style={{ marginTop: 4 }}>
           <View style={{ flex: 1 }}><Button label="＋ آزمون جدید" icon="document-text-outline" onPress={() => { setExamForm({ title: '', grade: form.grade, subject: form.subject, chapter: '', dateKey: todayKeyJ(), durationMin: '45', questionIds: [] }); setEOpen(true); }} /></View>
           <View style={{ flex: 1 }}><Button label="افزودن سؤال" icon="help-circle-outline" variant="soft" onPress={() => { setForm({ id: '', grade: 'پنجم', subject: 'علوم تجربی', chapter: '', type: 'چهارگزینه‌ای', text: '', options: ['', '', '', ''], answer: '', difficulty: 'متوسط', score: 1 }); setQOpen(true); }} /></View>
         </Row>
@@ -162,7 +162,7 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
         {exams.length === 0 ? (
           <EmptyState icon="document-text-outline" title="آزمونی نساخته‌ای" subtitle="اول از بانک سؤال چند سؤال اضافه کن، بعد با «آزمون جدید» آن‌ها را کنار هم بچین" />
         ) : exams.map((e) => (
-          <Card key={e.id} style={{ marginBottom: 10, paddingVertical: 12 }} onPress={() => openGrading(e.id)}
+          <Card key={e.id} style={{ marginBottom: 8, paddingVertical: 12 }} onPress={() => openGrading(e.id)}
             onLongPress={() => examDelete.ask(e)} delayLongPress={LONG_PRESS_MS}
             accessibilityLabel={e.title} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
             <Row style={{ justifyContent: 'space-between' }}>
@@ -170,15 +170,15 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
                 <Ionicons name="document-text-outline" size={22} color={theme.primary} />
                 <View style={{ flex: 1 }}>
                   <T weight="700" numberOfLines={1}>{e.title}</T>
-                  <T size={12} color={theme.muted} style={{ marginTop: 2 }}>
+                  <T size={12} color={theme.muted} style={{ marginTop: 4 }}>
                     {e.subject} • پایهٔ {e.grade} • {toFa(e.questionIds.length)} سؤال{!!e.durationMin ? ` • ${toFa(e.durationMin)} دقیقه` : ''} • {shortDateLabel(e.dateKey)}
                   </T>
                 </View>
               </Row>
               <Pill label="تصحیح/تحلیل" color={theme.accent} bg={theme.accent + '18'} />
-              <Pressable onPress={() => void exportExam(e, 'docx')} disabled={!!exportBusy} hitSlop={8} accessibilityRole="button" accessibilityLabel={`ذخیرهٔ Word آزمون ${e.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="document-text-outline" size={19} color={theme.primary} />
+              <Pressable onPress={() => void exportExam(e, 'docx')} disabled={!!exportBusy} hitSlop={8} accessibilityRole="button" accessibilityLabel={`ذخیرهٔ Word آزمون ${e.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="document-text-outline" size={19} color={theme.primary} />
               </Pressable>
-              <Pressable onPress={() => void exportExam(e, 'pdf')} disabled={!!exportBusy} hitSlop={8} accessibilityRole="button" accessibilityLabel={`ذخیرهٔ PDF آزمون ${e.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="document-outline" size={19} color={theme.primary} />
+              <Pressable onPress={() => void exportExam(e, 'pdf')} disabled={!!exportBusy} hitSlop={8} accessibilityRole="button" accessibilityLabel={`ذخیرهٔ PDF آزمون ${e.title}`} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="document-outline" size={19} color={theme.primary} />
               </Pressable>
             </Row>
           </Card>
@@ -188,7 +188,7 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
         {filtered.length === 0 ? (
           <EmptyState icon="search-outline" title="سؤالی پیدا نشد" subtitle="با «افزودن سؤال» سؤال بنویس یا از دستیار هوشمند سؤال تولید کن" />
         ) : filtered.map((x) => (
-          <Card key={x.id} style={{ marginBottom: 10, paddingVertical: 12 }}>
+          <Card key={x.id} style={{ marginBottom: 8, paddingVertical: 12 }}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <View style={{ flex: 1 }}>
                 <T size={13.5} weight="700" style={{ lineHeight: 21 }}>{x.text}</T>
@@ -196,10 +196,10 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
                   {x.grade} • {x.subject}{x.chapter ? ` • ${x.chapter}` : ''} • سطح {x.difficulty} • بارم {toFa(x.score || 1)}
                   {isObjective(x) ? ' • تصحیح خودکار' : ' • نیازمند تأیید معلم'}
                 </T>
-                {!!x.answer && <T size={11.5} color={theme.success} style={{ marginTop: 3 }}>پاسخ کلیدی: {x.answer}</T>}
-                {!!x.options?.length && <T size={11.5} color={theme.subtext} style={{ marginTop: 3 }}>{x.options.map((o, i) => `${toFa(i + 1)}) ${o}`).join('  ·  ')}</T>}
+                {!!x.answer && <T size={11.5} color={theme.success} style={{ marginTop: 4 }}>پاسخ کلیدی: {x.answer}</T>}
+                {!!x.options?.length && <T size={11.5} color={theme.subtext} style={{ marginTop: 4 }}>{x.options.map((o, i) => `${toFa(i + 1)}) ${o}`).join('  ·  ')}</T>}
               </View>
-              <Pressable onPress={() => removeQuestion(x.id)} hitSlop={8} accessibilityLabel="حذف سؤال" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
+              <Pressable onPress={() => removeQuestion(x.id)} hitSlop={8} accessibilityLabel="حذف سؤال" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
             </Row>
             <View style={{ marginTop: 8 }}><Pill label={x.type} color={theme.accent} bg={theme.accent + '18'} /></View>
           </Card>
@@ -232,13 +232,13 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
         <Field label="زمان آزمون (دقیقه)" value={examForm.durationMin} onChangeText={(t) => setExamForm({ ...examForm, durationMin: t })} keyboardType="number-pad" />
         {lbl('انتخاب سؤال از بانک (لمس = انتخاب)')}
         {questions.length === 0 ? (
-          <T size={12} color={theme.muted} style={{ marginBottom: 10 }}>بانک سؤال خالی است؛ اول یک سؤال اضافه کن.</T>
+          <T size={12} color={theme.muted} style={{ marginBottom: 8 }}>بانک سؤال خالی است؛ اول یک سؤال اضافه کن.</T>
         ) : questions.map((x) => {
           const sel = examForm.questionIds.includes(x.id);
           return (
             <Pressable key={x.id} onPress={() => setExamForm({ ...examForm, questionIds: sel ? examForm.questionIds.filter((id) => id !== x.id) : [...examForm.questionIds, x.id] })}
               accessibilityRole="button" accessibilityLabel={x.text}
-              style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, paddingVertical: 9, opacity: pressed ? 0.7 : 1 })}>
+              style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingVertical: 8, opacity: pressed ? 0.7 : 1 })}>
               <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: sel ? theme.primary : theme.border, backgroundColor: sel ? theme.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                 {sel && <Ionicons name="checkmark" size={15} color="#fff" />}
               </View>
@@ -271,7 +271,7 @@ export function ExamBuilder({ onBack }: { onBack: () => void }) {
                       {toFa(graded.pendingTeacher.length)} سؤال تشریحی/غیرعینی نیازمند تصحیح و تأیید نهایی معلم است.
                     </T>
                     <Pressable onPress={() => setApproved(!approved)} accessibilityRole="checkbox" accessibilityLabel="تأیید تصحیح تشریحی توسط معلم"
-                      style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginTop: 10 }}>
+                      style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 8 }}>
                       <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: approved ? theme.success : theme.border, backgroundColor: approved ? theme.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                         {approved && <Ionicons name="checkmark" size={15} color="#fff" />}
                       </View>

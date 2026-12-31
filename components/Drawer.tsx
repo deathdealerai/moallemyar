@@ -95,14 +95,14 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
     <View
       style={{
         flexDirection: 'row-reverse', alignItems: 'center', gap: 12,
-        height: ROW_HEIGHT - 6, paddingHorizontal: 12, borderRadius: 14,
+        height: ROW_HEIGHT - 6, paddingHorizontal: 12, borderRadius: 16,
         backgroundColor: st.dragging || isActive(it.action) ? theme.primarySoft : theme.card,
         borderWidth: st.dragging || isActive(it.action) ? 1.5 : 1,
         borderColor: st.dragging || isActive(it.action) ? theme.primary : 'transparent',
         shadowColor: '#000', shadowOpacity: st.dragging ? 0.16 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
       }}
     >
-      <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={it.icon as any} size={20} color={theme.primary} />
       </View>
       <T weight={isActive(it.action) ? '800' : '600'} size={15} color={isActive(it.action) ? theme.primary : theme.text} style={{ flex: 1 }} numberOfLines={1}>{it.label}</T>
@@ -127,12 +127,12 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
             colors={primaryGradient(theme)}
             start={{ x: 1, y: 0 }}
             end={{ x: 0, y: 1 }}
-            style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 22, borderBottomLeftRadius: 24, overflow: 'hidden' }}
+            style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, borderBottomLeftRadius: 24, overflow: 'hidden' }}
           >
             <View style={{ alignItems: 'center', justifyContent: 'center', width: '100%' }}>
               <Image
                 source={require('../assets/logo-transparent.png')}
-                style={{ width: 112, height: 74, marginTop: 2, marginBottom: 10 }}
+                style={{ width: 112, height: 74, marginTop: 4, marginBottom: 8 }}
                 contentFit="contain"
                 transition={200}
                 accessibilityLabel="معلم‌یار"
@@ -147,15 +147,15 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
               <Image source={avatarSource(data.profile.avatarId as any, data.profile.gender)} style={{ width: 64, height: 64, borderRadius: 28, borderWidth: 2, borderColor: 'rgba(255,255,255,0.5)' }} contentFit="cover" transition={250} />
               <View style={{ flex: 1 }}>
                 <T size={17} weight="800" color="#fff">{data.profile.teacherName}</T>
-                <T size={13} color="rgba(255,255,255,0.85)" style={{ marginTop: 2 }}>{(data.profile.schools && data.profile.schools[0]) || data.profile.school || data.profile.teachingGrades || 'معلم'}</T>
-                <T size={10.5} color="rgba(255,255,255,0.72)" style={{ marginTop: 3 }}>آواتار و تم را از اینجا تغییر بده</T>
+                <T size={13} color="rgba(255,255,255,0.85)" style={{ marginTop: 4 }}>{(data.profile.schools && data.profile.schools[0]) || data.profile.school || data.profile.teachingGrades || 'معلم'}</T>
+                <T size={10.5} color="rgba(255,255,255,0.72)" style={{ marginTop: 4 }}>آواتار و تم را از اینجا تغییر بده</T>
               </View>
               <Ionicons name="color-palette-outline" size={18} color="rgba(255,255,255,0.8)" />
             </Pressable>
           </LinearGradient>
-          <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: insets.bottom + 20 }} scrollEnabled={!orderOpen}>
-            <View ref={tMain} collapsable={false} style={{ marginBottom: 10 }}>
-              <T size={12} weight="800" color={theme.muted} style={{ marginBottom: 6, marginTop: 6, paddingHorizontal: 6 }}>منوی اصلی</T>
+          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 20 }} scrollEnabled={!orderOpen}>
+            <View ref={tMain} collapsable={false} style={{ marginBottom: 8 }}>
+              <T size={12} weight="800" color={theme.muted} style={{ marginBottom: 8, marginTop: 8, paddingHorizontal: 8 }}>منوی اصلی</T>
               {MAIN_ITEMS.map((it, ii) => (
                 <Stagger key={it.label} index={ii} step={22} offset={10}>
                   <Pressable
@@ -164,13 +164,13 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
                     accessibilityLabel={it.label}
                     accessibilityState={{ selected: isActive(it.action) }}
                     style={({ pressed }) => ({
-                      flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 13, paddingHorizontal: 12,
-                      borderRadius: 14, marginBottom: 4,
+                      flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12,
+                      borderRadius: 16, marginBottom: 4,
                       backgroundColor: isActive(it.action) ? theme.primarySoft : pressed ? theme.cardAlt : theme.card,
                       borderWidth: 1, borderColor: isActive(it.action) ? theme.primary + '55' : 'transparent',
                     })}
                   >
-                    <View style={{ width: 38, height: 38, borderRadius: 10, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                    <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                       <Ionicons name={it.icon as any} size={20} color={theme.primary} />
                     </View>
                     <T weight={isActive(it.action) ? '800' : '600'} size={15} color={isActive(it.action) ? theme.primary : theme.text} style={{ flex: 1 }}>{it.label}</T>
@@ -180,8 +180,8 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
               ))}
             </View>
 
-            <View ref={tMore} collapsable={false} style={{ marginBottom: 6 }}>
-              <Row style={{ justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 6, marginBottom: 6, marginTop: 6 }}>
+            <View ref={tMore} collapsable={false} style={{ marginBottom: 8 }}>
+              <Row style={{ justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 8, marginBottom: 8, marginTop: 8 }}>
                 <T size={12} weight="800" color={theme.muted}>سایر امکانات</T>
                 <Pressable onPress={() => setOrderOpen(true)} hitSlop={8} accessibilityLabel="چینش سایر امکانات">
                   <Row gap={4} style={{ alignItems: 'center' }}>
@@ -199,15 +199,15 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
                 onLongPressEdit={() => setOrderOpen(true)}
                 renderRow={renderRow}
               />
-              <T size={11.5} color={theme.muted} style={{ paddingHorizontal: 6, marginTop: 4, lineHeight: 18 }}>
+              <T size={11.5} color={theme.muted} style={{ paddingHorizontal: 8, marginTop: 4, lineHeight: 18 }}>
                 برای چینش، یک مورد را نگه دارید و بکشید.
               </T>
             </View>
 
-            <View style={{ alignItems: 'center', marginTop: 10, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }}>
+            <View style={{ alignItems: 'center', marginTop: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.border }}>
               <T size={11.5} color={theme.muted}>معلم‌یار — دستیار هوشمند معلمان ایران</T>
-              <T size={11.5} color={theme.muted} style={{ marginTop: 3 }}>طراحی و توسعه: مهدی همتی علمدارلو</T>
-              <T size={11.5} color={theme.muted} style={{ marginTop: 3 }}>© تمامی حقوق محفوظ است</T>
+              <T size={11.5} color={theme.muted} style={{ marginTop: 4 }}>طراحی و توسعه: مهدی همتی علمدارلو</T>
+              <T size={11.5} color={theme.muted} style={{ marginTop: 4 }}>© تمامی حقوق محفوظ است</T>
             </View>
           </ScrollView>
         </Animated.View>
@@ -220,11 +220,11 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
       </View>
 
       {orderOpen && (
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 14, paddingBottom: insets.bottom + 14 }}>
-          <View style={{ backgroundColor: theme.card, borderRadius: 18, borderWidth: 1, borderColor: theme.border, padding: 14, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
-            <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: insets.bottom + 14 }}>
+          <View style={{ backgroundColor: theme.card, borderRadius: 20, borderWidth: 1, borderColor: theme.border, padding: 16, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } }}>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
               <T size={14} weight="800">چینش «سایر امکانات»</T>
-              <Pressable onPress={() => setOrderOpen(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="بستن" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={20} color={theme.muted} /></Pressable>
+              <Pressable onPress={() => setOrderOpen(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="بستن" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={20} color={theme.muted} /></Pressable>
             </Row>
             <Card style={{ marginBottom: 12, backgroundColor: theme.primarySoft }}>
               <Row gap={8} style={{ alignItems: 'center' }}>

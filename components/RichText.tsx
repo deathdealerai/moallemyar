@@ -60,7 +60,7 @@ export function RichText({
     .filter((l) => !/^\s*([-*_]\s*){3,}$/.test(l));
 
   return (
-    <View style={{ gap: 2 }}>
+    <View style={{ gap: 4 }}>
       {lines.map((rawLine, i) => {
         const line = rawLine.trimEnd();
         if (!line.trim()) return <View key={`b${i}`} style={{ height: lineHeight * 0.35 }} />;
@@ -75,7 +75,7 @@ export function RichText({
             style={{
               flexDirection: 'row-reverse',
               alignItems: 'flex-start',
-              gap: 6,
+              gap: 8,
               paddingRight: bullet || numbered ? 2 : 0,
             }}
           >
@@ -93,7 +93,7 @@ export function RichText({
                     lineHeight,
                     textAlign: 'right',
                     ...(p.code
-                      ? { backgroundColor: theme.cardAlt, paddingHorizontal: 5, borderRadius: 6 }
+                      ? { backgroundColor: theme.cardAlt, paddingHorizontal: 4, borderRadius: 8 }
                       : null),
                   }}
                   selectable

@@ -25,8 +25,8 @@ function FieldShell({ label, hint, icon, text, empty, onPress, placeholder }: {
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
   return (
-    <View style={{ gap: 7, marginBottom: 14 }}>
-      <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 5 }}>
+    <View style={{ gap: 8, marginBottom: 16 }}>
+      <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 4 }}>
         <T size={12.5} weight="600" color={focused ? theme.primary : theme.subtext}>{label}</T>
         {hint ? <T size={11.5} color={theme.muted}>({hint})</T> : null}
       </View>
@@ -37,12 +37,12 @@ function FieldShell({ label, hint, icon, text, empty, onPress, placeholder }: {
         onPressIn={() => setFocused(true)}
         onPressOut={() => setFocused(false)}
         style={{
-          flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+          flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8,
           backgroundColor: theme.card,
           borderWidth: 1,
           borderColor: theme.border,
-          borderRadius: 10,
-          paddingHorizontal: 14,
+          borderRadius: 12,
+          paddingHorizontal: 16,
           minHeight: 48,
         }}
       >

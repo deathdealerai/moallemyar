@@ -67,7 +67,7 @@ export function ConfirmDeleteSheet({
         </Row>
       )}
     >
-      <View style={{ backgroundColor: theme.danger + '12', borderRadius: 14, padding: 12, gap: 8, borderWidth: 1, borderColor: theme.danger + '33' }}>
+      <View style={{ backgroundColor: theme.danger + '12', borderRadius: 16, padding: 12, gap: 8, borderWidth: 1, borderColor: theme.danger + '33' }}>
         <Row gap={8} style={{ alignItems: 'flex-start' }}>
           <Ionicons name="alert-circle" size={20} color={theme.danger} />
           <T size={12.5} weight="700" color={theme.danger} style={{ flex: 1, textAlign: 'right', lineHeight: 21 }}>

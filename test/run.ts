@@ -1155,7 +1155,7 @@ test('راهنما: هدف پشتیبان واقعاً ثبت می‌شود و �
   assert.ok(registry.includes('target.beforeMeasure?.()') && registry.includes('viewport.height'));
   assert.ok(home.includes('help=""'), 'خانه باید فهرست راهنمای عمومی را باز کند');
   assert.ok(ai.includes('help="ai" hideSearch'), 'در دستیار، جست‌وجو باید با راهنمای ویژه جایگزین شود');
-  assert.ok(ai.includes('<View ref={tActions as any} collapsable={false} style={{ gap: 8, marginTop: 6 }}>'), 'هدف راهنما باید خودِ نوار تأیید/ذخیرهٔ پاسخ باشد');
+  assert.ok(ai.includes('<View ref={tActions as any} collapsable={false} style={{ gap: 8, marginTop: 8 }}>'), 'هدف راهنما باید خودِ نوار تأیید/ذخیرهٔ پاسخ باشد');
   assert.ok(header.includes('nav.openHelp!(help || undefined)'));
   assert.ok(app.includes('openHelp: (section?: string)'));
   assert.equal(GUIDES.ai.find((s) => s.id === 'g-ai-3')?.target, 'ai-actions');
@@ -5471,7 +5471,7 @@ test('طراحی: مقیاس گوشه‌ها، تایپوگرافی و رنگ‌
     const src = readFileSync(file, 'utf8');
     for (const m of src.matchAll(/borderRadius:\s*(\d{1,3})(?![\d.])/g)) {
       const n = Number(m[1]);
-      if (n > 9 && n < 30 && ![10, 14, 18, 22, 28].includes(n)) offScale.push(`${file}:${n}`);
+      if (![4, 8, 12, 16, 20, 24, 28, 999].includes(n)) offScale.push(`${file}:${n}`);
     }
   }
   assert.deepEqual(offScale, [], `شعاع گوشهٔ خارج از مقیاس: ${offScale.slice(0, 8).join(', ')}`);
@@ -5542,4 +5542,82 @@ test('کلاس: بازآزمون Playwright برای سناریوی حذف کل�
   for (const part of ['حذف کلاس', 'حذف کن', 'بازگرداندن', 'هنوز کلاسی نداری', 'صفر کلاس']) {
     assert.ok(e2e.includes(part), `بازآزمون بخش «${part}» را ندارد`);
   }
+});
+
+/* ------------------------------------------------------------------ */
+/* کار ۵۵ — سامانهٔ طراحی: توکن‌ها و انضباط بصری                        */
+/* ------------------------------------------------------------------ */
+
+test('توکن‌های سامانهٔ طراحی: همهٔ گروه‌ها صادر و مقادیرشان درست است', async () => {
+  const t = await import('../lib/design/tokens');
+  assert.deepEqual(Object.keys(t.SPACE).length >= 8, true, 'گروه فاصله ناقص است');
+  assert.equal(t.TYPE.caption, 12, 'کف تایپ باید ۱۲ باشد');
+  assert.equal(t.RADII.pill, 999);
+  assert.equal(t.GRID.columns, 12, 'شبکه باید ۱۲ ستونی باشد');
+  assert.equal(t.BREAKPOINTS.tablet, 600);
+  assert.equal(t.BREAKPOINTS.desktop, 1024);
+  assert.equal(t.Z.toast > t.Z.sheet && t.Z.sheet > t.Z.header && t.Z.header > t.Z.content, true, 'ترتیب لایه‌های z باید صعودی باشد');
+  assert.equal(t.MOTION.pressScale < 1, true);
+});
+
+test('توکن‌های سامانهٔ طراحی: تابع‌های snap درست عمل می‌کنند', async () => {
+  const { snapType, snapSpace, snapRadius, lineHeightFor } = await import('../lib/design/tokens');
+  // کف مطلق ۱۲px — هیچ متنی ریزتر رندر نمی‌شود
+  for (const raw of [8, 9.5, 10.5, 11, 11.9]) assert.equal(snapType(raw), 12, `snapType(${raw})`);
+  // چسبیدن به نزدیک‌ترین پلهٔ مقیاس
+  assert.equal(snapType(13.5), 14);
+  assert.equal(snapType(17), 18);
+  assert.equal(snapType(22), 21);
+  assert.equal(snapType(60), 40);
+  // شبکهٔ ۴ پیکسلی
+  for (const raw of [5, 6, 7, 9, 10, 11, 13, 14, 15, 18, 22, 30]) {
+    const out = snapSpace(raw);
+    assert.equal(out % 4, 0, `snapSpace(${raw}) = ${out} باید مضرب ۴ باشد`);
+  }
+  // شعاع فقط از پله‌های مجاز
+  for (const raw of [5, 7, 9, 11, 13, 18, 22, 26, 500]) {
+    assert.ok([4, 8, 12, 16, 20, 24, 28, 999].includes(snapRadius(raw)), `snapRadius(${raw})`);
+  }
+  assert.ok(lineHeightFor(16) > 16 && lineHeightFor(16) < 28);
+});
+
+test('کامپوننت T اندازهٔ متن را از مقیاس می‌گیرد (بدون عدد جادویی)', () => {
+  const src = readFileSync('components/kit/typography.tsx', 'utf8');
+  assert.ok(src.includes('snapType('), 'T باید اندازه را با snapType بچسباند');
+  assert.ok(!/fontSize:\s*size\s*\*\s*scale/.test(src), 'اندازهٔ خام نباید مستقیم اعمال شود');
+});
+
+test('انضباط بصری: فونت زیر ۱۲، شعاع خارج از مقیاس و فاصلهٔ خارج از شبکه در کد نیست', () => {
+  const walk = (dir: string): string[] => (readdirSync(dir, { recursive: true }) as any[])
+    .map((f) => `${dir}/${f}`).filter((f) => f.endsWith('.tsx'));
+  const files = [...walk('screens'), ...walk('components')];
+  const fontBad: string[] = [], radiusBad: string[] = [], spaceBad: string[] = [];
+  const RADII_OK = [4, 8, 12, 16, 20, 24, 28, 999];
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8');
+    for (const m of src.matchAll(/fontSize\s*:\s*(\d+(?:\.\d+)?)/g)) {
+      if (Number(m[1]) < 12) fontBad.push(`${f}:${m[1]}`);
+    }
+    for (const m of src.matchAll(/\bborderRadius\s*:\s*(-?\d+(?:\.\d+)?)/g)) {
+      if (!RADII_OK.includes(Number(m[1]))) radiusBad.push(`${f}:${m[1]}`);
+    }
+    for (const m of src.matchAll(/\b(padding|paddingHorizontal|paddingVertical|margin|marginHorizontal|marginVertical|gap)\s*:\s*(-?\d+(?:\.\d+)?)/g)) {
+      if (Number(m[2]) % 4 !== 0) spaceBad.push(`${f}:${m[1]}=${m[2]}`);
+    }
+  }
+  assert.deepEqual(fontBad, [], `متن زیر ۱۲px: ${fontBad.slice(0, 5).join('، ')}`);
+  assert.deepEqual(radiusBad, [], `شعاع خارج از مقیاس: ${radiusBad.slice(0, 5).join('، ')}`);
+  assert.deepEqual(spaceBad, [], `فاصلهٔ خارج از شبکهٔ ۴px: ${spaceBad.slice(0, 5).join('، ')}`);
+});
+
+test('رنگ‌های وضعیت از توکن تم می‌آیند، نه هگز دستی (WCAG AA)', () => {
+  const att = readFileSync('screens/Attendance.tsx', 'utf8');
+  assert.ok(att.includes('statusesOf'), 'رنگ وضعیت‌ها باید از statusesOf(theme) بیاید');
+  const attCode = att.split('\n').filter((l) => !l.trim().startsWith('*') && !l.trim().startsWith('//')).join('\n');
+  assert.ok(!/#DC2626|#16A34A|#E5A50A|#991B1B/.test(attCode), 'هگز کم‌کنتراست در Attendance نمانده باشد');
+  const theme = readFileSync('lib/theme.ts', 'utf8');
+  const lightBlocks = theme.split('export const darkTheme')[0];
+  assert.ok(!lightBlocks.includes("success: '#16A34A'"), 'success روشن باید ≥۴٫۵:۱ باشد');
+  const banner = readFileSync('components/InstallBanner.tsx', 'utf8');
+  assert.ok(banner.includes('inkOn(') && banner.includes('primaryActionColor('), 'دکمهٔ نصب باید جوهر کنتراست‌سنج داشته باشد');
 });

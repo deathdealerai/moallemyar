@@ -287,19 +287,19 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
     { key: 'system', label: 'خودکار', icon: 'phone-portrait-outline' },
   ];
 
-  const SectionTitle = ({ t }: { t: string }) => <T size={13} weight="800" color={theme.muted} style={{ marginTop: 18, marginBottom: 8 }}>{t}</T>;
+  const SectionTitle = ({ t }: { t: string }) => <T size={13} weight="800" color={theme.muted} style={{ marginTop: 16, marginBottom: 8 }}>{t}</T>;
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="تنظیمات و پشتیبانی" subtitle="ظاهر، تقویم، اعلان‌ها، پشتیبان‌گیری و حریم خصوصی" onBack={onBack} />
       <ScrollView ref={settingsScrollRef} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <SectionTitle t="ظاهر برنامه و اندازهٔ متن" />
-        <Card style={{ padding: 6, marginBottom: 10 }}>
+        <Card style={{ padding: 8, marginBottom: 8 }}>
           <Row gap={6}>
             {modes.map((m) => {
               const active = themeMode === m.key;
               return (
-                <Pressable key={m.key} onPress={() => setThemeMode(m.key)} style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: active ? theme.primary : 'transparent', alignItems: 'center', gap: 4 }}>
+                <Pressable key={m.key} onPress={() => setThemeMode(m.key)} style={{ flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: active ? theme.primary : 'transparent', alignItems: 'center', gap: 4 }}>
                   <Ionicons name={m.icon as any} size={20} color={active ? (theme.dark ? theme.bg : '#fff') : theme.muted} />
                   <T size={12} weight="700" color={active ? (theme.dark ? theme.bg : '#fff') : theme.subtext}>{m.label}</T>
                 </Pressable>
@@ -307,7 +307,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
             })}
           </Row>
         </Card>
-        <Card style={{ padding: 6, marginBottom: 10 }}>
+        <Card style={{ padding: 8, marginBottom: 8 }}>
           <Row gap={6}>
             {fontSizes.map((f) => {
               const active = fontScaleMode === f.key;
@@ -317,7 +317,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
                   accessibilityRole="button"
                   accessibilityLabel={`اندازهٔ متن ${f.label}`}
                   onPress={() => setFontScaleMode(f.key)}
-                  style={{ flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: active ? theme.primarySoft : 'transparent', alignItems: 'center', gap: 3 }}
+                  style={{ flex: 1, paddingVertical: 8, borderRadius: 12, backgroundColor: active ? theme.primarySoft : 'transparent', alignItems: 'center', gap: 4 }}
                 >
                   <T size={f.preview} weight="800" color={active ? theme.primary : theme.subtext}>آ</T>
                   <T size={11.5} weight="700" color={active ? theme.primary : theme.muted}>{f.label}</T>
@@ -329,10 +329,10 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
         <View
           collapsable={false}
           onLayout={(e) => { sectionY.current.avatar = e.nativeEvent.layout.y; }}
-          style={glow === 'avatar' ? { borderRadius: 14, borderWidth: 2, borderColor: theme.primary, padding: 4, backgroundColor: theme.primarySoft + '66' } : undefined}
+          style={glow === 'avatar' ? { borderRadius: 16, borderWidth: 2, borderColor: theme.primary, padding: 4, backgroundColor: theme.primarySoft + '66' } : undefined}
         >
         {(['male', 'female'] as const).map((g) => (
-          <View key={g} style={{ marginTop: 10, flexDirection: 'row-reverse', flexWrap: 'wrap', rowGap: 12, justifyContent: 'space-between' }}>
+          <View key={g} style={{ marginTop: 8, flexDirection: 'row-reverse', flexWrap: 'wrap', rowGap: 12, justifyContent: 'space-between' }}>
             {AVATARS.filter((a) => a.gender === g).map((a) => {
               const active = (data.profile.avatarId || (data.profile.gender === 'female' ? 'female-happy' : 'male-happy')) === a.id;
               const pair = THEME_BY_AVATAR[a.id];
@@ -345,11 +345,11 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
                   accessibilityLabel={`انتخاب آواتار ${a.id}`}
                   style={{ width: '15.5%', alignItems: 'center' }}
                 >
-                  <View style={{ width: '100%', aspectRatio: 1, borderRadius: 999, borderWidth: active ? 3 : 1.5, borderColor: ringColor, padding: 2, backgroundColor: theme.card }}>
+                  <View style={{ width: '100%', aspectRatio: 1, borderRadius: 999, borderWidth: active ? 3 : 1.5, borderColor: ringColor, padding: 4, backgroundColor: theme.card }}>
                     <Image source={a.source} style={{ width: '100%', height: '100%', borderRadius: 999 }} />
                   </View>
                   {/* نشانهٔ کوچک رنگ تمِ همان آواتار */}
-                  <View style={{ flexDirection: 'row-reverse', gap: 3, marginTop: 5 }}>
+                  <View style={{ flexDirection: 'row-reverse', gap: 4, marginTop: 4 }}>
                     <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: pair.light.primary, borderWidth: active ? 1.5 : 0, borderColor: theme.text }} />
                     <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: pair.light.accent }} />
                     <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: pair.dark.primary }} />
@@ -363,10 +363,10 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
 
         <View collapsable={false} onLayout={(e) => { sectionY.current.notifications = e.nativeEvent.layout.y; }}>
         <SectionHeader icon="notifications-outline" title="یادآورها و آلارم‌ها" subtitle={dailyReminderSummaryFa()} />
-        <Card style={{ marginBottom: 10, ...(glow === 'notifications' ? { borderWidth: 2, borderColor: theme.primary } : null) }}>
+        <Card style={{ marginBottom: 8, ...(glow === 'notifications' ? { borderWidth: 2, borderColor: theme.primary } : null) }}>
           <ToggleRow theme={theme} label="یادآورهای روزانهٔ برنامه" value={data.calendarSettings?.dailyReminders !== false}
             onChange={(v) => update((d) => ({ ...d, calendarSettings: { ...d.calendarSettings, dailyReminders: v } }))} />
-          <View style={{ gap: 4, marginTop: 9 }}>
+          <View style={{ gap: 4, marginTop: 8 }}>
             <T size={11.5} color={theme.subtext} style={{ lineHeight: 19 }}>۸:۰۰، شنبه تا چهارشنبه: «{GREET_MORNING}»</T>
             <T size={11.5} color={theme.subtext} style={{ lineHeight: 19 }}>۱۸:۰۰، جمعه تا سه‌شنبه: «{GREET_EVENING}»</T>
             <T size={10.5} color={theme.muted} style={{ lineHeight: 18 }}>Android و iOS: حتی با بسته‌بودن برنامه؛ وب: تا وقتی این تب باز است.</T>
@@ -387,17 +387,17 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
             style={{ marginTop: 8 }}
           />
           {alarmsSupported() && alarmCount > 0 && <T size={10.5} color={theme.muted} style={{ marginTop: 8 }}>{toFa(alarmCount)} آلارم تقویم در گوشی زمان‌بندی شده است.</T>}
-          {!!alarmsMsg && <T size={11} color={theme.primary} style={{ marginTop: 9, lineHeight: 19 }}>{alarmsMsg}</T>}
-          {alarmPerm === 'denied' && <T size={10.5} color={theme.warning} style={{ marginTop: 5, lineHeight: 18 }}>اجازهٔ اعلان در تنظیمات دستگاه/مرورگر خاموش است.</T>}
+          {!!alarmsMsg && <T size={11} color={theme.primary} style={{ marginTop: 8, lineHeight: 19 }}>{alarmsMsg}</T>}
+          {alarmPerm === 'denied' && <T size={10.5} color={theme.warning} style={{ marginTop: 4, lineHeight: 18 }}>اجازهٔ اعلان در تنظیمات دستگاه/مرورگر خاموش است.</T>}
         </Card>
         </View>
 
         <SectionHeader icon="cloud-upload-outline" title="داده‌ها و پشتیبان‌گیری" subtitle="پشتیبان دستی و خودکار، بازیابی و بازگشت امن به نسخهٔ پیشین" />
         <View ref={tBackup as any} collapsable={false}>
-          <Card style={{ marginBottom: 10 }}>
+          <Card style={{ marginBottom: 8 }}>
             <InfoRow theme={theme} icon="time-outline" label="آخرین نسخهٔ خودکار" value={autoMeta.lastAt ? faWhen(autoMeta.lastAt) : 'هنوز ساخته نشده'} />
             <InfoRow theme={theme} icon="layers-outline" label="تعداد نسخه‌های خودکار" value={toFa(autoMeta.count)} last />
-            <Row gap={8} style={{ marginTop: 10 }}>
+            <Row gap={8} style={{ marginTop: 8 }}>
               <Button label={busy === 'backup' ? 'در حال ذخیره…' : 'ذخیرهٔ پشتیبان'} icon="download-outline" disabled={!!busy} onPress={() => void doBackup()} style={{ flex: 1 }} />
               <Button label="بازیابی از فایل" icon="document-attach-outline" variant="soft" disabled={!!busy} onPress={() => setRestoreOpen(true)} style={{ flex: 1 }} />
             </Row>
@@ -406,23 +406,23 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
               <Button label="بازیابی خودکار" icon="cloud-download-outline" variant="ghost" disabled={!!busy} onPress={() => void restoreAuto()} style={{ flex: 1 }} />
             </Row>
             {hasPre && <Button label="بازگشت به وضعیت پیشین" icon="return-up-back-outline" variant="danger" disabled={!!busy} onPress={() => void undoRestore()} style={{ marginTop: 8 }} />}
-            {!!backupMsg && <T size={11} color={theme.primary} style={{ marginTop: 10, lineHeight: 19 }}>{backupMsg}</T>}
+            {!!backupMsg && <T size={11} color={theme.primary} style={{ marginTop: 8, lineHeight: 19 }}>{backupMsg}</T>}
           </Card>
         </View>
 
         <SectionHeader icon="swap-horizontal-outline" title="ورود و خروجی فایل" subtitle="انتقال همهٔ بخش‌ها و محتوای ذخیره‌شدهٔ برنامه" />
-        <Card style={{ marginBottom: 10 }}>
-          <T size={12.5} weight="700" color={theme.subtext} style={{ marginBottom: 9 }}>خروجی کامل داده‌ها</T>
-          <Row gap={7} style={{ marginBottom: 10 }}>
+        <Card style={{ marginBottom: 8 }}>
+          <T size={12.5} weight="700" color={theme.subtext} style={{ marginBottom: 8 }}>خروجی کامل داده‌ها</T>
+          <Row gap={7} style={{ marginBottom: 8 }}>
             <Button label="JSON" icon="code-working-outline" variant="soft" disabled={!!busy} onPress={() => void doTransferExport('json')} style={{ flex: 1 }} />
             <Button label="XLSX" icon="grid-outline" variant="soft" disabled={!!busy} onPress={() => void doTransferExport('xlsx')} style={{ flex: 1 }} />
             <Button label="CSV" icon="document-text-outline" variant="soft" disabled={!!busy} onPress={() => void doTransferExport('csv')} style={{ flex: 1 }} />
           </Row>
           <Button label="ورود از فایل دستگاه" icon="cloud-download-outline" disabled={!!busy} onPress={startTransfer} />
-          <T size={10.8} color={theme.muted} style={{ marginTop: 10, lineHeight: 19 }}>
+          <T size={10.8} color={theme.muted} style={{ marginTop: 8, lineHeight: 19 }}>
             ورود فقط از JSON، XLSX و CSV انجام می‌شود و اطلاعات به‌صورت ادغامی به داده‌های فعلی افزوده می‌شود؛ سال تحصیلی برای انتخاب مقصد، فیلتر یا تفکیک ورود به‌کار نمی‌رود. یادداشت‌های صوتی جلسه هم همراه فایل انتقال می‌یابند؛ PDF، Word و تصویر از این بخش وارد نمی‌شوند.
           </T>
-          {!!transferMsg && <T size={11} color={theme.primary} style={{ marginTop: 9, lineHeight: 20 }}>{transferMsg}</T>}
+          {!!transferMsg && <T size={11} color={theme.primary} style={{ marginTop: 8, lineHeight: 20 }}>{transferMsg}</T>}
         </Card>
 
         <SectionHeader icon="shield-checkmark-outline" title="حریم خصوصی" subtitle="سیاست حریم خصوصی معلم‌یار" />
@@ -437,16 +437,16 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
         />
 
         <View style={{ alignItems: 'center', marginTop: 24 }}>
-          <Image source={require('../assets/icon-256.png')} style={{ width: 64, height: 64, borderRadius: 14, marginBottom: 10 }} accessibilityLabel="لوگوی معلم‌یار" />
+          <Image source={require('../assets/icon-256.png')} style={{ width: 64, height: 64, borderRadius: 16, marginBottom: 8 }} accessibilityLabel="لوگوی معلم‌یار" />
           <T size={13} weight="700" color={theme.muted}>معلم‌یار</T>
           <T size={12} color={theme.muted}>معلم‌یار • دستیار هوشمند معلمان ایران • نسخه {toFa(APP_VERSION)}</T>
-          <T size={12} weight="700" color={theme.subtext} style={{ marginTop: 6 }}>طراحی و توسعه: مهدی همتی علمدارلو</T>
-          <T size={12} color={theme.muted} style={{ marginTop: 3 }}>© تمامی حقوق محفوظ است</T>
+          <T size={12} weight="700" color={theme.subtext} style={{ marginTop: 8 }}>طراحی و توسعه: مهدی همتی علمدارلو</T>
+          <T size={12} color={theme.muted} style={{ marginTop: 4 }}>© تمامی حقوق محفوظ است</T>
         </View>
       </ScrollView>
 
       <Sheet visible={confirmSample} onClose={() => setConfirmSample(false)} title="پاک کردن داده‌های نمونه">
-        <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 10, backgroundColor: theme.primarySoft, borderRadius: 14, padding: 12, marginBottom: 12 }}>
+        <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 8, backgroundColor: theme.primarySoft, borderRadius: 16, padding: 12, marginBottom: 12 }}>
           <Ionicons name="information-circle-outline" size={18} color={theme.primary} />
           <T size={12} color={theme.subtext} style={{ flex: 1, lineHeight: 20 }}>
             فقط کلاس‌ها، دانش‌آموزان، نمرات، تکالیف، طرح درس‌ها، آزمون‌ها و جلسات نمونه حذف می‌شوند.
@@ -466,7 +466,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
           style={{ marginBottom: 8 }}
         />
         <Button label="بی‌خیال" icon="close-outline" variant="soft" onPress={() => setConfirmSample(false)} />
-        <T size={10.5} color={theme.muted} style={{ textAlign: 'center', marginTop: 10, lineHeight: 18 }}>
+        <T size={10.5} color={theme.muted} style={{ textAlign: 'center', marginTop: 8, lineHeight: 18 }}>
           برای اطمینان، پیش از این کار از «داده‌ها و پشتیبان‌گیری» یک فایل پشتیبان بگیر.
         </T>
       </Sheet>
@@ -476,13 +476,13 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
         <Button label="بله، بازنشانی کن" icon="trash-outline" variant="danger" onPress={() => { resetData(); setConfirmReset(false); }} />
       </Sheet>
       <Sheet visible={calOpen} onClose={() => setCalOpen(false)} title="تنظیم تقویم">
-        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>تقویم پیش‌فرض</T>
+        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>تقویم پیش‌فرض</T>
         <SelectRow
           options={[{ label: 'شمسی (هجری خورشیدی)', value: 'jalali' }, { label: 'میلادی', value: 'gregorian' }]}
           value={data.calendarSettings?.mode || 'jalali'}
           onChange={(v) => update((d) => ({ ...d, calendarSettings: { ...d.calendarSettings, mode: v as 'jalali' | 'gregorian' } }))}
         />
-        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>شروع هفته</T>
+        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>شروع هفته</T>
         <SelectRow
           options={[{ label: 'شنبه', value: 'saturday' }, { label: 'یکشنبه', value: 'sunday' }]}
           value={data.calendarSettings?.weekStart || 'saturday'}
@@ -509,7 +509,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
       <Sheet visible={!!restoreConfirm} onClose={() => setRestoreConfirm(null)} title="تأیید بازیابی اطلاعات">
         <Card style={{ marginBottom: 12, backgroundColor: theme.warning + '14', borderColor: theme.warning + '40' }}>
           <Row gap={8} style={{ alignItems: 'flex-start' }}>
-            <Ionicons name="alert-circle-outline" size={18} color={theme.warning} style={{ marginTop: 2 }} />
+            <Ionicons name="alert-circle-outline" size={18} color={theme.warning} style={{ marginTop: 4 }} />
             <T size={12.5} color={theme.subtext} style={{ flex: 1, lineHeight: 22 }}>
               اطلاعات فعلی با محتوای فایل پشتیبان جایگزین می‌شود. پیش از جایگزینی، یک نسخهٔ خودکار از وضعیت فعلی نگه داشته می‌شود تا در صورت اشتباه بتوانی برگردی.
             </T>
@@ -529,24 +529,24 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
           variant="soft"
           disabled={!!busy}
           onPress={() => void pickTransfer()}
-          style={{ marginBottom: 10 }}
+          style={{ marginBottom: 8 }}
         />
-        {!!transferMsg && <T size={11.5} color={theme.warning} style={{ marginBottom: 10, lineHeight: 20 }}>{transferMsg}</T>}
+        {!!transferMsg && <T size={11.5} color={theme.warning} style={{ marginBottom: 8, lineHeight: 20 }}>{transferMsg}</T>}
         {transferPreview && (
           <>
             <Card style={{ marginBottom: 12, backgroundColor: theme.primarySoft, borderColor: theme.primary + '35' }}>
               <T size={12} weight="800" color={theme.primary} style={{ marginBottom: 4 }}>پیش‌نمایش آماده است</T>
-              {!!transferFileName && <T size={11} color={theme.subtext} style={{ marginBottom: 7 }}>{transferFileName}</T>}
+              {!!transferFileName && <T size={11} color={theme.subtext} style={{ marginBottom: 8 }}>{transferFileName}</T>}
               <T size={12} color={theme.subtext} style={{ lineHeight: 20 }}>
                 {toFa(transferTotal)} رکورد/بخش قابل‌انتقال در {toFa(transferSections.length)} بخش پیدا شد. اطلاعات موجود حذف یا جایگزین نمی‌شود.
               </T>
-              <T size={10.8} color={theme.muted} style={{ marginTop: 5, lineHeight: 18 }}>
+              <T size={10.8} color={theme.muted} style={{ marginTop: 4, lineHeight: 18 }}>
                 سال‌های درج‌شده در فایل برای مقصد، فیلتر یا تفکیک استفاده نمی‌شوند؛ رکوردهای سال‌های مختلف پذیرفته می‌شوند.
               </T>
             </Card>
             <Card style={{ marginBottom: 12 }}>
               {transferSections.map((key, index) => (
-                <View key={key} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: index === transferSections.length - 1 ? 0 : 1, borderBottomColor: theme.border }}>
+                <View key={key} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: index === transferSections.length - 1 ? 0 : 1, borderBottomColor: theme.border }}>
                   <T size={11.5} weight="700" color={theme.subtext}>{sectionMeta(key)?.label || key}</T>
                   <T size={11.5} color={theme.muted}>{toFa(transferCounts[key] || 0)} رکورد</T>
                 </View>
@@ -567,7 +567,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
             <Button label="لغو ورود" icon="close-outline" variant="ghost" disabled={!!busy} onPress={() => setTransferPreview(null)} />
           </>
         )}
-        <T size={10.5} color={theme.muted} style={{ textAlign: 'center', marginTop: 14, lineHeight: 18 }}>
+        <T size={10.5} color={theme.muted} style={{ textAlign: 'center', marginTop: 16, lineHeight: 18 }}>
           PDF، Word و تصویر برای خروجی چاپی/نمایشی هستند و در این بخش فایل ورودی محسوب نمی‌شوند.
         </T>
       </Sheet>
@@ -577,7 +577,7 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
 
 function InfoRow({ theme, icon, label, value, last }: { theme: any; icon: string; label: string; value: string; last?: boolean }) {
   return (
-    <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 11, borderBottomWidth: last ? 0 : 1, borderBottomColor: theme.border }}>
+    <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: last ? 0 : 1, borderBottomColor: theme.border }}>
       <Row gap={10}><Ionicons name={icon as any} size={18} color={theme.muted} /><T size={14} color={theme.subtext}>{label}</T></Row>
       <T size={14} weight="700">{value}</T>
     </View>
@@ -590,8 +590,8 @@ function ToggleRow({ theme, label, value, onChange }: { theme: any; label: strin
   return (
     <Pressable onPress={() => onChange(!value)} style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: theme.border }}>
       <T size={13} weight="600">{label}</T>
-      <View style={{ width: 44, height: 26, borderRadius: 14, backgroundColor: value ? theme.primary : theme.border, padding: 3, alignItems: value ? 'flex-end' : 'flex-start' }}>
-        <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' }} />
+      <View style={{ width: 44, height: 26, borderRadius: 16, backgroundColor: value ? theme.primary : theme.border, padding: 4, alignItems: value ? 'flex-end' : 'flex-start' }}>
+        <View style={{ width: 20, height: 20, borderRadius: 12, backgroundColor: '#fff' }} />
       </View>
     </Pressable>
   );

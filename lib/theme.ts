@@ -1,6 +1,24 @@
-/** مقیاس‌های مشترک طراحی — همهٔ کامپوننت‌ها از همین‌ها استفاده می‌کنند */
-export const R = { xs: 10, sm: 14, md: 18, lg: 22, xl: 28, pill: 999 };
-export const SP = { xs: 4, sm: 8, md: 12, lg: 16, xl: 22, xxl: 30 };
+import { elevation, RADII, SPACE, TYPE, type ElevationLevel } from './design/tokens';
+
+/**
+ * مقیاس‌های مشترک طراحی — همهٔ کامپوننت‌ها از همین‌ها استفاده می‌کنند.
+ * کار ۵۵: این‌ها دیگر عدد دستی نیستند؛ از توکن‌های `lib/design/tokens.ts` می‌آیند:
+ *   • SP روی شبکهٔ ۸ پیکسلی (۴/۸/۱۲/۱۶/۲۴/۳۲) — پیش‌تر ۲۲ و ۳۰ بود (خارج از شبکه)
+ *   • R با ۴ پله + pill — پیش‌تر ۶ مقدار پراکنده بود
+ */
+export const R = { xs: RADII.sm, sm: RADII.sm2, md: RADII.md, lg: RADII.lg, xl: RADII.xl, pill: RADII.pill };
+export const SP = { xs: SPACE.xxs, sm: SPACE.xs, md: SPACE.sm, lg: SPACE.md, xl: SPACE.lg, xxl: SPACE.xl };
+export const FS = TYPE;
+
+/** سایهٔ کارت = سطح ارتفاع ۱ (سایهٔ محیطی نرم) */
+export function cardShadow(theme: Theme, level: ElevationLevel = 1) {
+  return elevation(level, theme.dark, theme.shadow);
+}
+
+/** سایهٔ شیت/اسنک = سطح ۳ */
+export function overlayShadow(theme: Theme) {
+  return elevation(3, theme.dark, theme.shadow);
+}
 
 /** رنگی امن برای متن سفید: حفظ ته‌رنگ برند همراه با کنتراست حداقل WCAG AA */
 export function contrastSafeColor(color: string, minimum = 4.7): string {
@@ -111,12 +129,6 @@ export function isLightColor(value: string, threshold = 0.55): boolean {
   return relativeLuminance(parseColor(value)) > threshold;
 }
 
-/** سایهٔ نرم یکسان برای همهٔ کارت‌ها */
-export function cardShadow(theme: Theme) {
-  return theme.dark
-    ? { shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 }
-    : { shadowColor: theme.shadow, shadowOpacity: 0.055, shadowRadius: 15, shadowOffset: { width: 0, height: 5 }, elevation: 2 };
-}
 
 export type Theme = {
   dark: boolean;
@@ -192,9 +204,9 @@ export const femaleLightTheme: Theme = {
   primaryDeep: '#7A1485',
   primarySoft: '#F7E4F5',
   accent: '#C84FC9',
-  success: '#16A34A',
-  warning: '#D97706',
-  danger: '#E5484D',
+  success: '#15803D',
+  warning: '#B45309',
+  danger: '#C42B31',
   tabBar: '#FFFFFF',
   shadow: '#3A0F3A',
 };
@@ -229,7 +241,7 @@ export const femaleDarkTheme: Theme = {
 export const blueLightTheme: Theme = {
   dark: false, bg: '#F5F8FE', card: '#FFFFFF', cardAlt: '#EAF1FD', text: '#0F1B33', subtext: '#46536E',
   muted: '#8894AC', border: '#E2E9F6', primary: '#2563EB', primaryDeep: '#1D4ED8', primarySoft: '#E5EDFD',
-  accent: '#3B82F6', success: '#16A34A', warning: '#D97706', danger: '#E5484D', tabBar: '#FFFFFF', shadow: '#0F2A5A',
+  accent: '#3B82F6', success: '#15803D', warning: '#B45309', danger: '#C42B31', tabBar: '#FFFFFF', shadow: '#0F2A5A',
 };
 export const blueDarkTheme: Theme = {
   dark: true, bg: '#0B1220', card: '#141E33', cardAlt: '#1B2740', text: '#EEF3FD', subtext: '#B0BED8',
@@ -241,7 +253,7 @@ export const blueDarkTheme: Theme = {
 export const tealLightTheme: Theme = {
   dark: false, bg: '#F4FAFA', card: '#FFFFFF', cardAlt: '#E8F5F6', text: '#10302F', subtext: '#45605F',
   muted: '#8AA3A2', border: '#DCEDEE', primary: '#0E7C86', primaryDeep: '#0B5F67', primarySoft: '#E0F4F5',
-  accent: '#14A8B4', success: '#16A34A', warning: '#D97706', danger: '#E5484D', tabBar: '#FFFFFF', shadow: '#0B3A3D',
+  accent: '#14A8B4', success: '#15803D', warning: '#B45309', danger: '#C42B31', tabBar: '#FFFFFF', shadow: '#0B3A3D',
 };
 export const tealDarkTheme: Theme = {
   dark: true, bg: '#081718', card: '#0F2426', cardAlt: '#152F32', text: '#E9F7F7', subtext: '#A9C6C6',
@@ -253,7 +265,7 @@ export const tealDarkTheme: Theme = {
 export const roseLightTheme: Theme = {
   dark: false, bg: '#FDF5F7', card: '#FFFFFF', cardAlt: '#FAE9EF', text: '#33101C', subtext: '#6E3F4E',
   muted: '#AE8B96', border: '#F5DFE6', primary: '#C2255C', primaryDeep: '#9D1B48', primarySoft: '#FBE4EC',
-  accent: '#E0457B', success: '#16A34A', warning: '#D97706', danger: '#DC2626', tabBar: '#FFFFFF', shadow: '#4A0F1F',
+  accent: '#E0457B', success: '#15803D', warning: '#B45309', danger: '#C42B31', tabBar: '#FFFFFF', shadow: '#4A0F1F',
 };
 export const roseDarkTheme: Theme = {
   dark: true, bg: '#1A0D12', card: '#2A121A', cardAlt: '#361A24', text: '#FCEFF3', subtext: '#D6AEBB',
@@ -265,7 +277,7 @@ export const roseDarkTheme: Theme = {
 export const amberLightTheme: Theme = {
   dark: false, bg: '#FDF9F2', card: '#FFFFFF', cardAlt: '#FAF0E1', text: '#33220C', subtext: '#6B5133',
   muted: '#A89A85', border: '#F3E7D3', primary: '#B45309', primaryDeep: '#92400E', primarySoft: '#FDF0DD',
-  accent: '#D97706', success: '#16A34A', warning: '#B45309', danger: '#E5484D', tabBar: '#FFFFFF', shadow: '#4A2C07',
+  accent: '#D97706', success: '#15803D', warning: '#B45309', danger: '#C42B31', tabBar: '#FFFFFF', shadow: '#4A2C07',
 };
 export const amberDarkTheme: Theme = {
   dark: true, bg: '#17110A', card: '#241A0F', cardAlt: '#302214', text: '#FBF1E4', subtext: '#D4BB99',
@@ -281,7 +293,7 @@ export const FONT = undefined; // system default; Persian renders fine
 export const orangeLightTheme: Theme = {
   dark: false, bg: '#FDF7F0', card: '#FFFFFF', cardAlt: '#F8EDE0', text: '#33220C', subtext: '#6B5133', muted: '#8A7458',
   border: '#F0E3D0', primary: '#D97A29', primaryDeep: '#A85A18', primarySoft: '#FAEADB', accent: '#E89A4F',
-  success: '#16A34A', warning: '#D97706', danger: '#E5484D', tabBar: '#FFFFFF', shadow: '#3A2A12',
+  success: '#15803D', warning: '#B45309', danger: '#C42B31', tabBar: '#FFFFFF', shadow: '#3A2A12',
 };
 export const orangeDarkTheme: Theme = {
   dark: true, bg: '#17110A', card: '#241A0F', cardAlt: '#302214', text: '#FBF1E4', subtext: '#D4BB99', muted: '#A98F6E',
@@ -293,7 +305,7 @@ export const orangeDarkTheme: Theme = {
 export const slateTealLightTheme: Theme = {
   dark: false, bg: '#F2F7F9', card: '#FFFFFF', cardAlt: '#E7F1F3', text: '#122A30', subtext: '#41606A', muted: '#62808B',
   border: '#DFEBEE', primary: '#3E9C96', primaryDeep: '#2A7370', primarySoft: '#DFF0EE', accent: '#6FBDB6',
-  success: '#16A34A', warning: '#D97706', danger: '#E5484D', tabBar: '#FFFFFF', shadow: '#123A40',
+  success: '#15803D', warning: '#B45309', danger: '#C42B31', tabBar: '#FFFFFF', shadow: '#123A40',
 };
 export const slateTealDarkTheme: Theme = {
   dark: true, bg: '#0B171B', card: '#132429', cardAlt: '#1A3138', text: '#EAF6F8', subtext: '#A8C6CC', muted: '#7FA0A8',
@@ -305,7 +317,7 @@ export const slateTealDarkTheme: Theme = {
 export const greenLightTheme: Theme = {
   dark: false, bg: '#F3F8F2', card: '#FFFFFF', cardAlt: '#E9F3E8', text: '#1B2E1A', subtext: '#4A6647', muted: '#6C8768',
   border: '#DFEDDC', primary: '#2F7D4F', primaryDeep: '#1F5C38', primarySoft: '#DFF0E2', accent: '#5AA375',
-  success: '#16A34A', warning: '#D97706', danger: '#E5484D', tabBar: '#FFFFFF', shadow: '#1C3A22',
+  success: '#15803D', warning: '#B45309', danger: '#C42B31', tabBar: '#FFFFFF', shadow: '#1C3A22',
 };
 export const greenDarkTheme: Theme = {
   dark: true, bg: '#0C160D', card: '#152417', cardAlt: '#1D3220', text: '#EFF7EE', subtext: '#B2CBB0', muted: '#88A685',
@@ -317,7 +329,7 @@ export const greenDarkTheme: Theme = {
 export const plumLightTheme: Theme = {
   dark: false, bg: '#F9F4F8', card: '#FFFFFF', cardAlt: '#F4E9F1', text: '#33182B', subtext: '#6E4560', muted: '#8E6680',
   border: '#EEDFEA', primary: '#92557F', primaryDeep: '#6E3A5F', primarySoft: '#F2E2EE', accent: '#B57BA3',
-  success: '#16A34A', warning: '#D97706', danger: '#E5484D', tabBar: '#FFFFFF', shadow: '#3A1E30',
+  success: '#15803D', warning: '#B45309', danger: '#C42B31', tabBar: '#FFFFFF', shadow: '#3A1E30',
 };
 export const plumDarkTheme: Theme = {
   dark: true, bg: '#170D15', card: '#251622', cardAlt: '#321F2E', text: '#F9EDF5', subtext: '#D2B2C7', muted: '#A67E99',

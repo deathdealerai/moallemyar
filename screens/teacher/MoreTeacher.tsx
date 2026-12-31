@@ -65,17 +65,17 @@ export function MoreTeacher({ navigate }: { navigate: (n: string, p?: any) => vo
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="بیشتر" subtitle={data.profile?.teacherName || 'معلم‌یار'} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <SectionHeader icon="apps-outline" title="همهٔ بخش‌های معلم‌یار" subtitle="کتابخانه، ارتباط با والدین، برنامه‌ریز، پرونده، گزارش‌ها و تنظیمات" />
-        <View ref={tList as any} collapsable={false} style={{ gap: 14 }}>
+        <View ref={tList as any} collapsable={false} style={{ gap: 16 }}>
           {GROUPS.map((group) => {
             const tone = group.tone === 'primary' ? theme.primary : group.tone === 'accent' ? theme.accent : theme.subtext;
             return (
               <View key={group.title}>
-                <T size={11.5} weight="700" color={theme.muted} style={{ marginBottom: 6, marginHorizontal: 4 }}>{group.title}</T>
+                <T size={11.5} weight="700" color={theme.muted} style={{ marginBottom: 8, marginHorizontal: 4 }}>{group.title}</T>
                 <View
                   style={[
-                    { backgroundColor: theme.card, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border, overflow: 'hidden' },
+                    { backgroundColor: theme.card, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border, overflow: 'hidden' },
                     cardShadow(theme),
                   ]}
                 >
@@ -91,18 +91,18 @@ export function MoreTeacher({ navigate }: { navigate: (n: string, p?: any) => vo
                         gap: 12,
                         minHeight: 62,
                         paddingHorizontal: 12,
-                        paddingVertical: 10,
+                        paddingVertical: 8,
                         backgroundColor: pressed ? theme.cardAlt : 'transparent',
                         borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
                         borderTopColor: theme.border,
                       })}
                     >
-                      <View style={{ width: 38, height: 38, borderRadius: 14, backgroundColor: tone + '16', alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 38, height: 38, borderRadius: 16, backgroundColor: tone + '16', alignItems: 'center', justifyContent: 'center' }}>
                         <Ionicons name={it.icon as any} size={19} color={tone} />
                       </View>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <T size={14.5} weight="700" numberOfLines={1}>{it.title}</T>
-                        <T size={11.5} color={theme.muted} numberOfLines={2} style={{ marginTop: 2, lineHeight: 18 }}>{it.subtitle}</T>
+                        <T size={11.5} color={theme.muted} numberOfLines={2} style={{ marginTop: 4, lineHeight: 18 }}>{it.subtitle}</T>
                       </View>
                       <Ionicons name="chevron-back" size={16} color={theme.muted} />
                     </Pressable>
@@ -115,7 +115,7 @@ export function MoreTeacher({ navigate }: { navigate: (n: string, p?: any) => vo
         <View style={{ alignItems: 'center', marginTop: 20 }}>
           <T size={12} color={theme.muted}>معلم‌یار — دستیار هوشمند معلمان ایران • نسخهٔ {toFa(APP_VERSION)}</T>
           <T size={12} weight="700" color={theme.subtext} style={{ marginTop: 4 }}>{APP_DESIGNER_LINE}</T>
-          <T size={11.5} color={theme.muted} style={{ marginTop: 3 }}>© تمامی حقوق محفوظ است</T>
+          <T size={11.5} color={theme.muted} style={{ marginTop: 4 }}>© تمامی حقوق محفوظ است</T>
         </View>
       </ScrollView>
     </View>

@@ -137,7 +137,7 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
               pointerEvents="none"
               style={{
                 position: 'absolute', left: ring.x, top: ring.y, width: ring.width, height: ring.height,
-                borderRadius: 18, borderWidth: 2.5, borderColor: theme.accent,
+                borderRadius: 20, borderWidth: 2.5, borderColor: theme.accent,
                 shadowColor: theme.accent, shadowOpacity: 0.75, shadowRadius: 16, shadowOffset: { width: 0, height: 0 },
               }}
             />
@@ -151,8 +151,8 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
           <View
             style={{
               backgroundColor: theme.dark ? '#221D38' : '#FFFFFF',
-              borderRadius: 22,
-              padding: 18,
+              borderRadius: 24,
+              padding: 16,
               borderWidth: 1,
               borderColor: theme.border,
               shadowColor: '#000',
@@ -162,41 +162,41 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
               elevation: 20,
             }}
           >
-            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-              <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <View style={{ width: 42, height: 42, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={step.icon as any} size={22} color={theme.primary} />
               </View>
               <View style={{ flex: 1 }}>
                 <T size={15} weight="800" numberOfLines={2}>{step.title}</T>
-                <T size={10.5} color={theme.muted} style={{ marginTop: 2 }}>{label ? `${label} · ` : ''}گام {toFa(i + 1)} از {toFa(STEPS.length)}</T>
+                <T size={10.5} color={theme.muted} style={{ marginTop: 4 }}>{label ? `${label} · ` : ''}گام {toFa(i + 1)} از {toFa(STEPS.length)}</T>
               </View>
-              <Pressable onPress={() => finish({ permanent: false, finished: false })} hitSlop={10} accessibilityRole="button" accessibilityLabel="بستن پنجرهٔ آموزش" style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={() => finish({ permanent: false, finished: false })} hitSlop={10} accessibilityRole="button" accessibilityLabel="بستن پنجرهٔ آموزش" style={{ width: 30, height: 30, borderRadius: 12, backgroundColor: theme.cardAlt, alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="close" size={17} color={theme.subtext} />
               </Pressable>
             </View>
 
             {/* نوار پیشرفت */}
-            <View style={{ height: 4, borderRadius: 3, backgroundColor: theme.cardAlt, overflow: 'hidden', marginBottom: 12, flexDirection: 'row-reverse' }}>
+            <View style={{ height: 4, borderRadius: 4, backgroundColor: theme.cardAlt, overflow: 'hidden', marginBottom: 12, flexDirection: 'row-reverse' }}>
               <View style={{ width: `${((i + 1) / STEPS.length) * 100}%`, height: 4, backgroundColor: theme.accent }} />
             </View>
 
             <ScrollView style={{ maxHeight: 150 }} showsVerticalScrollIndicator={false}>
               <T size={12.5} color={theme.subtext} style={{ lineHeight: 22 }}>{step.body}</T>
               {step.hint ? (
-                <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 6, marginTop: 9 }}>
-                  <Ionicons name="bulb-outline" size={13} color={theme.warning} style={{ marginTop: 3 }} />
+                <View style={{ flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 8, marginTop: 8 }}>
+                  <Ionicons name="bulb-outline" size={13} color={theme.warning} style={{ marginTop: 4 }} />
                   <T size={11} color={theme.muted} style={{ flex: 1, lineHeight: 19 }}>{step.hint}</T>
                 </View>
               ) : null}
             </ScrollView>
 
             {/* دکمه‌ها */}
-            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 14 }}>
+            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 16 }}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={isLast ? 'پایان آموزش' : 'گام بعدی'}
                 onPress={() => { if (isLast) finish({ permanent: false, finished: true }); else go(1); }}
-                style={({ pressed }) => ({ flex: 1, backgroundColor: pressed ? theme.primaryDeep : theme.primary, borderRadius: 14, paddingVertical: 11, alignItems: 'center', justifyContent: 'center', flexDirection: 'row-reverse', gap: 6 })}
+                style={({ pressed }) => ({ flex: 1, backgroundColor: pressed ? theme.primaryDeep : theme.primary, borderRadius: 16, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', flexDirection: 'row-reverse', gap: 8 })}
               >
                 <T size={13} weight="800" color="#fff">{isLast ? 'پایان آموزش' : 'بعدی'}</T>
                 <Ionicons name={isLast ? 'checkmark' : 'chevron-back'} size={15} color="#fff" />
@@ -206,14 +206,14 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
                 accessibilityLabel="گام قبلی"
                 disabled={isFirst}
                 onPress={() => go(-1)}
-                style={({ pressed }) => ({ paddingHorizontal: 14, paddingVertical: 11, borderRadius: 14, backgroundColor: isFirst ? theme.cardAlt : (pressed ? theme.border : theme.cardAlt), opacity: isFirst ? 0.45 : 1, flexDirection: 'row-reverse', alignItems: 'center', gap: 5 })}
+                style={({ pressed }) => ({ paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, backgroundColor: isFirst ? theme.cardAlt : (pressed ? theme.border : theme.cardAlt), opacity: isFirst ? 0.45 : 1, flexDirection: 'row-reverse', alignItems: 'center', gap: 4 })}
               >
                 <Ionicons name="chevron-forward" size={14} color={theme.subtext} />
                 <T size={12.5} weight="700" color={theme.subtext}>قبلی</T>
               </Pressable>
             </View>
 
-            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
               <Pressable accessibilityRole="button" accessibilityLabel="بستن آموزش" onPress={() => finish({ permanent: false, finished: false })} hitSlop={6}>
                 <T size={11.5} weight="700" color={theme.subtext}>بستن آموزش</T>
               </Pressable>
@@ -234,7 +234,7 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
                   onPress={() => setI(idx)}
                   style={{ minWidth: 24, minHeight: 24, alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <View style={{ width: idx === i ? 16 : 5, height: 5, borderRadius: 3, backgroundColor: idx === i ? theme.primary : theme.border }} />
+                  <View style={{ width: idx === i ? 16 : 5, height: 5, borderRadius: 4, backgroundColor: idx === i ? theme.primary : theme.border }} />
                 </Pressable>
               ))}
             </View>

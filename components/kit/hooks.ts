@@ -5,6 +5,7 @@
  */
 import { useWindowDimensions } from 'react-native';
 import { useThemeValue, useFontScaleValue } from '../../lib/store/provider';
+import { BREAKPOINTS, GRID, breakpointOf, gridMetrics } from '../../lib/design/tokens';
 
 /**
  * تم فعال برنامه.
@@ -18,18 +19,30 @@ export function useFontScale() { return useFontScaleValue(); }
 
 // Responsive helper
 
+/**
+ * چیدمان واکنش‌گرا — از توکن‌های شبکهٔ ۱۲ستونی می‌آید (lib/design/tokens.ts).
+ * نقاط شکست: موبایل ۰ · تبلت ۶۰۰ · دسکتاپ ۱۰۲۴ · عریض ۱۴۴۰
+ * تعداد ستون‌های کارت = ۱۲ تقسیم بر پهنای هر کارت (۴/۶/۱۲)
+ */
 export function useLayout() {
   const { width, height } = useWindowDimensions();
-  const isTablet = width >= 700;
-  const isWide = width >= 1000;
-  const isDesktop = width >= 1100;
-  const contentWidth = Math.min(width, 820);
+  const bp = breakpointOf(width);
+  const g = gridMetrics(width, bp);
+  const isTablet = width >= BREAKPOINTS.tablet;
+  const isWide = width >= BREAKPOINTS.desktop;
+  const isDesktop = width >= BREAKPOINTS.desktop;
+  const contentWidth = g.contentWidth;
   // ستون محتوا وسط صفحه؛ دکمهٔ شناور و نوار پایین هم با همان ستون هم‌تراز می‌مانند
-  const gutter = isTablet ? 24 : 16;
+  const gutter = GRID.gutter[bp];
   const fabLeft = Math.max(20, (width - contentWidth) / 2 + 6);
   const barWidth = Math.min(width - 24, 620);
   const modalWidth = Math.min(width, 680);
-  return { width, height, isTablet, isWide, isDesktop, contentWidth, gutter, fabLeft, barWidth, modalWidth, cols: isWide ? 3 : isTablet ? 2 : 1 };
+  /** ۱۲ / پهنای هر کارت: موبایل ۱۲، تبلت ۶، دسکتاپ ۴ */
+  const span = bp === 'mobile' ? GRID.columns : isWide ? 4 : 6;
+  return {
+    width, height, bp, isTablet, isWide, isDesktop, contentWidth, gutter, fabLeft, barWidth, modalWidth,
+    cols: GRID.columns / span, span,
+  };
 }
 
 /* ---------------------------------------------------------------------------

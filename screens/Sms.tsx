@@ -84,21 +84,21 @@ export function Sms({ onBack }: { onBack: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="پیامک" subtitle="ارسال گروهی به اولیا" onBack={onBack} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <SearchField value={q} onChangeText={setQ} placeholder="جستجوی عنوان یا متن قالب" />
         {shownSms.length === 0 ? <EmptyState icon="chatbubbles-outline" title={q ? 'نتیجه‌ای پیدا نشد' : 'قالبی ثبت نشده'} subtitle={q ? 'عبارت دیگری را امتحان کنید' : 'با دکمه + قالب پیامک بساز'} /> : (
           <>
           <SectionHeader icon="chatbubbles-outline" title="قالب‌های پیامک" subtitle={`${toFa(shownSms.length)} قالب`} />
           <HoldToDeleteHint label="برای حذف قالب، ۳ ثانیه روی کارت آن نگه دارید" />
           {shownSms.map((s) => (
-          <Card key={s.id} style={{ marginBottom: 10, paddingVertical: 13 }}
+          <Card key={s.id} style={{ marginBottom: 8, paddingVertical: 12 }}
             onLongPress={() => smsDelete.ask(s)} delayLongPress={LONG_PRESS_MS}
             accessibilityLabel={`قالب ${s.title}`} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
             <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
               <Row gap={10} style={{ flex: 1 }}><Ionicons name="mail-outline" size={20} color={theme.primary} /><T weight="700" style={{ flex: 1 }}>{s.title}</T></Row>
               <Row gap={12}>
-                <Pressable accessibilityLabel={`ویرایش قالب ${s.title}`} onPress={() => { setForm(s); setOpen(true); }} hitSlop={6} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="create-outline" size={19} color={theme.accent} /></Pressable>
-                <Pressable accessibilityLabel={`حذف قالب ${s.title}`} onPress={() => smsDelete.ask(s)} hitSlop={6} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
+                <Pressable accessibilityLabel={`ویرایش قالب ${s.title}`} onPress={() => { setForm(s); setOpen(true); }} hitSlop={6} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="create-outline" size={19} color={theme.accent} /></Pressable>
+                <Pressable accessibilityLabel={`حذف قالب ${s.title}`} onPress={() => smsDelete.ask(s)} hitSlop={6} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
               </Row>
             </Row>
             <T size={13} color={theme.subtext} style={{ marginBottom: 12, lineHeight: 22 }}>{s.body}</T>
@@ -125,14 +125,14 @@ export function Sms({ onBack }: { onBack: () => void }) {
       </Sheet>
 
       <Sheet visible={!!send} onClose={() => setSend(null)} title="انتخاب گیرندگان">
-        <Card style={{ marginBottom: 14, backgroundColor: theme.cardAlt }}><T size={13} color={theme.subtext} style={{ lineHeight: 22 }}>{send?.body}</T></Card>
+        <Card style={{ marginBottom: 16, backgroundColor: theme.cardAlt }}><T size={13} color={theme.subtext} style={{ lineHeight: 22 }}>{send?.body}</T></Card>
 
-        <T size={13} weight="700" color={theme.subtext} style={{ marginBottom: 6 }}>انتخاب کلاس</T>
+        <T size={13} weight="700" color={theme.subtext} style={{ marginBottom: 8 }}>انتخاب کلاس</T>
         <SelectRow options={data.classes.map((c) => ({ label: c.name, value: c.id }))} value={classId} onChange={(v) => setClassId(v)} />
 
         {cls && (
-          <Pressable onPress={toggleAll} style={{ marginBottom: 10 }}>
-            <Row gap={10} style={{ backgroundColor: allSelected ? theme.primary : theme.primarySoft, borderRadius: 10, padding: 12 }}>
+          <Pressable onPress={toggleAll} style={{ marginBottom: 8 }}>
+            <Row gap={10} style={{ backgroundColor: allSelected ? theme.primary : theme.primarySoft, borderRadius: 12, padding: 12 }}>
               <Ionicons name={allSelected ? 'checkbox' : 'square-outline'} size={22} color={allSelected ? inkOn(theme.primary, theme) : theme.primary} />
               <T weight="700" color={allSelected ? inkOn(theme.primary, theme) : theme.primary} style={{ flex: 1 }}>انتخاب کل کلاس {cls.name}</T>
               <T size={12} color={allSelected ? 'rgba(255,255,255,0.85)' : theme.muted}>{toFa(cls.students.length)} نفر</T>
@@ -156,8 +156,8 @@ export function Sms({ onBack }: { onBack: () => void }) {
           );
         })}
 
-        <View style={{ marginTop: 6 }}>
-          <T size={12} color={theme.muted} style={{ marginBottom: 10 }}>{toFa(chosen.length)} نفر انتخاب شده‌اند ({toFa(withPhone)} شماره معتبر).</T>
+        <View style={{ marginTop: 8 }}>
+          <T size={12} color={theme.muted} style={{ marginBottom: 8 }}>{toFa(chosen.length)} نفر انتخاب شده‌اند ({toFa(withPhone)} شماره معتبر).</T>
           <Button label={`ارسال به ${toFa(withPhone)} گیرنده`} icon="send" onPress={doSend} />
         </View>
       </Sheet>

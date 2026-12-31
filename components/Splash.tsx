@@ -21,8 +21,8 @@ export function Splash({ fading }: { fading: boolean }) {
   return (
     <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: op }} pointerEvents={fading ? 'none' : 'auto'}>
       <LinearGradient colors={['#4F7B7E', '#3A5E61']} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ position: 'absolute', top: '12%', left: '-15%', width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(255,255,255,0.08)' }} />
-        <View style={{ position: 'absolute', bottom: '8%', right: '-18%', width: 300, height: 300, borderRadius: 150, backgroundColor: 'rgba(255,255,255,0.06)' }} />
+        <View style={{ position: 'absolute', top: '12%', left: '-15%', width: 260, height: 260, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+        <View style={{ position: 'absolute', bottom: '8%', right: '-18%', width: 300, height: 300, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.06)' }} />
 
         <Animated.View
           style={{
@@ -33,12 +33,12 @@ export function Splash({ fading }: { fading: boolean }) {
         >
           <Image source={require('../assets/logo-transparent.png')} style={{ width: 300, height: 199 }} resizeMode="contain" />
           <View style={{ height: 6 }} />
-          <Animated.Text style={{ color: '#fff', fontSize: 30, fontWeight: '800', letterSpacing: 1 }}>معلم‌یار</Animated.Text>
+          <Animated.Text style={{ color: '#fff', fontSize: 28, fontWeight: '800', letterSpacing: 1 }}>معلم‌یار</Animated.Text>
           <View style={{ height: 8 }} />
-          <Animated.Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 13 }}>دستیار هوشمند معلمان ایران</Animated.Text>
+          <Animated.Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 14 }}>دستیار هوشمند معلمان ایران</Animated.Text>
           <View style={{ height: 14 }} />
           <Animated.Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12 }}>طراحی و توسعه: مهدی همتی علمدارلو</Animated.Text>
-          <Animated.Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 3 }}>© تمامی حقوق محفوظ است</Animated.Text>
+          <Animated.Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 12, marginTop: 4 }}>© تمامی حقوق محفوظ است</Animated.Text>
         </Animated.View>
       </LinearGradient>
     </Animated.View>

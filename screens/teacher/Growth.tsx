@@ -60,7 +60,7 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header onBack={onBack} title="رشد حرفه‌ای" subtitle="پرونده حرفه‌ای، ضمن‌خدمت، رتبه‌بندی و منابع" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <Card style={{ paddingVertical: 16 }}>
           <Row gap={14}>
             <View style={{ width: 58, height: 58, borderRadius: 28, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -74,11 +74,11 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
               </T>
             </View>
           </Row>
-          <View style={{ height: 10, borderRadius: 5, backgroundColor: theme.cardAlt, marginTop: 14, overflow: 'hidden' }}>
-            <View style={{ height: '100%', width: `${readiness}%`, backgroundColor: theme.primary, borderRadius: 5 }} />
+          <View style={{ height: 10, borderRadius: 4, backgroundColor: theme.cardAlt, marginTop: 16, overflow: 'hidden' }}>
+            <View style={{ height: '100%', width: `${readiness}%`, backgroundColor: theme.primary, borderRadius: 4 }} />
           </View>
           {missing.length > 0 && (
-            <T size={12} color={theme.warning} weight="700" style={{ marginTop: 10, lineHeight: 19 }}>
+            <T size={12} color={theme.warning} weight="700" style={{ marginTop: 8, lineHeight: 19 }}>
               موارد ناقص پیشنهادی برای تکمیل: {missing.join('، ')}
             </T>
           )}
@@ -88,11 +88,11 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
         </Card>
 
         <SectionHeader icon="folder-outline" title="دسته‌های پرونده" subtitle={`${toFa(items.length)} مستند ثبت‌شده`} />
-        <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10 }}>
+        <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
           {PORTFOLIO_CATEGORIES.map((c) => (
             <Pressable key={c} accessibilityRole="button" accessibilityLabel={c}
               onPress={() => setFilter(filter === c ? 'همه' : c)}
-              style={({ pressed }) => ({ width: '48%', backgroundColor: pressed || filter === c ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: filter === c ? theme.primary : theme.border, borderRadius: 14, padding: 12 })}>
+              style={({ pressed }) => ({ width: '48%', backgroundColor: pressed || filter === c ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: filter === c ? theme.primary : theme.border, borderRadius: 16, padding: 12 })}>
               <Row gap={8} style={{ justifyContent: 'space-between' }}>
                 <Row gap={8}><Ionicons name={CAT_ICON[c] as any} size={19} color={theme.primary} /><T size={12.5} weight="700" numberOfLines={1}>{c}</T></Row>
                 <Pill label={toFa(counts[c])} color={counts[c] ? theme.success : theme.warning} bg={(counts[c] ? theme.success : theme.warning) + '1A'} />
@@ -101,7 +101,7 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
           ))}
         </View>
         {filter !== 'همه' && (
-          <Pressable onPress={() => setFilter('همه')} style={{ marginTop: 10, alignSelf: 'flex-start' }}>
+          <Pressable onPress={() => setFilter('همه')} style={{ marginTop: 8, alignSelf: 'flex-start' }}>
             <T size={12} weight="700" color={theme.primary}>نمایش همهٔ دسته‌ها ✕</T>
           </Pressable>
         )}
@@ -110,26 +110,26 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
         {visible.length === 0 ? (
           <EmptyState icon="folder-open-outline" title="مستندی در این دسته نیست" subtitle="با دکمهٔ + عنوان، تاریخ و نام فایل مستند را ثبت کن" />
         ) : [...visible].sort((a, b) => (b.dateKey || '').localeCompare(a.dateKey || '')).map((i) => (
-          <Card key={i.id} style={{ marginBottom: 10, paddingVertical: 12 }} onPress={() => { setForm({ ...i }); setOpen(true); }}>
+          <Card key={i.id} style={{ marginBottom: 8, paddingVertical: 12 }} onPress={() => { setForm({ ...i }); setOpen(true); }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Row gap={12} style={{ flex: 1 }}>
-                <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 40, height: 40, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name={CAT_ICON[i.category] as any} size={20} color={theme.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <T weight="700" numberOfLines={1}>{i.title}</T>
-                  <T size={12} color={theme.muted} style={{ marginTop: 2 }}>
+                  <T size={12} color={theme.muted} style={{ marginTop: 4 }}>
                     {i.category}{i.dateKey ? ` • ${shortDateLabel(i.dateKey)}` : ''}{i.fileName ? ` • 📎 ${i.fileName}` : ''}
                   </T>
-                  {!!i.note && <T size={12} color={theme.subtext} numberOfLines={2} style={{ marginTop: 3 }}>{i.note}</T>}
+                  {!!i.note && <T size={12} color={theme.subtext} numberOfLines={2} style={{ marginTop: 4 }}>{i.note}</T>}
                 </View>
               </Row>
-              <Pressable onPress={() => remove(i.id)} hitSlop={10} accessibilityLabel="حذف مستند" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
+              <Pressable onPress={() => remove(i.id)} hitSlop={10} accessibilityLabel="حذف مستند" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} /></Pressable>
             </Row>
           </Card>
         ))}
 
-        <Card style={{ marginTop: 10, paddingVertical: 13 }}>
+        <Card style={{ marginTop: 8, paddingVertical: 12 }}>
           <Row gap={12}>
             <Ionicons name="sparkles-outline" size={24} color={theme.primary} />
             <T size={12.5} color={theme.subtext} style={{ flex: 1, lineHeight: 20 }}>
@@ -140,7 +140,7 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
             label="اشتراک خلاصهٔ تجربهٔ حرفه‌ای"
             icon="share-social-outline"
             variant="soft"
-            style={{ marginTop: 10 }}
+            style={{ marginTop: 8 }}
             onPress={() => void shareText(
               'خلاصهٔ تجربهٔ حرفه‌ای معلم',
               [
@@ -158,14 +158,14 @@ export function Growth({ onBack }: { onBack?: () => void } = {}) {
 
       <FAB onPress={() => { setForm({ id: '', category: (PORTFOLIO_CATEGORIES.includes(filter as PortfolioCategory) ? filter : 'مستندات عملکرد') as PortfolioCategory, title: '', dateKey: todayKeyJ(), note: '', fileName: '' }); setOpen(true); }} />
       <Sheet visible={open} onClose={() => setOpen(false)} title={form.id ? 'ویرایش مستند' : 'ثبت مستند حرفه‌ای'}>
-        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>دسته</T>
+        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>دسته</T>
         <SelectRow options={PORTFOLIO_CATEGORIES.map((c) => ({ label: c, value: c }))} value={form.category} onChange={(v) => setForm({ ...form, category: v as PortfolioCategory })} />
         <Field label="عنوان مستند" value={form.title} onChangeText={(t) => setForm({ ...form, title: t })} placeholder="مثلاً گواهی دوره ضمن‌خدمت روش تدریس نوین" />
         <Field label="تاریخ (مثلاً 1405-09-19)" value={form.dateKey || ''} onChangeText={(t) => setForm({ ...form, dateKey: t })} placeholder={todayKeyJ()} />
         <Field label="نام فایل پیوست (اختیاری)" value={form.fileName || ''} onChangeText={(t) => setForm({ ...form, fileName: t })} placeholder="certificate.pdf" />
         <Field label="توضیح کوتاه" value={form.note || ''} onChangeText={(t) => setForm({ ...form, note: t })} multiline placeholder="این مستند برای چه بخشی از پرونده استفاده می‌شود؟" />
         <Button label="ذخیره در پرونده" icon="save-outline" onPress={save} />
-        {!!form.id && <View style={{ marginTop: 10 }}><Button label="حذف مستند" icon="trash-outline" variant="danger" onPress={() => { remove(form.id); setOpen(false); }} /></View>}
+        {!!form.id && <View style={{ marginTop: 8 }}><Button label="حذف مستند" icon="trash-outline" variant="danger" onPress={() => { remove(form.id); setOpen(false); }} /></View>}
       </Sheet>
     </View>
   );

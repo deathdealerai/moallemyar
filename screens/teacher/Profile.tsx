@@ -69,8 +69,8 @@ export function Profile({ onBack }: { onBack: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header onBack={onBack} title="پروفایل معلم" subtitle="اطلاعات شخصی و حرفه‌ای حساب شما" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 110, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
-        <Card style={{ paddingVertical: 13 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 110, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+        <Card style={{ paddingVertical: 12 }}>
           <Row gap={12}>
             <Ionicons name="information-circle-outline" size={24} color={theme.primary} />
             <T size={12.5} color={theme.subtext} style={{ flex: 1, lineHeight: 20 }}>
@@ -89,7 +89,7 @@ export function Profile({ onBack }: { onBack: () => void }) {
           </Row>
           <Field label="مدرسه یا مدارس محل فعالیت (با ویرگول جدا کن)" value={schools} onChangeText={setSchools} placeholder="مثلاً مدرسه شهید رجایی، مدرسه شاهد" />
           <Field label="مقطع تحصیلی" value={level} onChangeText={setLevel} placeholder="مثلاً دوره اول متوسطه" />
-          <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6, textAlign: 'right' }}>سال تحصیلی</T>
+          <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8, textAlign: 'right' }}>سال تحصیلی</T>
           <Dropdown options={yearOptions.map((y) => ({ label: toFa(y), value: y }))} value={data.academicYear} onChange={setYear} placeholder="انتخاب سال تحصیلی" />
         </Card>
 
@@ -100,7 +100,7 @@ export function Profile({ onBack }: { onBack: () => void }) {
               const on = gradeSet.has(g);
               return (
                 <Pressable key={g} onPress={() => toggle(gradeSet, g, setGradeSet)} accessibilityRole="button" accessibilityLabel={`پایهٔ ${g}`}
-                  style={{ backgroundColor: on ? theme.primary : theme.cardAlt, borderRadius: 999, minHeight: 40, justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 8 }}>
+                  style={{ backgroundColor: on ? theme.primary : theme.cardAlt, borderRadius: 999, minHeight: 40, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8 }}>
                   <T size={12} weight="700" color={on ? (theme.dark ? theme.bg : '#fff') : theme.subtext}>{g}{on ? ' ✓' : ''}</T>
                 </Pressable>
               );
@@ -115,7 +115,7 @@ export function Profile({ onBack }: { onBack: () => void }) {
               const on = subjectSet.has(s);
               return (
                 <Pressable key={s} onPress={() => toggle(subjectSet, s, setSubjectSet)} accessibilityRole="button" accessibilityLabel={`درس ${s}`}
-                  style={{ backgroundColor: on ? theme.primary : theme.cardAlt, borderRadius: 999, minHeight: 40, justifyContent: 'center', paddingHorizontal: 13, paddingVertical: 8 }}>
+                  style={{ backgroundColor: on ? theme.primary : theme.cardAlt, borderRadius: 999, minHeight: 40, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8 }}>
                   <T size={12} weight="700" color={on ? (theme.dark ? theme.bg : '#fff') : theme.subtext}>{s}{on ? ' ✓' : ''}</T>
                 </Pressable>
               );
@@ -123,8 +123,8 @@ export function Profile({ onBack }: { onBack: () => void }) {
           </View>
         </Card>
 
-        {!!msg && <FlashNote msg={msg} style={{ marginTop: 14 }} />}
-        <View style={{ marginTop: 14 }}>
+        {!!msg && <FlashNote msg={msg} style={{ marginTop: 16 }} />}
+        <View style={{ marginTop: 16 }}>
           <Button label="ذخیرهٔ اطلاعات پروفایل" icon="save-outline" onPress={save} />
         </View>
       </ScrollView>

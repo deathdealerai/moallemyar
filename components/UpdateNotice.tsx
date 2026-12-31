@@ -76,26 +76,26 @@ export function UpdateNotice() {
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={later}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 22 }} onPress={later}>
-        <Pressable style={{ backgroundColor: theme.bg, borderRadius: 22, padding: 20, width: '100%', maxWidth: 420, alignSelf: 'center' }} onPress={() => {}}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 24 }} onPress={later}>
+        <Pressable style={{ backgroundColor: theme.bg, borderRadius: 24, padding: 20, width: '100%', maxWidth: 420, alignSelf: 'center' }} onPress={() => {}}>
           <View style={{ alignItems: 'center', marginBottom: 12 }}>
-            <View style={{ width: 62, height: 62, borderRadius: 28, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
+            <View style={{ width: 62, height: 62, borderRadius: 28, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
               <Ionicons name="cloud-download-outline" size={30} color={theme.primary} />
             </View>
             <T size={17} weight="800" center>به‌روزرسانی در دسترس است</T>
-            <T size={12.5} color={theme.muted} center style={{ marginTop: 6, lineHeight: 20 }}>
+            <T size={12.5} color={theme.muted} center style={{ marginTop: 8, lineHeight: 20 }}>
               نسخهٔ {toFa(info.version)} منتشر شده است. نسخهٔ فعلی شما {toFa(APP_VERSION)} است.
             </T>
           </View>
 
           {info.notes ? (
-            <View style={{ backgroundColor: theme.cardAlt, borderRadius: 14, padding: 12, marginBottom: 14 }}>
+            <View style={{ backgroundColor: theme.cardAlt, borderRadius: 16, padding: 12, marginBottom: 16 }}>
               <T size={12} color={theme.subtext} style={{ lineHeight: 21 }}>{info.notes}</T>
             </View>
           ) : null}
 
           <Button label="دریافت نسخهٔ جدید" icon="download-outline" onPress={update} />
-          <Pressable onPress={later} accessibilityRole="button" accessibilityLabel="بعداً" style={{ marginTop: 10, paddingVertical: 10, alignItems: 'center' }}>
+          <Pressable onPress={later} accessibilityRole="button" accessibilityLabel="بعداً" style={{ marginTop: 8, paddingVertical: 8, alignItems: 'center' }}>
             <T size={13} weight="700" color={theme.muted}>بعداً</T>
           </Pressable>
         </Pressable>

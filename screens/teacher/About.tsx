@@ -28,46 +28,46 @@ export function About({ onBack }: { onBack: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header onBack={onBack} title="درباره ما" subtitle={`پدیدآورندهٔ ${APP_NAME} و راه‌های ارتباطی`} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 120, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 120, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
 
         {/* نشان برنامه */}
         <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-          <Image source={require('../../assets/icon-256.png')} style={{ width: 84, height: 84, borderRadius: 22 }} contentFit="cover" accessibilityLabel={APP_NAME} />
-          <T size={19} weight="800" style={{ marginTop: 10 }}>{APP_NAME}</T>
-          <T size={12.5} color={theme.subtext} style={{ marginTop: 3 }}>{APP_TAGLINE}</T>
+          <Image source={require('../../assets/icon-256.png')} style={{ width: 84, height: 84, borderRadius: 24 }} contentFit="cover" accessibilityLabel={APP_NAME} />
+          <T size={19} weight="800" style={{ marginTop: 8 }}>{APP_NAME}</T>
+          <T size={12.5} color={theme.subtext} style={{ marginTop: 4 }}>{APP_TAGLINE}</T>
           <View style={{ marginTop: 8 }}><Pill label={`نسخهٔ ${toFa(APP_VERSION)}`} color={theme.primary} bg={theme.primarySoft} /></View>
         </View>
 
         {/* پدیدآورنده */}
-        <View style={{ alignItems: 'center', marginTop: 14 }}>
+        <View style={{ alignItems: 'center', marginTop: 16 }}>
           <Image source={require('../../assets/avatar.png')} style={{ width: 118, height: 118, borderRadius: 999, borderWidth: 3, borderColor: theme.primary }} contentFit="cover" accessibilityLabel="عکس طراح و سازندهٔ معلم‌یار" />
           <T size={20} weight="800" style={{ marginTop: 12 }}>مهدی همتی علمدارلو</T>
-          <T size={13.5} weight="700" color={theme.primary} style={{ marginTop: 5 }}>طراح و توسعه‌دهندهٔ معلم‌یار</T>
-          <T size={12.5} color={theme.muted} style={{ marginTop: 6, textAlign: 'center', maxWidth: 330, lineHeight: 22 }}>{EDUCATION}</T>
+          <T size={13.5} weight="700" color={theme.primary} style={{ marginTop: 4 }}>طراح و توسعه‌دهندهٔ معلم‌یار</T>
+          <T size={12.5} color={theme.muted} style={{ marginTop: 8, textAlign: 'center', maxWidth: 330, lineHeight: 22 }}>{EDUCATION}</T>
         </View>
 
         {/* تقدیم */}
-        <View style={{ backgroundColor: theme.cardAlt, borderRadius: 14, padding: 16, borderRightWidth: 3, borderRightColor: theme.primary, marginTop: 18 }}>
+        <View style={{ backgroundColor: theme.cardAlt, borderRadius: 16, padding: 16, borderRightWidth: 3, borderRightColor: theme.primary, marginTop: 16 }}>
           <T size={13.5} color={theme.subtext} style={{ lineHeight: 27, textAlign: 'right' }}>{DEDICATION}</T>
         </View>
 
         {/* راه‌های ارتباطی */}
-        <T size={13} weight="800" color={theme.text} style={{ marginTop: 22, marginBottom: 10, textAlign: 'right' }}>راه‌های ارتباطی</T>
-        <Card style={{ paddingVertical: 6 }}>
+        <T size={13} weight="800" color={theme.text} style={{ marginTop: 24, marginBottom: 8, textAlign: 'right' }}>راه‌های ارتباطی</T>
+        <Card style={{ paddingVertical: 8 }}>
           {CONTACT_LINKS.map((c, idx) => (
             <Pressable
               key={c.id}
               onPress={() => openExternalUrl(c.url, false)}
               accessibilityRole="link"
               accessibilityLabel={c.title}
-              style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 13, borderBottomWidth: idx === CONTACT_LINKS.length - 1 ? 0 : 1, borderBottomColor: theme.border }}
+              style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: idx === CONTACT_LINKS.length - 1 ? 0 : 1, borderBottomColor: theme.border }}
             >
-              <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: c.color + '18', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 42, height: 42, borderRadius: 16, backgroundColor: c.color + '18', alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name={c.icon as any} size={20} color={c.color} />
               </View>
               <View style={{ flex: 1 }}>
                 <T size={13.5} weight="700">{c.title}</T>
-                <T size={11.5} color={theme.muted} style={{ marginTop: 2, textAlign: 'left' }}>{c.subtitle}</T>
+                <T size={11.5} color={theme.muted} style={{ marginTop: 4, textAlign: 'left' }}>{c.subtitle}</T>
               </View>
               <Ionicons name="open-outline" size={17} color={theme.muted} />
             </Pressable>
@@ -78,7 +78,7 @@ export function About({ onBack }: { onBack: () => void }) {
         </T>
 
         {/* پابرگ برند */}
-        <T size={11.5} color={theme.muted} style={{ textAlign: 'center', marginTop: 22, lineHeight: 20 }}>
+        <T size={11.5} color={theme.muted} style={{ textAlign: 'center', marginTop: 24, lineHeight: 20 }}>
           {APP_NAME} — {APP_TAGLINE}{'\n'}طراحی و توسعه: {APP_DESIGNER} • {APP_COPYRIGHT}{'\n'}نسخهٔ {toFa(APP_VERSION)}
         </T>
       </ScrollView>

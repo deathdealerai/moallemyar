@@ -77,26 +77,26 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
   };
 
   const ExamCard = ({ e }: { e: Exam }) => (
-    <Card style={{ marginBottom: 10, paddingVertical: 13, opacity: e.done ? 0.72 : 1 }} onPress={() => editExam(e)}>
+    <Card style={{ marginBottom: 8, paddingVertical: 12, opacity: e.done ? 0.72 : 1 }} onPress={() => editExam(e)}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Row gap={12} style={{ flex: 1 }}>
           <Pressable onPress={() => toggle(e.id)} hitSlop={8} accessibilityLabel={e.done ? 'برگشت به برگزارنشده' : 'علامت‌زدن به‌عنوان برگزارشده'}>
-            <View style={{ width: 38, height: 38, borderRadius: 10, borderWidth: 2, borderColor: e.done ? theme.success : theme.border, backgroundColor: e.done ? theme.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 38, height: 38, borderRadius: 12, borderWidth: 2, borderColor: e.done ? theme.success : theme.border, backgroundColor: e.done ? theme.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
               {e.done ? <Ionicons name="checkmark" size={20} color="#fff" /> : <Ionicons name="document-text-outline" size={18} color={theme.muted} />}
             </View>
           </Pressable>
           <View style={{ flex: 1 }}>
             <T weight="700" size={15.5} color={e.done ? theme.subtext : theme.text} numberOfLines={1} style={{ textDecorationLine: e.done ? 'line-through' : 'none' }}>{e.subject}</T>
-            <T size={12} color={theme.muted} numberOfLines={1} style={{ marginTop: 2 }}>
+            <T size={12} color={theme.muted} numberOfLines={1} style={{ marginTop: 4 }}>
               {e.className}{e.date ? ` • ${shortDateLabel(e.date)}` : ''}{e.time ? ` • ${toFa(e.time)}` : ''}
             </T>
           </View>
         </Row>
         <Row gap={8}>
           <Pill label={e.type} color={theme.accent} bg={theme.accent + '18'} />
-          <Pressable onPress={() => shareExam(e)} hitSlop={10} accessibilityLabel="اشتراک‌گذاری امتحان" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="share-social-outline" size={19} color={theme.primary} />
+          <Pressable onPress={() => shareExam(e)} hitSlop={10} accessibilityLabel="اشتراک‌گذاری امتحان" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="share-social-outline" size={19} color={theme.primary} />
           </Pressable>
-          <Pressable onPress={() => remove(e.id)} hitSlop={10} accessibilityLabel="حذف" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} />
+          <Pressable onPress={() => remove(e.id)} hitSlop={10} accessibilityLabel="حذف" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={19} color={theme.danger} />
           </Pressable>
         </Row>
       </Row>
@@ -112,7 +112,7 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
           onBack={onBack}
           right={(
             <Pressable onPress={() => setImportOpen(true)} accessibilityRole="button" accessibilityLabel="ورود برنامهٔ آزمون از فایل"
-              style={{ width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
+              style={{ width: 46, height: 46, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
               <Ionicons name="cloud-download-outline" size={22} color="#fff" />
             </Pressable>
           )}
@@ -120,13 +120,13 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
       )}
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: embedded ? 12 : 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <SearchField value={q} onChangeText={setQ} placeholder="جستجوی درس، کلاس یا نوع آزمون" />
-        {embedded && <Button label="ورود برنامهٔ آزمون از فایل" icon="cloud-download-outline" variant="soft" onPress={() => setImportOpen(true)} style={{ marginTop: 9 }} />}
+        {embedded && <Button label="ورود برنامهٔ آزمون از فایل" icon="cloud-download-outline" variant="soft" onPress={() => setImportOpen(true)} style={{ marginTop: 8 }} />}
         {filtered.length === 0 ? (
           <EmptyState icon="document-text-outline" title={q ? 'نتیجه‌ای پیدا نشد' : 'امتحانی ثبت نشده'} subtitle={q ? 'عبارت دیگری را امتحان کنید' : 'با دکمه + امتحان جدید اضافه کنید'} />
         ) : (
           <>
             <SectionHeader icon="time-outline" title="در پیش" subtitle={`${toFa(upcoming.length)} آزمون`} />
-            {upcoming.length === 0 ? <T size={13} color={theme.muted} style={{ marginBottom: 6 }}>آزمون پیش‌رویی نیست.</T> : upcoming.map((e) => <ExamCard key={e.id} e={e} />)}
+            {upcoming.length === 0 ? <T size={13} color={theme.muted} style={{ marginBottom: 8 }}>آزمون پیش‌رویی نیست.</T> : upcoming.map((e) => <ExamCard key={e.id} e={e} />)}
             {doneList.length > 0 && (
               <>
                 <SectionHeader icon="checkmark-done-outline" title="برگزارشده" subtitle={`${toFa(doneList.length)} آزمون`} />
@@ -141,7 +141,7 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
 
       {msg ? (
         <View style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 74, alignItems: 'center' }} pointerEvents="none">
-          <View style={{ backgroundColor: theme.dark ? theme.card : '#1B2559', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 }}>
+          <View style={{ backgroundColor: theme.dark ? theme.card : '#1B2559', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16 }}>
             <T size={12.5} weight="600" color="#fff" center>{msg}</T>
           </View>
         </View>
@@ -150,7 +150,7 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
       <Sheet visible={open} onClose={() => setOpen(false)} title={form.id ? 'ویرایش امتحان' : 'امتحان جدید'}>
         <Field label="نام درس" value={form.subject} onChangeText={(t) => setForm({ ...form, subject: t })} placeholder="ریاضی" />
 
-        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>کلاس</T>
+        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>کلاس</T>
         {data.classes.length > 0 ? (
           <Dropdown
             options={data.classes.map((c) => ({ label: c.name, value: c.name }))}
@@ -163,10 +163,10 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
           <Field label="کلاس" value={form.className} onChangeText={(t) => setForm({ ...form, className: t })} placeholder="۷/۱ الف" />
         )}
 
-        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>تاریخ برگزاری</T>
+        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>تاریخ برگزاری</T>
         <Pressable
           onPress={() => setPickDate(true)}
-          style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 13, marginBottom: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}
+          style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12, marginBottom: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}
         >
           <T size={13} weight="700" color={form.date ? theme.text : theme.muted}>
             {form.date ? `${weekDayNameOfKey(form.date)} ${shortDateLabel(form.date)}` : 'انتخاب تاریخ'}
@@ -177,10 +177,10 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
         <Row gap={12}>
           <View style={{ flex: 1 }}><TimeField label="ساعت" value={form.time} onChange={(t) => setForm({ ...form, time: t })} /></View>
           <View style={{ flex: 1 }}>
-            <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>وضعیت</T>
+            <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>وضعیت</T>
             <Pressable
               onPress={() => setForm({ ...form, done: !form.done })}
-              style={{ backgroundColor: form.done ? theme.success + '18' : theme.card, borderWidth: 1, borderColor: form.done ? theme.success : theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 13, flexDirection: 'row-reverse', alignItems: 'center', gap: 6 }}
+              style={{ backgroundColor: form.done ? theme.success + '18' : theme.card, borderWidth: 1, borderColor: form.done ? theme.success : theme.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }}
             >
               <Ionicons name={form.done ? 'checkmark-circle' : 'ellipse-outline'} size={17} color={form.done ? theme.success : theme.muted} />
               <T size={12.5} weight="700" color={form.done ? theme.success : theme.subtext}>{form.done ? 'برگزار شد' : 'برگزار نشده'}</T>
@@ -188,14 +188,14 @@ export function Exams({ onBack, embedded = false }: { onBack?: () => void; embed
           </View>
         </Row>
 
-        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>نوع آزمون</T>
+        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>نوع آزمون</T>
         <SelectRow options={EXAM_TYPES.map((v) => ({ label: v, value: v }))} value={form.type} onChange={(v) => setForm({ ...form, type: v })} />
 
         <Button label={form.id ? 'ذخیرهٔ تغییرات' : 'افزودن امتحان'} icon="save-outline" onPress={save} style={{ marginTop: 4 }} />
         {form.id ? (
           <>
-            <Button label="اشتراک‌گذاری این امتحان" icon="share-social-outline" variant="soft" onPress={() => { shareExam(form); setOpen(false); }} style={{ marginTop: 10 }} />
-            <Button label="حذف امتحان" icon="trash-outline" variant="danger" onPress={() => { remove(form.id); setOpen(false); }} style={{ marginTop: 10 }} />
+            <Button label="اشتراک‌گذاری این امتحان" icon="share-social-outline" variant="soft" onPress={() => { shareExam(form); setOpen(false); }} style={{ marginTop: 8 }} />
+            <Button label="حذف امتحان" icon="trash-outline" variant="danger" onPress={() => { remove(form.id); setOpen(false); }} style={{ marginTop: 8 }} />
           </>
         ) : null}
       </Sheet>

@@ -21,7 +21,9 @@ for (const theme of ['light','dark']) {
       const parse = (s) => { const m = s.match(/rgba?\(([^)]+)\)/); if(!m) return null; const p=m[1].split(',').map(x=>parseFloat(x)); return {rgb:p.slice(0,3), a: p.length>3?p[3]:1}; };
       const bgOf = (el) => { let e=el; while(e){ const c=parse(getComputedStyle(e).backgroundColor); if(c && c.a>0.5) return c.rgb; e=e.parentElement; } return [255,255,255]; };
       const vis = (el) => { const r=el.getBoundingClientRect(); const s=getComputedStyle(el); return r.width>0 && r.height>0 && s.visibility!=='hidden' && s.display!=='none' && parseFloat(s.opacity)>0.1; };
-      const texts = [...document.querySelectorAll('*')].filter(el => el.children.length===0 && el.textContent.trim().length>0 && vis(el));
+      const isTextFont = (el) => /Vazirmatn|BTitr|Lalezar|sans-serif|system-ui/i.test(getComputedStyle(el).fontFamily);
+      // گلیف آیکون با font-size اندازه می‌گیرد؛ در مقیاس تایپ شمرده نمی‌شود
+      const texts = [...document.querySelectorAll('*')].filter(el => el.children.length===0 && el.textContent.trim().length>0 && vis(el) && isTextFont(el));
       const sizes = texts.map(el => parseFloat(getComputedStyle(el).fontSize));
       let low = 0; const lowSamples = [];
       for (const el of texts) {

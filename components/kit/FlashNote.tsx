@@ -38,7 +38,7 @@ export function FlashNote({
         {
           flexDirection: 'row-reverse',
           alignItems: 'center',
-          gap: 5,
+          gap: 4,
           justifyContent: center ? 'center' : 'flex-start',
           opacity: anim,
           transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [6, 0] }) }],
@@ -50,7 +50,7 @@ export function FlashNote({
         name={ok ? 'checkmark-circle' : 'information-circle-outline'}
         size={15}
         color={ok ? theme.success : theme.primary}
-        style={{ marginTop: -1 }}
+        style={{ marginTop: -4 }}
       />
       <T size={size} weight="700" color={theme.primary} style={{ textAlign: center ? 'center' : 'right', flexShrink: 1 }}>
         {msg}

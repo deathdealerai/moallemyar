@@ -82,8 +82,8 @@ export function Homework({ onBack }: { onBack: () => void }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header onBack={onBack} title="تکالیف" subtitle="تعیین تکلیف، مهلت و وضعیت تحویل" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
-        {!!msg && <FlashNote msg={msg} style={{ marginBottom: 10 }} />}
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+        {!!msg && <FlashNote msg={msg} style={{ marginBottom: 8 }} />}
         {sorted.length === 0 ? (
           <EmptyState icon="book-outline" title="تکلیفی ثبت نشده" subtitle="با دکمهٔ + اولین تکلیف را با مهلت مشخص کن؛ وضعیت تحویل را همان‌جا پیگیری می‌کنی" />
         ) : (
@@ -98,27 +98,27 @@ export function Homework({ onBack }: { onBack: () => void }) {
               const overdue = !complete && h.dueDate < today;
               const dueToday = !complete && h.dueDate === today;
               return (
-                <Card key={h.id} style={{ marginBottom: 10, paddingVertical: 13 }} onPress={() => setTrackId(h.id)}
+                <Card key={h.id} style={{ marginBottom: 8, paddingVertical: 12 }} onPress={() => setTrackId(h.id)}
                   onLongPress={() => hwDelete.ask(h)} delayLongPress={LONG_PRESS_MS}
                   accessibilityLabel={h.title} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
                   <Row style={{ justifyContent: 'space-between' }}>
                     <Row gap={12} style={{ flex: 1 }}>
-                      <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                      <View style={{ width: 42, height: 42, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                         <Ionicons name="book-outline" size={21} color={theme.primary} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <T weight="700" numberOfLines={1}>{h.title}</T>
-                        <T size={12} color={theme.muted} style={{ marginTop: 2 }}>
+                        <T size={12} color={theme.muted} style={{ marginTop: 4 }}>
                           {h.subject} • کلاس {c?.name || '—'} • مهلت {weekDayNameOfKey(h.dueDate)} {shortDateLabel(h.dueDate)}
                         </T>
-                        <T size={12} color={complete ? theme.success : overdue ? theme.danger : theme.subtext} weight="700" style={{ marginTop: 3 }}>
+                        <T size={12} color={complete ? theme.success : overdue ? theme.danger : theme.subtext} weight="700" style={{ marginTop: 4 }}>
                           تحویل: {toFa(doneN)} از {toFa(total)} نفر{complete ? ' • کامل ✓' : overdue ? ' • عقب‌افتاده' : dueToday ? ' • مهلت امروز' : ''}
                         </T>
                       </View>
                     </Row>
                     <Row gap={8}>
                       {complete ? <Pill label="کامل" color={theme.success} bg={theme.success + '1A'} /> : overdue ? <Pill label="عقب‌افتاده" color={theme.danger} bg={theme.danger + '1A'} /> : <Pill label="در انتظار" color={theme.warning} bg={theme.warning + '1A'} />}
-                      <Pressable onPress={() => hwDelete.ask(h)} hitSlop={8} accessibilityLabel="حذف تکلیف" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
+                      <Pressable onPress={() => hwDelete.ask(h)} hitSlop={8} accessibilityLabel="حذف تکلیف" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={18} color={theme.danger} /></Pressable>
                     </Row>
                   </Row>
                 </Card>
@@ -126,7 +126,7 @@ export function Homework({ onBack }: { onBack: () => void }) {
             })}
           </>
         )}
-        <Card style={{ marginTop: 8, paddingVertical: 13 }}>
+        <Card style={{ marginTop: 8, paddingVertical: 12 }}>
           <Row gap={12}>
             <Ionicons name="sparkles-outline" size={24} color={theme.primary} />
             <T size={12.5} color={theme.subtext} style={{ flex: 1, lineHeight: 20 }}>
@@ -146,14 +146,14 @@ export function Homework({ onBack }: { onBack: () => void }) {
       />
       <FAB onPress={openNew} label="تکلیف جدید" />
       <Sheet visible={open} onClose={() => setOpen(false)} title="تکلیف جدید">
-        <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>کلاس</T>
+        <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 8 }}>کلاس</T>
         <Dropdown title="کلاس" options={classes.map((c) => ({ label: c.name, value: c.id }))} value={form.classId} onChange={(v) => { setForm({ ...form, classId: v }); const s = subjectsForGrade(clsOf(v)?.grade); if (!s.includes(form.subject)) setForm((f) => ({ ...f, subject: s[0] || f.subject })); }} />
-        <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>درس</T>
+        <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 8 }}>درس</T>
         <Dropdown title="درس" options={subjects.map((s) => ({ label: s, value: s }))} value={form.subject} onChange={(v) => setForm({ ...form, subject: v })} />
         <Field label="عنوان تکلیف" value={form.title} onChangeText={(t) => setForm({ ...form, title: t })} placeholder="مثلاً تمرین صفحهٔ ۴۲ تا ۴۴ ریاضی" />
         <Field label="توضیح برای دانش‌آموز و ولی (اختیاری)" value={form.description || ''} onChangeText={(t) => setForm({ ...form, description: t })} multiline />
         <Button label={`مهلت تحویل: ${weekDayNameOfKey(form.dueDate)} ${shortDateLabel(form.dueDate)}`} icon="calendar-outline" variant="soft" onPress={() => setPickDate(true)} />
-        <View style={{ marginTop: 10 }}><Button label="ثبت تکلیف" icon="save-outline" onPress={save} /></View>
+        <View style={{ marginTop: 8 }}><Button label="ثبت تکلیف" icon="save-outline" onPress={save} /></View>
       </Sheet>
       <DatePickerJalali visible={pickDate} value={form.dueDate || today} onClose={() => setPickDate(false)}
         onPick={(k) => { setForm({ ...form, dueDate: k }); setPickDate(false); }} title="مهلت تحویل تکلیف" />
@@ -161,15 +161,15 @@ export function Homework({ onBack }: { onBack: () => void }) {
       <Sheet visible={!!trackId && !!tracked} onClose={() => setTrackId(null)} title={tracked ? `تحویل: ${tracked.title}` : 'وضعیت تحویل'}>
         {tracked && trackedCls ? (
           <>
-            <T size={12.5} color={theme.muted} style={{ marginBottom: 10 }}>
+            <T size={12.5} color={theme.muted} style={{ marginBottom: 8 }}>
               {tracked.subject} • کلاس {trackedCls.name} • مهلت {shortDateLabel(tracked.dueDate)} — روی نام هر دانش‌آموز بزن تا وضعیت تحویل عوض شود.
             </T>
             {trackedCls.students.map((st) => {
               const done = (tracked.deliveredIds || []).includes(st.id);
               return (
                 <Pressable key={st.id} onPress={() => toggleDelivered(tracked, st.id)} accessibilityRole="button" accessibilityLabel={`${st.name}: ${done ? 'تحویل داده' : 'تحویل نداده'}`}
-                  style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, paddingVertical: 10, opacity: pressed ? 0.7 : 1 })}>
-                  <View style={{ width: 28, height: 28, borderRadius: 9, borderWidth: 2, borderColor: done ? theme.success : theme.border, backgroundColor: done ? theme.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                  style={({ pressed }) => ({ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingVertical: 8, opacity: pressed ? 0.7 : 1 })}>
+                  <View style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: done ? theme.success : theme.border, backgroundColor: done ? theme.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
                     {done && <Ionicons name="checkmark" size={16} color="#fff" />}
                   </View>
                   <T size={13.5} weight={done ? '400' : '700'} color={done ? theme.muted : theme.text} style={{ textDecorationLine: done ? 'line-through' : 'none' }}>{st.name}</T>

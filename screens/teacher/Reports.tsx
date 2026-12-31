@@ -122,19 +122,19 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header onBack={onBack} title="گزارش‌ها" subtitle="عملکرد کلاس، دانش‌آموز، حضور، تکالیف و آزمون‌ها" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
-        <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>کلاس</T>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+        <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 8 }}>کلاس</T>
         <Dropdown title="کلاس" options={classes.map((c) => ({ label: c.name, value: c.id }))} value={cls?.id || ''} onChange={setClassId} />
-        <T size={12} weight="800" color={theme.subtext} style={{ marginTop: 10, marginBottom: 6 }}>بازهٔ گزارش</T>
-        <View style={{ flexDirection: 'row-reverse', gap: 8, marginBottom: 10 }}>
+        <T size={12} weight="800" color={theme.subtext} style={{ marginTop: 8, marginBottom: 8 }}>بازهٔ گزارش</T>
+        <View style={{ flexDirection: 'row-reverse', gap: 8, marginBottom: 8 }}>
           {(['کوتاه', 'نیم‌سال', 'پایان سال'] as const).map((period) => (
             <Pressable key={period} onPress={() => setReportPeriod(period)} accessibilityRole="button" accessibilityLabel={`گزارش ${period}`}
-              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40, borderRadius: 10, borderWidth: 1, borderColor: reportPeriod === period ? theme.primary : theme.border, backgroundColor: reportPeriod === period ? theme.primary : theme.card, paddingVertical: 9 }}>
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: reportPeriod === period ? theme.primary : theme.border, backgroundColor: reportPeriod === period ? theme.primary : theme.card, paddingVertical: 8 }}>
               <T size={11.5} weight="800" color={reportPeriod === period ? (theme.dark ? theme.bg : '#fff') : theme.subtext}>{period}</T>
             </Pressable>
           ))}
         </View>
-        {!!msg && <FlashNote msg={msg} style={{ marginBottom: 10 }} />}
+        {!!msg && <FlashNote msg={msg} style={{ marginBottom: 8 }} />}
 
         {!cls ? (
           <EmptyState icon="school-outline" title="کلاسی ثبت نشده" subtitle="برای دیدن گزارش، اول در «کلاس‌های من» کلاس بساز" />
@@ -148,7 +148,7 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
               ].map(([label, v, c]: any) => {
                 const max = Math.max(attTotals.present, attTotals.late, attTotals.absent, attTotals.excused, attTotals.unexcused, 1);
                 return (
-                  <Row key={label} gap={8} style={{ marginBottom: 7 }}>
+                  <Row key={label} gap={8} style={{ marginBottom: 8 }}>
                     <T size={11.5} color={theme.subtext} style={{ width: 58 }}>{label}</T>
                     <View style={{ flex: 1, height: 9, borderRadius: 999, backgroundColor: theme.cardAlt, overflow: 'hidden' }}>
                       <View style={{ width: `${Math.round((v / max) * 100)}%`, height: '100%', borderRadius: 999, backgroundColor: c }} />
@@ -163,7 +163,7 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
             {studentsAvg.length === 0 ? (
               <EmptyState icon="document-text-outline" title="نمرهٔ عددی ثبت نشده" subtitle="در دفتر نمرات برای دانش‌آموزان نمره ثبت کن تا گزارش ساخته شود" />
             ) : studentsAvg.map(({ s, avg }) => (
-              <Card key={s.id} style={{ marginBottom: 9, paddingVertical: 11 }} onPress={() => navigate('People', { classId: cls.id, studentId: s.id })}>
+              <Card key={s.id} style={{ marginBottom: 8, paddingVertical: 12 }} onPress={() => navigate('People', { classId: cls.id, studentId: s.id })}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <T weight="700" size={13.5}>{s.name}</T>
                   <Row gap={6}>
@@ -178,18 +178,18 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
             ))}
 
             <SectionHeader icon="book-outline" title="تکالیف" subtitle={`${toFa(hwRows.length)} تکلیف این کلاس`} />
-            <Card style={{ paddingVertical: 13 }}>
+            <Card style={{ paddingVertical: 12 }}>
               <T size={13} weight="700">تحویل تکالیف: {toFa(hwDone)} از {toFa(hwTotal)} مورد</T>
-              <View style={{ height: 10, borderRadius: 5, backgroundColor: theme.cardAlt, marginTop: 10, overflow: 'hidden' }}>
-                <View style={{ height: '100%', width: `${hwTotal ? Math.round((hwDone / hwTotal) * 100) : 0}%`, backgroundColor: theme.success, borderRadius: 5 }} />
+              <View style={{ height: 10, borderRadius: 4, backgroundColor: theme.cardAlt, marginTop: 8, overflow: 'hidden' }}>
+                <View style={{ height: '100%', width: `${hwTotal ? Math.round((hwDone / hwTotal) * 100) : 0}%`, backgroundColor: theme.success, borderRadius: 4 }} />
               </View>
             </Card>
 
             <SectionHeader icon="alert-circle-outline" title="مباحث نیازمند تقویت" subtitle="دروس با میانگین پایین‌تر در نمرات ثبت‌شده" />
             {weak.length === 0 ? (
-              <Card style={{ paddingVertical: 13 }}><T size={13} color={theme.success} weight="700">✅ با دادهٔ موجود درس ضعیفی دیده نمی‌شود.</T></Card>
+              <Card style={{ paddingVertical: 12 }}><T size={13} color={theme.success} weight="700">✅ با دادهٔ موجود درس ضعیفی دیده نمی‌شود.</T></Card>
             ) : weak.map((w) => (
-              <Card key={w.subject} style={{ marginBottom: 9, paddingVertical: 12 }}>
+              <Card key={w.subject} style={{ marginBottom: 8, paddingVertical: 12 }}>
                 <Row style={{ justifyContent: 'space-between' }}>
                   <T weight="700">{w.subject}</T>
                   <T color={theme.danger} weight="800">میانگین {toFa(w.average.toFixed(1))} • {toFa(w.count)} نمره</T>
@@ -197,7 +197,7 @@ export function Reports({ onBack, navigate }: { onBack: () => void; navigate: (n
               </Card>
             ))}
 
-            <View style={{ marginTop: 16, gap: 10 }}>
+            <View style={{ marginTop: 16, gap: 8 }}>
               <Button label="کپی گزارش متنی" icon="copy-outline" onPress={async () => flash((await copyText(buildText())) ? 'گزارش کپی شد.' : 'کپی ممکن نشد.')} />
               <Button label={exportBusy ? 'در حال ساخت گزارش…' : 'خروجی PDF چاپی'} icon="document-outline" variant="soft" disabled={exportBusy} onPress={exportPdf} />
               <Button label={exportBusy ? 'در حال ساخت گزارش…' : 'خروجی Excel'} icon="grid-outline" variant="soft" disabled={exportBusy} onPress={exportXlsx} />

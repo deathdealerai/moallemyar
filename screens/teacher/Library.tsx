@@ -56,12 +56,12 @@ export function Library({ onBack }: { onBack: () => void }) {
     message: (r) => `«${r.title}» از فهرست کتابخانه پنهان شد`,
   });
 
-  const label = (s: string) => (s ? <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 6 }}>{s}</T> : null);
+  const label = (s: string) => (s ? <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 8 }}>{s}</T> : null);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header onBack={onBack} title="کتابخانهٔ آموزشی" subtitle="پایه ← درس ← فصل ← موضوع ← نوع محتوا" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 110, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 110, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <SearchField value={q} onChangeText={setQ} placeholder="جستجو در عنوان، درس یا نوع محتوا…" />
         <View style={{ marginTop: 12 }}>
           {label('پایه')}
@@ -81,7 +81,7 @@ export function Library({ onBack }: { onBack: () => void }) {
         <SectionHeader icon="library-outline" title="منابع" subtitle={`${toFa(list.length)} منبع • پیوند به درگاه رسمی منتشرکننده`} />
         <HoldToDeleteHint label="برای پنهان‌کردن یک منبع از فهرست، ۳ ثانیه روی کارت آن نگه دارید" />
         {hiddenIds.length > 0 && (
-          <View style={{ marginBottom: 10 }}>
+          <View style={{ marginBottom: 8 }}>
             <Button label={`بازگرداندن ${toFa(hiddenIds.length)} منبع پنهان‌شده`} icon="eye-outline" variant="soft"
               onPress={() => {
                 const restore = [...hiddenIds];
@@ -95,17 +95,17 @@ export function Library({ onBack }: { onBack: () => void }) {
         {list.length === 0 ? (
           <EmptyState icon="search-outline" title="منبعی با این فیلتر پیدا نشد" subtitle="فیلترها را کمتر کن یا عبارت دیگری جستجو کن" />
         ) : list.map((r) => (
-          <Card key={r.id} style={{ marginBottom: 10, paddingVertical: 13 }} onPress={() => r.url && openExternalUrl(r.url)}
+          <Card key={r.id} style={{ marginBottom: 8, paddingVertical: 12 }} onPress={() => r.url && openExternalUrl(r.url)}
             onLongPress={() => libDelete.ask({ id: r.id, title: r.title })} delayLongPress={LONG_PRESS_MS}
             accessibilityLabel={r.title} accessibilityHint="برای پنهان‌کردن از فهرست، ۳ ثانیه نگه دارید">
             <Row style={{ justifyContent: 'space-between' }}>
               <Row gap={12} style={{ flex: 1 }}>
-                <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 42, height: 42, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                   <Ionicons name="book-outline" size={21} color={theme.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <T weight="700" numberOfLines={2} style={{ lineHeight: 21 }}>{r.title}</T>
-                  <T size={12} color={theme.muted} style={{ marginTop: 3 }}>
+                  <T size={12} color={theme.muted} style={{ marginTop: 4 }}>
                     پایهٔ {r.grade} • {r.subject} • {r.topic} • {r.source}
                   </T>
                 </View>
@@ -115,7 +115,7 @@ export function Library({ onBack }: { onBack: () => void }) {
           </Card>
         ))}
 
-        <Card style={{ marginTop: 8, paddingVertical: 13 }}>
+        <Card style={{ marginTop: 8, paddingVertical: 12 }}>
           <Row gap={12}>
             <Ionicons name="shield-checkmark-outline" size={24} color={theme.success} />
             <T size={12.5} color={theme.subtext} style={{ flex: 1, lineHeight: 20 }}>

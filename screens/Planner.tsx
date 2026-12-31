@@ -144,7 +144,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
   };
 
   const statChip = (icon: string, label: string, value: number, color: string) => (
-    <View style={{ flex: 1, backgroundColor: theme.card, borderRadius: 14, borderWidth: 1, borderColor: theme.border, paddingVertical: 12, alignItems: 'center', gap: 3 }}>
+    <View style={{ flex: 1, backgroundColor: theme.card, borderRadius: 16, borderWidth: 1, borderColor: theme.border, paddingVertical: 12, alignItems: 'center', gap: 4 }}>
       <Ionicons name={icon as any} size={18} color={color} />
       <T size={17} weight="800" color={color}>{toFa(value)}</T>
       <T size={11.5} color={theme.muted} numberOfLines={1}>{label}</T>
@@ -161,7 +161,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
             ref={tShare as any}
             onPress={shareReport}
             accessibilityLabel="اشتراک‌گذاری گزارش"
-            style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
+            style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.22)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}
           >
             <Ionicons name="share-social-outline" size={18} color="#fff" />
             <T size={12} weight="700" color="#fff">گزارش</T>
@@ -172,7 +172,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
       <View style={{ paddingHorizontal: 16, paddingTop: 12, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <HoldToDeleteHint label="برای حذف کار، ۳ ثانیه روی کارت آن نگه دارید" />
         <View ref={tStats} collapsable={false}>
-        <Row gap={8} style={{ marginBottom: 10 }}>
+        <Row gap={8} style={{ marginBottom: 8 }}>
           {statChip('layers-outline', 'کل کارها', counts.all, theme.primary)}
           {statChip('time-outline', 'در انتظار', counts.todo, '#6B7280')}
           {statChip('play-circle-outline', 'در حال اجرا', counts.doing, '#2563EB')}
@@ -206,7 +206,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
             const st = statusOf(p.status);
             const late = p.status !== 'done' && p.dueDate && p.dueDate < today;
             return (
-              <Card key={p.id} style={{ marginBottom: 10, borderRightWidth: 4, borderRightColor: pr.color }} onPress={() => openEdit(p)}
+              <Card key={p.id} style={{ marginBottom: 8, borderRightWidth: 4, borderRightColor: pr.color }} onPress={() => openEdit(p)}
                 onLongPress={() => taskDelete.ask(p)} delayLongPress={LONG_PRESS_MS}
                 accessibilityLabel={`کار ${p.title}`} accessibilityHint="برای حذف، ۳ ثانیه نگه دارید">
                 <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -216,7 +216,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
                       <Pill label={st.label} color={st.color} bg={st.color + '18'} />
                       {late ? <Pill label="عقب‌افتاده" color="#DC2626" bg="#DC262618" /> : null}
                     </Row>
-                    <T weight="800" size={15.5} style={{ marginBottom: 3, textDecorationLine: p.status === 'done' ? 'line-through' : 'none' }}>{p.title}</T>
+                    <T weight="800" size={15.5} style={{ marginBottom: 4, textDecorationLine: p.status === 'done' ? 'line-through' : 'none' }}>{p.title}</T>
                     {p.note ? <T size={12} color={theme.subtext} numberOfLines={2} style={{ marginBottom: 4 }}>{p.note}</T> : null}
                     <Row gap={10} style={{ flexWrap: 'wrap', alignItems: 'center' }}>
                       {p.startDate || p.dueDate ? (
@@ -241,11 +241,11 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
                       ) : null}
                     </Row>
                   </View>
-                  <View style={{ alignItems: 'center', gap: 8, marginRight: 6 }}>
+                  <View style={{ alignItems: 'center', gap: 8, marginRight: 8 }}>
                     <Pressable onPress={() => cycleStatus(p)} hitSlop={8} accessibilityLabel="تغییر وضعیت">
                       <IconCircle name={st.icon} color={st.color} bg={st.color + '18'} size={18} />
                     </Pressable>
-                    <Pressable onPress={() => taskDelete.ask(p)} hitSlop={8} accessibilityLabel="حذف کار" style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={17} color={theme.danger} />
+                    <Pressable onPress={() => taskDelete.ask(p)} hitSlop={8} accessibilityLabel="حذف کار" style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="trash-outline" size={17} color={theme.danger} />
                     </Pressable>
                   </View>
                 </Row>
@@ -267,7 +267,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
 
       {msg ? (
         <View style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 74, alignItems: 'center' }} pointerEvents="none">
-          <View style={{ backgroundColor: theme.dark ? theme.card : '#1B2559', paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 }}>
+          <View style={{ backgroundColor: theme.dark ? theme.card : '#1B2559', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16 }}>
             <T size={12.5} weight="600" color="#fff" center>{msg}</T>
           </View>
         </View>
@@ -277,14 +277,14 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
         <Field label="عنوان کار" value={form.title} onChangeText={(t) => setForm({ ...form, title: t })} placeholder="مثلاً پیگیری تعمیر سیستم گرمایش" />
         <Field label="توضیح (اختیاری)" value={form.note || ''} onChangeText={(t) => setForm({ ...form, note: t })} placeholder="جزئیات، دستورکار یا نتیجهٔ مورد انتظار" multiline />
 
-        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>اولویت</T>
+        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>اولویت</T>
         <SelectRow
           options={PLANNER_PRIORITIES.map((p) => ({ label: p.label, value: p.key }))}
           value={form.priority}
           onChange={(v) => setForm({ ...form, priority: v as PlannerPriority })}
         />
 
-        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>وضعیت</T>
+        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>وضعیت</T>
         <SelectRow
           options={PLANNER_STATUSES.map((p) => ({ label: p.label, value: p.key }))}
           value={form.status}
@@ -293,15 +293,15 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
 
         <Row gap={10}>
           <View style={{ flex: 1 }}>
-            <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>شروع بازه</T>
-            <Pressable onPress={() => setPickStart(true)} style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
+            <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>شروع بازه</T>
+            <Pressable onPress={() => setPickStart(true)} style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
               <T size={12.5} weight="700">{form.startDate ? shortDateLabel(form.startDate) : 'انتخاب'}</T>
               <Ionicons name="calendar-outline" size={16} color={theme.muted} />
             </Pressable>
           </View>
           <View style={{ flex: 1 }}>
-            <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>تاریخ اجرا / پایان</T>
-            <Pressable onPress={() => setPickDue(true)} style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
+            <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>تاریخ اجرا / پایان</T>
+            <Pressable onPress={() => setPickDue(true)} style={{ backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' }}>
               <T size={12.5} weight="700">{form.dueDate ? shortDateLabel(form.dueDate) : 'انتخاب'}</T>
               <Ionicons name="calendar-outline" size={16} color={theme.muted} />
             </Pressable>
@@ -309,7 +309,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
         </Row>
         <View style={{ height: 12 }} />
 
-        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 6 }}>مسئول اجرا</T>
+        <T size={13} weight="600" color={theme.subtext} style={{ marginBottom: 8 }}>مسئول اجرا</T>
         <Dropdown
           options={[{ label: 'بدون مسئول', value: '' }, ...personnel]}
           value={form.assigneeId || ''}
@@ -318,7 +318,7 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
           title="مسئول اجرا"
         />
 
-        <T size={13} weight="600" color={theme.subtext} style={{ marginTop: 6, marginBottom: 6 }}>ارزیابی کار</T>
+        <T size={13} weight="600" color={theme.subtext} style={{ marginTop: 8, marginBottom: 8 }}>ارزیابی کار</T>
         <Row gap={8} style={{ alignItems: 'center', marginBottom: 8 }}>
           {[1, 2, 3, 4, 5].map((n) => (
             <Pressable key={n} onPress={() => setForm({ ...form, rating: (form.rating === n ? 0 : n) as PlannerEval })} hitSlop={6}>
@@ -329,8 +329,8 @@ export function Planner({ onBack }: { onBack?: () => void } = {}) {
         </Row>
         <Field label="توضیح ارزیابی (اختیاری)" value={form.evalNote || ''} onChangeText={(t) => setForm({ ...form, evalNote: t })} placeholder="کیفیت اجرا، نقاط قوت و نکات اصلاحی" multiline />
 
-        <Button label={form.id ? 'ذخیرهٔ تغییرات' : 'ثبت کار'} icon="save-outline" onPress={saveForm} style={{ marginTop: 6 }} />
-        {form.id ? <Button label="حذف کار" icon="trash-outline" variant="danger" onPress={() => { const target = form; setOpen(false); taskDelete.ask(target); }} style={{ marginTop: 10 }} /> : null}
+        <Button label={form.id ? 'ذخیرهٔ تغییرات' : 'ثبت کار'} icon="save-outline" onPress={saveForm} style={{ marginTop: 8 }} />
+        {form.id ? <Button label="حذف کار" icon="trash-outline" variant="danger" onPress={() => { const target = form; setOpen(false); taskDelete.ask(target); }} style={{ marginTop: 8 }} /> : null}
       </Sheet>
 
       <DatePickerJalali visible={pickStart} value={form.startDate || today} onClose={() => setPickStart(false)} onPick={(k) => { setForm({ ...form, startDate: k }); setPickStart(false); }} title="شروع بازهٔ زمانی" />

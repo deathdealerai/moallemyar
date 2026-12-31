@@ -48,16 +48,16 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <Header title="کلاس من" subtitle="دانش‌آموزان، حضور و غیاب، نمرات و تکالیف" />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 14, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: 16, paddingBottom: insets.bottom + 122, alignSelf: 'center', width: '100%', maxWidth: contentWidth }}>
         <SearchField value={q} onChangeText={setQ} placeholder="جستجو در نام کلاس، پایه یا دانش‌آموز…" />
         <SectionHeader icon="apps-outline" title="ابزارهای کلاس" />
-        <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10 }}>
+        <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
           {tools.map((t) => (
             <Pressable key={t.label} accessibilityRole="button" accessibilityLabel={t.label}
               onPress={() => navigate(t.screen)}
-              style={({ pressed }) => ({ width: '31%', minWidth: 96, alignItems: 'center', backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 4 })}>
+              style={({ pressed }) => ({ width: '31%', minWidth: 96, alignItems: 'center', backgroundColor: pressed ? theme.primarySoft : theme.card, borderWidth: 1, borderColor: theme.border, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 4 })}>
               <Ionicons name={t.icon as any} size={22} color={theme.primary} />
-              <T size={11} weight="700" style={{ marginTop: 6, textAlign: 'center' }} numberOfLines={2}>{t.label}</T>
+              <T size={11} weight="700" style={{ marginTop: 8, textAlign: 'center' }} numberOfLines={2}>{t.label}</T>
             </Pressable>
           ))}
         </View>
@@ -71,15 +71,15 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
           const cls = data.classes.find((x) => x.id === c.classId)!;
           const open = openClassId === c.classId;
           return (
-            <Card key={c.classId} style={{ marginBottom: 12, paddingVertical: 14 }} onPress={() => setOpenClassId(open ? null : c.classId)} accessibilityLabel={`کلاس ${c.name}`}>
+            <Card key={c.classId} style={{ marginBottom: 12, paddingVertical: 16 }} onPress={() => setOpenClassId(open ? null : c.classId)} accessibilityLabel={`کلاس ${c.name}`}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <Row gap={12} style={{ flex: 1 }}>
-                  <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 44, height: 44, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name="school-outline" size={22} color={theme.primary} />
                   </View>
                   <View style={{ flex: 1 }}>
                     <T weight="800" size={15.5} numberOfLines={1}>کلاس {c.name}{c.grade ? ` • پایهٔ ${c.grade}` : ''}</T>
-                    <T size={12} color={theme.muted} style={{ marginTop: 3 }}>
+                    <T size={12} color={theme.muted} style={{ marginTop: 4 }}>
                       {toFa(c.studentCount)} دانش‌آموز • حضور امروز: {c.attendanceToday == null ? 'ثبت نشده' : `${toFa(c.attendanceToday)} ثبت`}
                       {c.homeworkPending ? ` • ${toFa(c.homeworkPending)} تکلیف در انتظار` : ''} • {toFa(c.gradeCount)} نمره ثبت‌شده
                     </T>
@@ -88,7 +88,7 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
                 <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={19} color={theme.muted} />
               </Row>
               {open && (
-                <View style={{ marginTop: 14 }}>
+                <View style={{ marginTop: 16 }}>
                   <T size={12} weight="800" color={theme.subtext} style={{ marginBottom: 8 }}>پروندهٔ تحصیلی هوشمند — روند یادگیری هر دانش‌آموز</T>
                   {cls.students.length === 0 ? (
                     <T size={12} color={theme.muted}>دانش‌آموزی در این کلاس ثبت نشده است.</T>
@@ -97,14 +97,14 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
                     const decline = hasDecline(data.grades, st.id);
                     const descCount = (data.grades || []).filter((g) => g.studentId === st.id && g.kind === 'descriptive').length;
                     return (
-                      <Row key={st.id} style={{ justifyContent: 'space-between', paddingVertical: 7 }}>
+                      <Row key={st.id} style={{ justifyContent: 'space-between', paddingVertical: 8 }}>
                         <Row gap={10} style={{ flex: 1 }}>
-                          <View style={{ width: 34, height: 34, borderRadius: 18, backgroundColor: theme.accent + '20', alignItems: 'center', justifyContent: 'center' }}>
+                          <View style={{ width: 34, height: 34, borderRadius: 20, backgroundColor: theme.accent + '20', alignItems: 'center', justifyContent: 'center' }}>
                             <T size={12} weight="800" color={theme.accent}>{(st.name || '?').trim().charAt(0)}</T>
                           </View>
                           <View style={{ flex: 1 }}>
                             <T size={13.5} weight="700" numberOfLines={1}>{st.name}</T>
-                            <T size={11.5} color={theme.muted} style={{ marginTop: 1 }}>
+                            <T size={11.5} color={theme.muted} style={{ marginTop: 4 }}>
                               {avg != null ? `میانگین عددی: ${toFa(avg.toFixed(1))}` : descCount ? `${toFa(descCount)} ارزشیابی توصیفی` : 'هنوز نمره‌ای ثبت نشده'}
                             </T>
                           </View>
@@ -112,16 +112,16 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
                         <Row gap={6}>
                           {decline && <Pill label="⚠ افت تحصیلی" color={theme.danger} bg={theme.danger + '1A'} />}
                           <Pressable hitSlop={8} accessibilityLabel={`پرونده ${st.name}`}
-                            onPress={() => navigate('People', { classId: c.classId, studentId: st.id })} style={{ minWidth: 44, minHeight: 44, marginVertical: -10, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="folder-open-outline" size={20} color={theme.primary} />
+                            onPress={() => navigate('People', { classId: c.classId, studentId: st.id })} style={{ minWidth: 44, minHeight: 44, marginVertical: -8, marginHorizontal: -8, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="folder-open-outline" size={20} color={theme.primary} />
                           </Pressable>
                         </Row>
                       </Row>
                     );
                   })}
                   <Row gap={8} style={{ marginTop: 12, flexWrap: 'wrap' }}>
-                    <Pressable onPress={() => navigate('GradeBook')} style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}><T size={12} weight="800" color="#fff">دفتر نمرات</T></Pressable>
-                    <Pressable onPress={() => navigate('Homework')} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}><T size={12} weight="800" color={theme.primary}>تکالیف</T></Pressable>
-                    <Pressable onPress={() => navigate('Attendance')} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 }}><T size={12} weight="800" color={theme.primary}>حضور و غیاب</T></Pressable>
+                    <Pressable onPress={() => navigate('GradeBook')} style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}><T size={12} weight="800" color="#fff">دفتر نمرات</T></Pressable>
+                    <Pressable onPress={() => navigate('Homework')} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}><T size={12} weight="800" color={theme.primary}>تکالیف</T></Pressable>
+                    <Pressable onPress={() => navigate('Attendance')} style={{ backgroundColor: theme.primarySoft, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8 }}><T size={12} weight="800" color={theme.primary}>حضور و غیاب</T></Pressable>
                   </Row>
                 </View>
               )}
@@ -130,7 +130,7 @@ export function MyClass({ navigate }: { navigate: (n: string, p?: any) => void }
         })}
 
         </View>
-        <Card style={{ marginTop: 6, paddingVertical: 13 }}>
+        <Card style={{ marginTop: 8, paddingVertical: 12 }}>
           <Row gap={12}>
             <Ionicons name="analytics-outline" size={24} color={theme.primary} />
             <T size={12.5} color={theme.subtext} style={{ flex: 1, lineHeight: 20 }}>
