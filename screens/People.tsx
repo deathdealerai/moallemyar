@@ -16,7 +16,7 @@ import { addClass, updateClass, renameClassReferences } from '../lib/domain/clas
 import { useUndo } from '../components/kit/snackbar';
 import { useContact } from '../components/ContactSheet';
 import { studentAttendanceHistory } from '../lib/domain/attendance';
-import { mergeImportedStudents, mergeSummary } from '../lib/domain/students';
+import { findDuplicateStudent, mergeImportedStudents, mergeSummary } from '../lib/domain/students';
 import { matchClassByName, suggestedClassName, targetLabel, type ClassHint, type ClassTarget } from '../lib/domain/classDetect';
 import { gradeAverage, hasDecline, numericGradesFor } from '../lib/domain/teacher';
 import { homeworkDeliveredCount } from '../lib/domain/teacher';
@@ -119,6 +119,14 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
     if (!sForm.name.trim()) {
       undo.show('نام دانش‌آموز را وارد کن.', undefined, { icon: 'alert-circle-outline', ms: 3200 });
       return;
+    }
+    // جلوگیری از ثبت تکراری با کلیک پیاپی (یا دوبار ضربهٔ عجولانه روی «ذخیره»)
+    if (!sForm.id && cls) {
+      const dup = findDuplicateStudent(cls.students, sForm);
+      if (dup) {
+        undo.show(`این دانش‌آموز در همین کلاس ثبت شده است: ${dup.name}`, undefined, { icon: 'information-circle-outline', ms: 3600 });
+        return;
+      }
     }
     update((d) => ({ ...d, classes: d.classes.map((c) => c.id !== classId ? c : { ...c, students: sForm.id ? c.students.map((s) => s.id === sForm.id ? { ...s, ...sForm } : s) : [...c.students, { ...sForm, id: uid() }] }) }));
     setSOpen(false);

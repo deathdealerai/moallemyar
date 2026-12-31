@@ -7,6 +7,8 @@
  */
 import { HttpError, precheckChat, runChat, type SseEvent } from '../../server/ai/orchestrator';
 import { engineStatus } from '../../server/ai/health';
+import { clientIpFrom } from '../../server/ai/clientIp';
+import { checkOrigin } from '../../server/ai/originGuard';
 
 type Req = {
   method?: string;
@@ -27,10 +29,7 @@ export const config = { supportsResponseStreaming: true };
 export const maxDuration = 60;
 
 function clientIp(req: Req): string {
-  const fwd = req.headers?.['x-forwarded-for'];
-  const first = Array.isArray(fwd) ? fwd[0] : fwd;
-  const ip = (first || '').split(',')[0].trim() || (req.headers?.['x-real-ip'] as string) || '';
-  return ip || 'unknown';
+  return clientIpFrom(req.headers);
 }
 
 export default async function handler(req: Req, res: Res): Promise<void> {
@@ -46,6 +45,12 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   }
   if (method !== 'POST') {
     res.status(405).json({ ok: false, code: 'unknown', message: 'فقط درخواست POST پذیرفته می‌شود.' });
+    return;
+  }
+
+  const origin = checkOrigin(req.headers);
+  if (!origin.ok) {
+    res.status(403).json({ ok: false, code: 'unknown', message: 'این مبدأ مجاز نیست.' });
     return;
   }
 

@@ -119,16 +119,25 @@ export function pendingTasks(
   return out;
 }
 
-export function parseNumeric(value: string): number | null {
-  const n = parseFloat(toEn(value || '').replace(',', '.'));
+export function parseNumeric(value: unknown): number | null {
+  const n = parseFloat(toEn(value ?? '').replace(',', '.'));
   return Number.isFinite(n) ? n : null;
+}
+
+/** کلید تاریخ یک نمره — تحمل‌پذیر: dateKey (نسخهٔ جاری) یا date (نسخه‌های قدیمی) */
+function gradeDateKey(g: any): string {
+  const v = g?.dateKey ?? g?.date ?? '';
+  return typeof v === 'string' ? v : String(v ?? '');
 }
 
 export function numericGradesFor(grades: TeacherGrade[] | undefined, studentId: string, classId?: string): TeacherGrade[] {
   return (grades || [])
+    .filter((g) => !!g && typeof g === 'object')
     .filter((g) => g.studentId === studentId && (!classId || g.classId === classId))
     .filter((g) => parseNumeric(g.value) != null)
-    .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+    // پیش‌تر `a.dateKey.localeCompare` بود؛ اگر رکوردی dateKey نداشت (دادهٔ نسخهٔ
+    // قدیمی یا پشتیبان دست‌کاری‌شده) کل صفحهٔ گزارش‌ها از کار می‌افتاد.
+    .sort((a, b) => gradeDateKey(a).localeCompare(gradeDateKey(b)));
 }
 
 export function gradeAverage(grades: TeacherGrade[] | undefined, studentId: string): number | null {

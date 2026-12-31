@@ -313,7 +313,12 @@ function Shell() {
         <View role="main" style={{ flex: 1, marginRight: isDesktop && stack.length === 0 ? 252 : 0 }}>
           <Suspense fallback={<ScreenSkeleton />}>
             <FadeSlide trigger={stack.length > 0 ? `d${stack.length}:${stack[stack.length - 1].name}` : `t${tab}`} style={{ flex: 1 }}>
-              {stack.length > 0 ? renderDetail() : renderTab()}
+              {/* مرز خطای «سطح صفحه»: اگر یک صفحه به‌خاطر یک رکورد معیوب خطا بدهد،
+                  فقط همان صفحه پیام خطا می‌بیند و نوار تب/منو زنده می‌ماند.
+                  کلید (key) با هر جابه‌جایی عوض می‌شود تا مرز خودش بازنشانی شود. */}
+              <ErrorBoundary key={stack.length > 0 ? `d${stack.length}:${stack[stack.length - 1].name}` : `t${tab}`}>
+                {stack.length > 0 ? renderDetail() : renderTab()}
+              </ErrorBoundary>
             </FadeSlide>
           </Suspense>
         </View>

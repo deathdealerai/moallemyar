@@ -22,6 +22,7 @@ function env(name: string): string {
 
 import { cloudflareAccount, CF_IMAGE_MODEL } from '../lib/teacher/cloudflareAi';
 import { rateLimit } from '../server/ai/rateLimit';
+import { clientIpFrom } from '../server/ai/clientIp';
 import { buildEnginePrompt, translatePromptToEnglish } from '../server/ai/promptEn';
 const CF_MODEL = CF_IMAGE_MODEL;
 const SF_MODEL = 'black-forest-labs/FLUX.1-schnell';
@@ -59,10 +60,10 @@ function cors(req: IncomingMessage, res: ServerResponse): boolean {
 }
 
 function clientIp(req: IncomingMessage): string {
-  const fwd = req.headers['x-forwarded-for'];
-  const first = Array.isArray(fwd) ? fwd[0] : fwd;
-  const ip = String(first || '').split(',')[0].trim() || String(req.headers['x-real-ip'] || '');
-  return ip || 'unknown';
+  return clientIpFrom(
+    req.headers as Record<string, string | string[] | undefined>,
+    (req.socket && (req.socket as any).remoteAddress) || '',
+  );
 }
 
 async function viaCloudflare(prompt: string): Promise<ImgResult> {

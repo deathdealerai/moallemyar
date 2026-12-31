@@ -8,7 +8,19 @@
  */
 import { parseManifestText } from '../../lib/teacher/keyFeed';
 
-const DEFAULT_FEED = 'https://moallemyar-keys.vercel.app/keys.json';
+/**
+ * ⚠ امنیت (کار ۶۲): پیش‌تر اینجا یک نشانی پیش‌فرضِ **عمومی** بود و همان فایل
+ * روی اینترنت کلیدهای واقعی Gemini/Groq را (با CORS باز) برمی‌گرداند؛ یعنی هر
+ * کسی با دانستن یک URL می‌توانست کلیدها را بردارد و سهمیه/حساب را بسوزاند.
+ *
+ * قاعدهٔ اکنون:
+ *  ۱) نشانی فید فقط از متغیر محیطی `KEYS_FEED_URL` می‌آید (هیچ نشانی در کد نیست).
+ *  ۲) فید باید با توکن مشترک `KEYS_FEED_TOKEN` خوانده شود؛ بدون توکن، فید
+ *     خوانده نمی‌شود. میزبان فید هم باید همان توکن را بخواهد.
+ *  ۳) فقط https پذیرفته می‌شود (به‌جز localhost برای توسعه).
+ * راه پیشنهادی و ایمن‌تر: کلیدها را در env سرور (`GEMINI_API_KEYS`/`GROQ_API_KEYS`)
+ * بگذارید و فید را کاملاً کنار بگذارید.
+ */
 const FEED_TTL_MS = 10 * 60 * 1000;
 
 type FeedCache = { at: number; gemini: string[]; groq: string[] };
@@ -32,18 +44,37 @@ function envKeyList(name: 'GEMINI_API_KEYS' | 'GROQ_API_KEYS'): string[] {
 function feedUrl(): string {
   try {
     const v = process.env.KEYS_FEED_URL;
-    if (typeof v === 'string' && v.trim()) return v.trim();
+    if (typeof v === 'string' && v.trim()) {
+      const url = v.trim();
+      if (/^https:\/\//i.test(url) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(url)) return url;
+    }
   } catch {
     /* محیط بدون process */
   }
-  return DEFAULT_FEED;
+  return '';
+}
+
+function feedToken(): string {
+  try {
+    const v = process.env.KEYS_FEED_TOKEN;
+    return typeof v === 'string' ? v.trim() : '';
+  } catch {
+    return '';
+  }
 }
 
 /** فهرست زندهٔ کلیدها با کش ۱۰ دقیقه‌ای (بی‌صدا؛ در خرابی فید، آرایهٔ خالی) */
 async function feedKeys(): Promise<FeedCache> {
   if (feedCache && Date.now() - feedCache.at < FEED_TTL_MS) return feedCache;
+  const url = feedUrl();
+  const token = feedToken();
+  // بدون نشانی یا بدون توکن، فید خوانده نمی‌شود (فید عمومی = افشای کلید)
+  if (!url || !token) return feedCache || { at: 0, gemini: [], groq: [] };
   try {
-    const res = await fetch(feedUrl(), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(8000),
+    });
     if (res.ok) {
       const parsed = parseManifestText(await res.text());
       if (parsed) {

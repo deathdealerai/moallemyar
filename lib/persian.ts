@@ -2,13 +2,22 @@
 
 export const faDigits = ['۰','۱','۲','۳','۴','۵','۶','۷','۸','۹'];
 
-export function toFa(input: string | number): string {
-  return String(input).replace(/[0-9]/g, (d) => faDigits[Number(d)]);
+/**
+ * تبدیل ارقام لاتین به فارسی.
+ *
+ * ورودی «ناشناخته» است، نه فقط رشته/عدد: دادهٔ ذخیره‌شده، پشتیبان دست‌کاری‌شده و
+ * رکوردهای نسخه‌های قدیمی می‌توانند عدد، null یا شیء باشند. پیش‌تر `input.replace`
+ * روی مقدار غیررشته خطا می‌داد و یک رکورد معیوب، کل صفحه را سفید می‌کرد.
+ * اکنون هر ورودی‌ای با String() به رشته تبدیل می‌شود (رفتار رشته/عدد عوض نشده).
+ */
+export function toFa(input: unknown): string {
+  return String(input ?? '').replace(/[0-9]/g, (d) => faDigits[Number(d)]);
 }
 
-export function toEn(input: string): string {
+/** تبدیل ارقام فارسی/عربی به لاتین — ورودی ناشناخته، بدون خطا (همان دلیل toFa) */
+export function toEn(input: unknown): string {
   const arDigits = '٠١٢٣٤٥٦٧٨٩';
-  return input.replace(/[۰-۹٠-٩]/g, (d) => String(d >= '۰' && d <= '۹' ? faDigits.indexOf(d) : arDigits.indexOf(d)));
+  return String(input ?? '').replace(/[۰-۹٠-٩]/g, (d) => String(d >= '۰' && d <= '۹' ? faDigits.indexOf(d) : arDigits.indexOf(d)));
 }
 
 const div = (a: number, b: number) => Math.floor(a / b);

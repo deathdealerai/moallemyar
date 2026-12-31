@@ -83,6 +83,34 @@ export function identityKeys(s: ImportRow | ImportableStudent): string[] {
   return keys;
 }
 
+/**
+ * شناسه‌های «قطعی» برای تشخیص تکرار در ثبت دستی.
+ * عمداً از کلید «فقط نام» استفاده نمی‌شود: دو دانش‌آموز هم‌نام در یک کلاس
+ * واقعی‌اند (دوقلو/نام مشابه) و نباید یکی از آن‌ها رد شود.
+ */
+export function strongIdentityKeys(s: ImportRow | ImportableStudent): string[] {
+  return identityKeys(s).filter((k) => k.startsWith('nid:') || k.startsWith('scode:') || k.startsWith('person:'));
+}
+
+/**
+ * دانش‌آموز تکراری در فهرست کلاس (یا null).
+ * کاربرد: جلوگیری از ثبت دوباره با کلیک پیاپی روی «ذخیره» — پیش‌تر دوبار
+ * کلیک سریع، دو رکورد یکسان می‌ساخت.
+ */
+export function findDuplicateStudent<T extends ImportableStudent>(
+  students: readonly T[],
+  candidate: ImportRow | ImportableStudent,
+  excludeId?: string,
+): T | null {
+  const keys = new Set(strongIdentityKeys(candidate));
+  if (!keys.size) return null;
+  for (const st of students) {
+    if (excludeId && (st as any).id === excludeId) continue;
+    if (strongIdentityKeys(st).some((k) => keys.has(k))) return st;
+  }
+  return null;
+}
+
 const isBlank = (v?: string) => !String(v ?? '').trim();
 
 /** فیلدهای خالیِ دانش‌آموز را از ردیف فایل پر می‌کند؛ مقدار موجود دست‌نخورده می‌ماند */

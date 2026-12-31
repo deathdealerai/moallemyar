@@ -3337,17 +3337,25 @@ test('فاز ۱: کلیدهای سرور — env اول، فید زنده پشت
     assert.deepEqual(withEnv, ['AIzaSERVERKEYAAAAAA', 'AIzaSERVERKEYBBBBBB'], 'env باید مقدم باشد');
 
     delete (process as any).env.GEMINI_API_KEYS;
+    // امنیت (کار ۶۲): فید بدون نشانی و توکنِ محیطی خوانده نمی‌شود
+    (process as any).env.KEYS_FEED_URL = 'https://keys.example.test/feed.json';
+    (process as any).env.KEYS_FEED_TOKEN = 'test-token';
     resetKeysFeedCache();
     let feedHit = '';
-    (globalThis as any).fetch = async (u: any) => {
+    let authHeader = '';
+    (globalThis as any).fetch = async (u: any, init: any) => {
       feedHit = String(u);
+      authHeader = String(init?.headers?.Authorization || '');
       return new Response(JSON.stringify({ gemini: ['AIzaFEEDKEYCCCCCCCC'], groq: ['gsk_feedkey_abcdefghijkl'] }), { status: 200 });
     };
     const viaFeed = await platformKeys('gemini');
     assert.deepEqual(viaFeed, ['AIzaFEEDKEYCCCCCCCC'], 'فید پشتیبان خوانده نشد');
-    assert.ok(feedHit.includes('keys.json'), 'نشانی فید درست نیست');
+    assert.ok(feedHit.includes('feed.json'), 'نشانی فید درست نیست');
+    assert.equal(authHeader, 'Bearer test-token', 'فید باید با توکن خوانده شود');
     assert.deepEqual(await platformKeys('groq'), ['gsk_feedkey_abcdefghijkl'], 'کلید Groq فید خوانده نشد');
 
+    delete (process as any).env.KEYS_FEED_URL;
+    delete (process as any).env.KEYS_FEED_TOKEN;
     (globalThis as any).fetch = async () => { throw new Error('net-down'); };
     resetKeysFeedCache();
     assert.deepEqual(await platformKeys('gemini'), [], 'در خرابی فید باید آرایهٔ خالی (بدون کرش) برگردد');
@@ -6035,4 +6043,153 @@ test('دادهٔ مناسبت‌ها پاک است: بدون عنوان زائد
   assert.ok(up.length >= 5, 'در ۳۰ روز آینده باید مناسبت باشد');
   const keys = up.map((u) => u.jm * 100 + u.jd);
   assert.deepEqual([...keys].sort((a, b) => a - b), keys, 'مناسبت‌های پیش رو باید به ترتیب تاریخ باشند');
+});
+
+test('دادهٔ معیوب باعث سفیدشدن برنامه نمی‌شود: نمرهٔ عددی و تاریخ قدیمی', async () => {
+  const { parseNumeric, numericGradesFor, gradeAverage } = await import('../lib/domain/teacher');
+  const { toEn: en, toFa: fa } = await import('../lib/persian');
+  // پیش‌تر این‌ها استثنا می‌دادند: TypeError: n.replace is not a function / localeCompare
+  assert.equal(en(17.5), '17.5');
+  assert.equal(en(undefined), '');
+  assert.equal(en(null), '');
+  assert.equal(fa(17), '۱۷');
+  assert.equal(parseNumeric(17.5), 17.5);
+  assert.equal(parseNumeric('۱۷٫۵'.replace('٫', '.')), 17.5);
+  const dirty = [
+    { id: 'a', studentId: 's1', classId: 'c1', subject: 'ریاضی', value: 18, date: '1405/09/10' },
+    { id: 'b', studentId: 's1', classId: 'c1', subject: 'ریاضی', value: '۱۵', dateKey: '1405-09-12' },
+    { id: 'c', studentId: 's1', classId: 'c1', subject: 'ریاضی', value: 'نمره ندارد' },
+  ] as any[];
+  const list = numericGradesFor(dirty, 's1', 'c1');
+  assert.equal(list.length, 2, 'فقط نمره‌های عددی قابل محاسبه‌اند');
+  assert.equal(gradeAverage(dirty, 's1'), 16.5);
+});
+
+test('ترمیم رکوردهای نجات‌داده‌شده: value رشته می‌شود و dateKey ساخته می‌شود', async () => {
+  const { normalizeGrades, normalizeAttendance } = await import('../lib/model/migrate');
+  const fixed = normalizeGrades([
+    { id: 'g1', studentId: 's1', classId: 'c1', subject: 'فارسی', value: 19, date: '1405/09/11' },
+    { studentId: 's2', classId: 'c1', subject: 'فارسی', value: 'خیلی خوب' },
+    { studentId: '', classId: 'c1' },
+    'زشت',
+  ]);
+  assert.equal(fixed.length, 2, 'رکورد بی‌دانش‌آموز و ورودی غیرشیء دور ریخته می‌شود');
+  assert.equal(typeof fixed[0].value, 'string');
+  assert.equal(fixed[0].value, '19');
+  assert.equal(fixed[0].dateKey, '1405-09-11');
+  assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(fixed[1].dateKey), 'برای نمرهٔ بی‌تاریخ، تاریخ امروز گذاشته می‌شود');
+  assert.ok(fixed.every((g) => g.id), 'هر نمره شناسه می‌گیرد');
+
+  const att = normalizeAttendance({
+    '1405-09-10': { c1: { s1: 'absent', s2: 'نامعتبر', s3: 7 }, c2: 'x' },
+    '1405-09-11': {},
+    bad: null,
+  });
+  assert.deepEqual(att, { '1405-09-10': { c1: { s1: 'absent' } } }, 'وضعیت ناشناخته و روز خالی نگه داشته نمی‌شوند');
+});
+
+test('مهاجرت دادهٔ قدیمی، نمره‌های کاربر را حذف نمی‌کند', async () => {
+  const { migrate } = await import('../lib/model/migrate');
+  const out = migrate({
+    classes: [{ id: 'c1', name: 'هفتم ۱', students: [] }],
+    grades: [{ studentId: 's1', classId: 'c1', subject: 'ریاضی', value: 20, dateKey: '1405-09-20' }],
+  } as any);
+  assert.equal(out.grades.length, 1, 'نمرهٔ معتبر باید بماند');
+  assert.equal(out.grades[0].value, '20');
+  assert.equal(out.grades[0].dateKey, '1405-09-20');
+});
+
+test('امنیت: IP کلاینت از هدر جعلی گرفته نمی‌شود (دورزدن محدودیت نرخ)', async () => {
+  const { clientIpFrom, isIp } = await import('../server/ai/clientIp');
+  // مهاجم هدر را جعل می‌کند؛ پراکسی معتبر IP واقعی را به انتهای زنجیره می‌افزاید
+  assert.equal(clientIpFrom({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8' }), '5.6.7.8');
+  assert.equal(clientIpFrom({ 'x-forwarded-for': '1.2.3.4' }), '1.2.3.4');
+  // x-real-ip اولویت دارد (Vercel خودش می‌نویسد)
+  assert.equal(clientIpFrom({ 'x-real-ip': '9.9.9.9', 'x-forwarded-for': '1.1.1.1' }), '9.9.9.9');
+  // هدر جعلیِ نامعتبر پذیرفته نمی‌شود
+  assert.equal(clientIpFrom({ 'x-forwarded-for': 'evil, <script>' }), 'unknown');
+  assert.equal(clientIpFrom({ 'x-real-ip': 'not-an-ip' }), 'unknown');
+  // سرور بدون پراکسی (دسکتاپ): هدرها نادیده گرفته می‌شوند
+  assert.equal(clientIpFrom({ 'x-forwarded-for': '1.2.3.4' }, '::ffff:10.0.0.5', false), '10.0.0.5');
+  assert.equal(isIp('256.1.1.1'), false);
+  assert.equal(isIp('192.168.0.1'), true);
+});
+
+test('امنیت: سقف حافظهٔ محدودیت نرخ، سهمیهٔ همه را بازنشانی نمی‌کند', async () => {
+  const { rateLimit, resetRateLimit } = await import('../server/ai/rateLimit');
+  resetRateLimit();
+  const now = 1_700_000_000_000;
+  // کاربر فعال سهمیه‌اش را مصرف می‌کند (تازه‌ترین فعالیت)
+  for (let i = 0; i < 12; i += 1) assert.equal(rateLimit('active-user', now).ok, true);
+  assert.equal(rateLimit('active-user', now).ok, false, 'بعد از ۱۲ درخواست باید 429 بدهد');
+  // سیل درخواست از IPهای جعلی با همان بازهٔ زمانی واقعی
+  let blockedByGlobal = false;
+  for (let i = 0; i < 5_200; i += 1) {
+    const r = rateLimit(`spoof-${i}`, now);
+    if (!r.ok) blockedByGlobal = true;
+  }
+  assert.equal(blockedByGlobal, true, 'سیل درخواست باید با سقف همگانی بسته شود');
+  assert.equal(rateLimit('active-user', now).ok, false, 'کاربر مصرف‌کننده نباید سهمیهٔ تازه بگیرد');
+});
+
+test('امنیت: هیچ نشانی عمومی کلید در کد سرور سخت‌کد نشده و فید بدون توکن خوانده نمی‌شود', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync('server/ai/keys.ts', 'utf8');
+  assert.equal(/https?:\/\/[^\s'"]+\/keys\.json/.test(src), false, 'نشانی فید کلید نباید در کد باشد');
+  assert.ok(src.includes('KEYS_FEED_URL') && src.includes('KEYS_FEED_TOKEN'), 'فید فقط با env و توکن');
+  const { platformKeys, resetKeysFeedCache } = await import('../server/ai/keys');
+  delete process.env.KEYS_FEED_URL;
+  delete process.env.KEYS_FEED_TOKEN;
+  delete process.env.GEMINI_API_KEYS;
+  resetKeysFeedCache();
+  assert.deepEqual(await platformKeys('gemini'), [], 'بدون env و بدون فید، هیچ کلیدی نباید بیاید');
+});
+
+test('امنیت: درگاه‌های AI درخواست بین‌مبدأ (سوءاستفادهٔ سهمیه) را رد می‌کنند', async () => {
+  const { checkOrigin } = await import('../server/ai/originGuard');
+  // اپ نیتیو و اسکریپت سرور: بدون Origin
+  assert.equal(checkOrigin({}).ok, true, 'درخواست بدون Origin باید مجاز باشد');
+  // سایت مهاجم
+  const evil = checkOrigin({ origin: 'https://evil.example', host: 'moallemyar.ir' });
+  assert.equal(evil.ok, false, 'مبدأ بیگانه باید رد شود');
+  // هم‌مبدأ
+  assert.equal(checkOrigin({ origin: 'https://moallemyar.ir', host: 'moallemyar.ir' }).ok, true);
+  assert.equal(checkOrigin({ origin: 'https://moallemyar.ir', 'x-forwarded-host': 'moallemyar.ir' }).ok, true);
+  // دامنهٔ رسمی دیگر و پیش‌نمایش محلی
+  assert.equal(checkOrigin({ origin: 'https://www.moallemyar.ir', host: 'moallemyar.ir' }).ok, true);
+  assert.equal(checkOrigin({ origin: 'http://localhost:8081' }).ok, true);
+  // جعل: Origin و میزبان هر دو در اختیار مهاجم (DNS rebinding) نباید بگذرد
+  assert.equal(checkOrigin({ origin: 'https://evil.example', host: 'evil.example' }).ok, false);
+  // پیش‌نمایش‌های خودمان باید کار کنند
+  assert.equal(checkOrigin({ origin: 'https://moallemyar-abc.vercel.app', host: 'moallemyar-abc.vercel.app' }).ok, true);
+});
+
+test('امنیت: میزبان استقرار سفارشی از env پذیرفته می‌شود (بدون باز کردن راه مهاجم)', async () => {
+  const { checkOrigin } = await import('../server/ai/originGuard');
+  process.env.ALLOWED_ORIGIN_HOSTS = 'app.school.example';
+  try {
+    assert.equal(checkOrigin({ origin: 'https://app.school.example', host: 'app.school.example' }).ok, true);
+    assert.equal(checkOrigin({ origin: 'https://evil.example', host: 'evil.example' }).ok, false);
+  } finally {
+    delete process.env.ALLOWED_ORIGIN_HOSTS;
+  }
+});
+
+test('ضدتکرار: کلیک پیاپی روی «ذخیره» دانش‌آموز تکراری نمی‌سازد', async () => {
+  const { findDuplicateStudent, strongIdentityKeys } = await import('../lib/domain/students');
+  const students = [
+    { id: 's1', name: 'آبتین اسعدی', fatherName: 'رضا', studentCode: '4001234' },
+    { id: 's2', name: 'زهرا محمدی', fatherName: 'علی' },
+  ] as any[];
+  // همان کد دانش‌آموزی با نام نویسه‌ای متفاوت
+  assert.equal(findDuplicateStudent(students, { name: 'آبتین  اسعدی', studentCode: '۴۰۰۱۲۳۴' } as any)?.id, 's1');
+  // همان نام و نام پدر
+  assert.equal(findDuplicateStudent(students, { name: 'زهرا محمدی', fatherName: 'علی' } as any)?.id, 's2');
+  // ویرایش خودِ رکورد، تکراری حساب نمی‌شود
+  assert.equal(findDuplicateStudent(students, { name: 'زهرا محمدی', fatherName: 'علی' } as any, 's2'), null);
+  // دو دانش‌آموز هم‌نام بدون نام پدر: تکرار اعلام نمی‌شود (واقعیت کلاس)
+  assert.equal(findDuplicateStudent(students, { name: 'زهرا محمدی' } as any), null);
+  // دانش‌آموز تازه
+  assert.equal(findDuplicateStudent(students, { name: 'سینا نوری', fatherName: 'حسن', studentCode: '4099999' } as any), null);
+  assert.deepEqual(strongIdentityKeys({ name: 'فقط نام' } as any), [], 'کلید «فقط نام» باید کنار گذاشته شود');
 });

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, View } from 'react-native';
 import { Ionicons } from '../lib/icons';
 import { T, Row, useTheme } from './ui';
-import { inkOn, primaryActionColor } from '../lib/theme';
+import { inkOn, primaryActionColor, R } from '../lib/theme';
 import { PressableScale } from './motion';
 
 const STORAGE_KEY = 'moallemyar.install.dismissed';
@@ -21,6 +21,8 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
   const [iosHint, setIosHint] = useState(false);
   const [hasPrompt, setHasPrompt] = useState(false);
   const y = useRef(new Animated.Value(140)).current;
+  const cardRef = useRef<any>(null);
+  const hiddenForSession = useRef(false);
 
   useEffect(() => {
     if (!IS_WEB || typeof window === 'undefined') return;
@@ -56,6 +58,27 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
     };
   }, [y]);
 
+  /**
+   * کار ۶۲ — رفع باگ «بنر جلوی دکمه‌ها را می‌گیرد»:
+   * بنر شناور است و روی محتوای پایین صفحه (مثلاً دکمهٔ افزودن/ردیف آخر فهرست)
+   * می‌افتاد؛ آزمون واقعی نشان داد تپ روی کنترل زیرین به بنر می‌خورد و هیچ
+   * اتفاقی نمی‌افتاد. اکنون با نخستین ضربهٔ بیرون از بنر، خودش کنار می‌رود.
+   */
+  useEffect(() => {
+    if (!visible || !IS_WEB || typeof window === 'undefined') return;
+    const onDown = (e: any) => {
+      const node = cardRef.current as any;
+      const target = e?.target as any;
+      if (!node || !target) return;
+      const inside = typeof node.contains === 'function' ? node.contains(target) : false;
+      if (inside) return;
+      hiddenForSession.current = true;
+      Animated.timing(y, { toValue: 200, duration: 180, useNativeDriver: false }).start(() => setVisible(false));
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  }, [visible, y]);
+
   const dismiss = () => {
     try { localStorage.setItem(STORAGE_KEY, '1'); } catch {}
     Animated.timing(y, { toValue: 160, duration: 220, useNativeDriver: false }).start(() => setVisible(false));
@@ -87,14 +110,15 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
       }}
     >
       <View
+        ref={cardRef}
         style={{
           width: '100%',
           maxWidth: 520,
           backgroundColor: theme.card,
-          borderRadius: 20,
+          borderRadius: R.lg,
           borderWidth: 1,
           borderColor: theme.border,
-          padding: 16,
+          padding: 12,
           shadowColor: '#000',
           shadowOpacity: 0.14,
           shadowRadius: 18,
@@ -102,32 +126,28 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
           elevation: 8,
         }}
       >
-        <Row gap={12} style={{ alignItems: 'center' }}>
-          <View style={{ width: 42, height: 42, borderRadius: 16, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="phone-portrait-outline" size={21} color={theme.primary} />
+        <Row gap={10} style={{ alignItems: 'center' }}>
+          <View style={{ width: 36, height: 36, borderRadius: R.md, backgroundColor: theme.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="phone-portrait-outline" size={19} color={theme.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <T size={13} weight="800">معلم‌یار را نصب کن</T>
-            <T size={11.5} color={theme.muted} style={{ marginTop: 4, lineHeight: 18 }}>
-              {hasPrompt
-                ? 'مثل یک اپ واقعی، روی صفحهٔ اصلی و بدون نیاز به مرورگر.'
-                : 'در منوی مرورگر ← «افزودن به صفحهٔ اصلی». بعد از آن آفلاین هم باز می‌شود.'}
+            <T size={12.5} weight="800">معلم‌یار را نصب کن</T>
+            <T size={11} color={theme.muted} style={{ marginTop: 2, lineHeight: 16 }} numberOfLines={1}>
+              {hasPrompt ? 'مثل یک اپ واقعی، بدون مرورگر.' : 'منوی مرورگر ← افزودن به صفحهٔ اصلی.'}
             </T>
           </View>
+          <PressableScale onPress={install} scaleTo={0.95} haptic="medium" accessibilityRole="button" accessibilityLabel={iosHint && !hasPrompt ? 'راهنمای نصب' : 'نصب روی دستگاه'}>
+            <Row gap={4} style={{ alignItems: 'center', justifyContent: 'center', backgroundColor: installBg, borderRadius: R.md, paddingHorizontal: 12, minHeight: 44 }}>
+              <Ionicons name={iosHint && !hasPrompt ? 'information-circle-outline' : 'download-outline'} size={15} color={installInk} />
+              <T size={11.5} weight="800" color={installInk}>{iosHint && !hasPrompt ? 'راهنما' : 'نصب'}</T>
+            </Row>
+          </PressableScale>
           <PressableScale onPress={dismiss} haptic={null} scaleTo={0.9} accessibilityRole="button" accessibilityLabel="بستن" style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 30, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
               <Ionicons name="close" size={16} color={theme.muted} />
             </View>
           </PressableScale>
         </Row>
-
-        <PressableScale onPress={install} style={{ marginTop: 8 }} scaleTo={0.975} haptic="medium">
-          {/* پیش‌تر سفید روی primaryDeep در تم تیره ۳٫۳:۱ می‌شد (نقض AA)؛ حالا جوهر روی همان سطح محاسبه می‌شود */}
-          <Row gap={6} style={{ alignItems: 'center', justifyContent: 'center', backgroundColor: installBg, borderRadius: 16, paddingVertical: 12, minHeight: 44 }}>
-            <Ionicons name={iosHint && !hasPrompt ? 'information-circle-outline' : 'download-outline'} size={16} color={installInk} />
-            <T size={12.5} weight="800" color={installInk}>{iosHint && !hasPrompt ? 'راهنمای نصب' : 'نصب روی دستگاه'}</T>
-          </Row>
-        </PressableScale>
       </View>
     </Animated.View>
   );

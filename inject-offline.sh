@@ -90,7 +90,15 @@ else
   ASSET_JS="[$ASSET_JS]"
   echo "  • $(printf '%s\n' "$ASSETS" | wc -l | tr -d ' ') باندل برای پیش‌کش ثبت شد"
 fi
-sed "s|__BUILD_ASSETS__|$ASSET_JS|" "$SRC/sw.js" > "$DIST/sw.js"
+# نسخهٔ کش: از version.json (یا app.json) — با هر انتشار عوض می‌شود
+SW_VERSION="moallemyar-v3"
+if [ -f "$DIST/version.json" ]; then
+  V_NAME=$(python3 -c "import json;print(json.load(open('$DIST/version.json')).get('version',''))" 2>/dev/null || true)
+  V_CODE=$(python3 -c "import json;print(json.load(open('$DIST/version.json')).get('versionCode',''))" 2>/dev/null || true)
+  if [ -n "$V_NAME" ]; then SW_VERSION="moallemyar-$V_NAME${V_CODE:+-$V_CODE}"; fi
+fi
+echo "→ نسخهٔ کش سرویس‌ورکر: $SW_VERSION"
+sed -e "s|__BUILD_ASSETS__|$ASSET_JS|" -e "s|__SW_VERSION__|$SW_VERSION|" "$SRC/sw.js" > "$DIST/sw.js"
 
 # اگر قبلاً تزریق شده، تگ‌های قدیمی را پاک کن تا تکراری نشوند
 if grep -q 'MOALLEMYAR-PWA-START' "$HTML" 2>/dev/null; then

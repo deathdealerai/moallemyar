@@ -7,6 +7,7 @@
  * ارتقای دادهٔ ذخیره‌شده به ساختار نسخهٔ جاری — بدون از دست رفتن اطلاعات
  * ------------------------------------------------------------------ */
 import { seed } from './seed';
+import { normalizeDateKey } from '../domain/dateKey';
 import type { DataShape } from './types';
 
 // ---------- Migration ----------
@@ -34,6 +35,63 @@ const DROP_KEYS = [
  * اگر بخشی از داده نزد کاربر نبود، خالی می‌ماند تا داده‌ی نمونه با
  * اطلاعات واقعی مدرسه قاطی نشود. داده‌های نمونه فقط در نصب تازه می‌آید.
  */
+
+/* ------------------------------------------------------------------ *
+ * ترمیم شکل رکوردها (بدون از دست دادن داده)
+ * ------------------------------------------------------------------ */
+
+/** وضعیت‌های مجاز حضور — هر مقدار ناشناخته «حاضر» نمی‌شود، نادیده گرفته می‌شود */
+const ATTEND_STATUSES = new Set(['present', 'absent', 'late', 'excused', 'unexcused']);
+
+/**
+ * نمره‌های معلم: value همیشه رشته، dateKey همیشه «YYYY-MM-DD».
+ * رکورد بدون دانش‌آموز/کلاس دور ریخته می‌شود (قابل نمایش نیست).
+ */
+export function normalizeGrades(input: unknown): any[] {
+  if (!Array.isArray(input)) return [];
+  const out: any[] = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== 'object') continue;
+    const g: any = raw;
+    const studentId = typeof g.studentId === 'string' ? g.studentId : '';
+    const classId = typeof g.classId === 'string' ? g.classId : '';
+    if (!studentId || !classId) continue;
+    const value = g.value == null ? '' : typeof g.value === 'string' ? g.value : String(g.value);
+    const dateKey = normalizeDateKey(g.dateKey ?? g.date ?? undefined);
+    out.push({
+      ...g,
+      id: typeof g.id === 'string' && g.id ? g.id : `g-${classId}-${studentId}-${dateKey}-${out.length}`,
+      studentId,
+      classId,
+      subject: typeof g.subject === 'string' ? g.subject : '',
+      kind: typeof g.kind === 'string' ? g.kind : 'numeric',
+      value,
+      dateKey,
+    });
+  }
+  return out;
+}
+
+/** حضور: کلیدها رشته، مقادیر یکی از پنج وضعیت مجاز */
+export function normalizeAttendance(input: unknown): Record<string, Record<string, Record<string, string>>> {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  const out: Record<string, Record<string, Record<string, string>>> = {};
+  for (const [day, byClass] of Object.entries(input as Record<string, any>)) {
+    if (!byClass || typeof byClass !== 'object') continue;
+    const cls: Record<string, Record<string, string>> = {};
+    for (const [classId, records] of Object.entries(byClass as Record<string, any>)) {
+      if (!records || typeof records !== 'object') continue;
+      const map: Record<string, string> = {};
+      for (const [studentId, status] of Object.entries(records as Record<string, any>)) {
+        if (typeof status === 'string' && ATTEND_STATUSES.has(status)) map[studentId] = status;
+      }
+      if (Object.keys(map).length) cls[classId] = map;
+    }
+    if (Object.keys(cls).length) out[day] = cls;
+  }
+  return out;
+}
+
 export function migrate(loaded: Partial<DataShape> & Record<string, any>): DataShape {
   const defaults = seed();
   const base = { ...defaults } as DataShape & Record<string, any>;
@@ -50,6 +108,13 @@ export function migrate(loaded: Partial<DataShape> & Record<string, any>): DataS
     }
     (base as any)[k] = Array.isArray(v) ? v : [];
   });
+  // ⚠ رکوردهای خرابِ نجات‌داده‌شده (نسخهٔ قدیمی، پشتیبان دست‌کاری‌شده، ایمپورت AI):
+  // اگر یک نمره `value` عددی یا `dateKey` نداشته باشد، صفحهٔ گزارش‌ها خطا می‌داد و
+  // کل برنامه سفید می‌شد. اکنون رکوردها یک‌بار هنگام بارگذاری «ترمیم» می‌شوند
+  // (داده دور ریخته نمی‌شود؛ فقط شکل آن به قرارداد فعلی برمی‌گردد).
+  (base as any).grades = normalizeGrades((base as any).grades);
+  (base as any).attendance = normalizeAttendance((base as any).attendance);
+
   // ⚠ حذف کامل قابلیت «اسناد» (۱۴۰۵): دادهٔ اسناد همیشه پاک می‌شود — پاک‌سازی غیرقابل‌بازگشت.
   base.documents = [];
   // پیکربندی‌ها: اگر نبود، پیش‌فرض

@@ -6,7 +6,10 @@
  *   بقیه → network با fallback به کش
  * نسخه را با هر انتشار عوض کن تا کش قدیمی پاک شود.
  */
-const VERSION = 'moallemyar-v3';
+// نسخه هنگام بیلد از web/version.json تزریق می‌شود (inject-offline.sh).
+// پیش‌تر رشتهٔ ثابت بود؛ نتیجه: کش هر انتشار انبار می‌شد و نسخهٔ قدیمی هرگز
+// پاک نمی‌شد. با نسخهٔ تزریقی، activate کش‌های نسخه‌های قبلی را پاک می‌کند.
+const VERSION = '__SW_VERSION__';
 
 // فهرست باندل‌های هش‌دار که inject-offline.sh هنگام بیلد در همین جا تزریق می‌کند
 const BUILD_ASSETS = __BUILD_ASSETS__;
