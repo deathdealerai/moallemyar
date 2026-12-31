@@ -44,7 +44,7 @@ process.stdout.write(buildInfographicSvg(data as any));
 `,
 );
 const bundle = join(dir, 'gen.cjs');
-execFileSync(join(ROOT, 'node_modules/.bin/esbuild'), [genPath, '--bundle', '--platform=node', '--format=cjs', `--outfile=${bundle}`, '--log-level=error'], { stdio: 'inherit' });
+execFileSync(process.platform === 'win32' ? join(ROOT, 'node_modules/.bin/esbuild.cmd') : join(ROOT, 'node_modules/.bin/esbuild'), [genPath, '--bundle', '--platform=node', '--format=cjs', `--outfile=${bundle}`, '--log-level=error'], { stdio: 'inherit' });
 const svg = execFileSync('node', [bundle], { encoding: 'utf8' });
 writeFileSync(join(dir, 'info.svg'), svg);
 
