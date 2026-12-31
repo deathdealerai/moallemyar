@@ -169,8 +169,11 @@ jobs:
       - name: بسته‌بندی .ipa
         run: |
           set -euo pipefail
-          APP=$(find ios/build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
-          test -n "$APP"
+          # مسیر خروجی xcodebuild به -derivedDataPath بستگی دارد (اجرا از ریشهٔ مخزن
+          # یا از پوشهٔ ios)؛ هر دو حالت جست‌وجو می‌شود تا بسته‌بندی قطعی باشد.
+          APP=$(find . -maxdepth 6 -type d -name '*.app' -path '*Release-iphoneos*' | head -1)
+          test -n "$APP" || { echo "::error::هیچ .app در خروجی xcodebuild پیدا نشد"; find . -maxdepth 4 -type d -name '*.app' | head; exit 1; }
+          echo "app: $APP"
           OUT="moallemyar-${{ needs.preflight.outputs.name }}-${{ needs.preflight.outputs.code }}-ios-unsigned.ipa"
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/
