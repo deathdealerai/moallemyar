@@ -132,7 +132,7 @@ export function InstallBanner({ bottomOffset = 0 }: { bottomOffset?: number }) {
           </View>
           <View style={{ flex: 1 }}>
             <T size={12.5} weight="800">معلم‌یار را نصب کن</T>
-            <T size={11} color={theme.muted} style={{ marginTop: 2, lineHeight: 16 }} numberOfLines={1}>
+            <T size={11} color={theme.muted} style={{ marginTop: 4, lineHeight: 16 }} numberOfLines={1}>
               {hasPrompt ? 'مثل یک اپ واقعی، بدون مرورگر.' : 'منوی مرورگر ← افزودن به صفحهٔ اصلی.'}
             </T>
           </View>

@@ -550,7 +550,7 @@ export function People({ onBack, navigate, embedded = false, initialClassId, foc
                   {iHint.section ? `${iHint.className ? ' · ' : ''}شعبه: «${iHint.section}»` : ''}
                   {' — '}مقصد را تأیید کنید؛ بدون تأیید شما هیچ کلاسی ساخته نمی‌شود.
                 </T>
-                <View style={{ marginTop: 10, flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
+                <View style={{ marginTop: 12, flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
                   {iMatch.kind === 'existing' ? (
                     <Pressable
                       accessibilityLabel={`افزودن به کلاس ${iMatch.name}`}

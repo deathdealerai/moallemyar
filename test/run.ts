@@ -6367,3 +6367,32 @@ test('صفحات حقوقی: قوانین استفاده وجود دارد و ا
   assert.ok(more.includes('TERMS_URL') && more.includes('PRIVACY_URL'), 'فوتر «بیشتر» پیوند حقوقی ندارد');
   assert.ok(more.includes('APP_VERSION'), 'فوتر نسخهٔ برنامه را نشان نمی‌دهد');
 });
+
+test('شبکهٔ ۴px: هیچ فاصلهٔ غیرمضرب ۴ در چیدمان کامپوننت‌ها نماند', async () => {
+  const { readdir, readFile } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const roots = ['components', 'screens'];
+  const files: string[] = [];
+  const walk = async (dir: string) => {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== 'node_modules') await walk(p); }
+      else if (e.name.endsWith('.tsx')) files.push(p);
+    }
+  };
+  for (const r of roots) await walk(r);
+  const SPACING = /\b(padding|margin|gap|paddingHorizontal|paddingVertical|paddingTop|paddingBottom|paddingLeft|paddingRight|marginTop|marginBottom|marginHorizontal|marginVertical|marginLeft|marginRight)\s*:\s*(\d+(?:\.\d+)?)/g;
+  const offenders: string[] = [];
+  for (const f of files) {
+    const lines = (await readFile(f, 'utf8')).split('\n');
+    lines.forEach((line, i) => {
+      // CSS چاپی/خروجی (px, mm, pt) و توضیح‌ها از شبکهٔ ۴px مستثنا هستند
+      if (line.includes('px') || line.includes('mm') || line.includes('pt') || line.trim().startsWith('//') || line.trim().startsWith('*')) return;
+      for (const m of line.matchAll(SPACING)) {
+        const v = Number(m[2]);
+        if (v && v % 4 !== 0) offenders.push(`${f}:${i + 1} ${m[1]}:${m[2]}`);
+      }
+    });
+  }
+  assert.deepEqual(offenders, [], 'فاصلهٔ خارج از شبکهٔ ۴px: ' + offenders.join(' · '));
+});

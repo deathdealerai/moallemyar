@@ -118,7 +118,7 @@ export function MoreTeacher({ navigate }: { navigate: (n: string, p?: any) => vo
         <View style={{ alignItems: 'center', marginTop: 20 }}>
           <T size={12} color={theme.muted}>معلم‌یار — دستیار هوشمند معلمان ایران • نسخهٔ {toFa(APP_VERSION)}</T>
           <T size={12} weight="700" color={theme.subtext} style={{ marginTop: 4 }}>{APP_DESIGNER_LINE}</T>
-          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 10 }}>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 12 }}>
             <Pressable onPress={() => openExternalUrl(PRIVACY_URL, false)} accessibilityRole="link" accessibilityLabel="سیاست حریم خصوصی" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
               <T size={12} weight="700" color={theme.primary}>حریم خصوصی</T>
             </Pressable>
