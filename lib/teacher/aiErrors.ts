@@ -10,7 +10,7 @@ import { toFa } from '../persian';
 export type RemoteOk = { ok: true; text: string; /** موتور واقعیِ پاسخ‌دهنده (اگر با پلهٔ یدکی آمده باشد) */ engine?: EngineName };
 export type RemoteErr = {
   ok: false;
-  code: 'limit' | 'network' | 'unknown' | 'key';
+  code: 'limit' | 'network' | 'timeout' | 'unknown' | 'key';
   retryAfterSec?: number;
   message: string;
   /** جزئیات فنی برای لاگ/ردیابی (کد وضعیت تلاش‌ها) — هرگز به کاربر نشان داده نمی‌شود */
@@ -27,6 +27,8 @@ export function remoteErrorFa(code: RemoteErr['code'], retryAfterSec?: number): 
     return `سهمیهٔ رایگان هوش مصنوعی موقتاً پر شده است.${s}`;
   }
   if (code === 'network') return 'اتصال اینترنت برقرار نشد؛ اینترنت را بررسی کن و دوباره تلاش کن.';
+  // کار ۶۶ — تایم‌اوت با پیام جدا: کاربر باید بداند مشکل «کندی سرویس» بود، نه اینترنت او
+  if (code === 'timeout') return 'پاسخ سرویس دیر شد و در زمان مجاز کامل نشد؛ کمی بعد دوباره تلاش کن. کارهای دیگرت آفلاین در دسترس است.';
   if (code === 'key') return 'کلید Google Gemini معتبر نیست؛ کلید را اصلاح یا حذف کن.';
   return 'پاسخ دریافت نشد؛ دوباره تلاش کن.';
 }

@@ -21,6 +21,7 @@ import { SnackbarProvider } from './components/kit/snackbar';
 import { ContactSheetProvider } from './components/ContactSheet';
 import { GlobalSearch, SearchTarget } from './components/GlobalSearch';
 import { Onboarding } from './components/Onboarding';
+import { OfflineBanner } from './components/OfflineBanner';
 import { TOUR_STORAGE_KEY, GUIDES, TOUR_SECTIONS, type TourSectionId } from './lib/tour';
 import { useTourTarget } from './components/tour/registry';
 import { loadJSON, saveJSONStrict } from './lib/storage';
@@ -308,6 +309,8 @@ function Shell() {
     <NavProvider value={{ openMenu, navigate, goTab, openSearch: () => setSearchOpen(true), openHelp: (section?: string) => (section ? startGuide(section as TourSectionId) : setHelpOpen(true)) }}>
       <View style={{ flex: 1, backgroundColor: theme.bg }}>
         <StatusBar style={theme.dark ? 'light' : 'dark'} />
+        {/* نوار آفلاین سراسری: یک ردیف باریک در جریان چیدمان، بدون پوشاندن دکمه‌ها */}
+        <OfflineBanner />
         {/* معادل adjustResize برای اندروید ۱۵ (edge-to-edge) */}
         <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
         <View role="main" style={{ flex: 1, marginRight: isDesktop && stack.length === 0 ? 252 : 0 }}>

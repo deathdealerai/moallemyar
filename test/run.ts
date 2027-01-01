@@ -6312,3 +6312,24 @@ test('یکدستی واژه: تنها عبارت مجاز برای تلاش دو
   }
   assert.deepEqual(offenders, [], 'واژهٔ ناهمسان برای تلاش دوباره پیدا شد: ' + offenders.join(', '));
 });
+
+test('آفلاین سراسری: نوار آفلاین به رویدادهای مرورگر گوش می‌دهد و در چیدمان اپ نشسته است', () => {
+  const banner = readFileSync('components/OfflineBanner.tsx', 'utf8');
+  assert.ok(banner.includes("addEventListener('offline'"), 'نوار آفلاین رویداد آفلاین را نمی‌گیرد');
+  assert.ok(banner.includes("addEventListener('online'"), 'بازگشت اینترنت نوار را پنهان نمی‌کند');
+  assert.ok(banner.includes('کارهای کلاس آفلاین ذخیره می‌شوند'), 'پیام روشن‌گر آفلاین نیست');
+  assert.ok(banner.includes('accessibilityRole="alert"'), 'نوار آفلاین برای صفحه‌خوان اعلام نمی‌شود');
+  const app = readFileSync('App.tsx', 'utf8');
+  assert.ok(app.includes('<OfflineBanner />'), 'نوار آفلاین در ریشهٔ اپ سوار نشده است');
+});
+
+test('تایم‌اوت: خطای «سرویس دیر شد» از خطای اینترنت جداست', async () => {
+  const { remoteErrorFa } = await import('../lib/teacher/aiErrors');
+  const t = remoteErrorFa('timeout' as any);
+  const n = remoteErrorFa('network');
+  assert.ok(t.includes('دیر شد'), 'پیام تایم‌اوت روشن نیست: ' + t);
+  assert.notEqual(t, n, 'پیام تایم‌اوت و اینترنت نباید یکی باشند');
+  const client = readFileSync('lib/teacher/aiClient.ts', 'utf8');
+  assert.ok(/timedOut\s*=\s*true/.test(client), 'تایم‌اوت در کلاینت تشخیص داده نمی‌شود');
+  assert.ok(client.includes("code: 'timeout'"), 'کد خطای تایم‌اوت برگردانده نمی‌شود');
+});

@@ -74,7 +74,7 @@ type ChatMsg = {
   text: string;
   prompt?: string;
   status?: 'pending' | 'done' | 'error' | 'offline';
-  errorCode?: 'limit' | 'network' | 'unknown' | 'key' | 'imagePrompt' | 'infographicUnverified';
+  errorCode?: 'limit' | 'network' | 'timeout' | 'unknown' | 'key' | 'imagePrompt' | 'infographicUnverified';
   retryAfterSec?: number;
   approved?: boolean;
   rejected?: boolean;

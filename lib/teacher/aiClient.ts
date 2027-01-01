@@ -153,7 +153,9 @@ async function consumeSse(res: Response, onDelta?: (full: string) => void): Prom
 /** گفت‌وگو با دستیار از طریق سرور همین اپ — جریانی، قابل توقف با signal */
 export async function askAI(turns: ChatTurn[], opts: AskAiOpts = {}): Promise<AskAiResult> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 120_000);
+  // تایم‌اوت خودمان را از لغو کاربر جدا نگه می‌داریم تا پیام خطا صادق باشد
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, opts.timeoutMs ?? 120_000);
   const onAbort = () => controller.abort();
   opts.signal?.addEventListener('abort', onAbort);
 
@@ -181,6 +183,7 @@ export async function askAI(turns: ChatTurn[], opts: AskAiOpts = {}): Promise<As
 
     return await consumeSse(res, opts.onDelta);
   } catch {
+    if (timedOut) return { ok: false, code: 'timeout', message: remoteErrorFa('timeout') };
     return { ok: false, code: 'network', message: remoteErrorFa('network') };
   } finally {
     clearTimeout(timer);
@@ -205,7 +208,8 @@ export type AnalyzeOpts = {
 /** تحلیل سند پیوسته از طریق /api/ai/analyze — استخراج متن سمت سرور، جریان SSE همانند چت */
 export async function analyzeAI(opts: AnalyzeOpts): Promise<AskAiResult> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 150_000);
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, opts.timeoutMs ?? 150_000);
   const onAbort = () => controller.abort();
   opts.signal?.addEventListener('abort', onAbort);
 
@@ -226,6 +230,7 @@ export async function analyzeAI(opts: AnalyzeOpts): Promise<AskAiResult> {
     });
     return await consumeSse(res, opts.onDelta);
   } catch {
+    if (timedOut) return { ok: false, code: 'timeout', message: remoteErrorFa('timeout') };
     return { ok: false, code: 'network', message: remoteErrorFa('network') };
   } finally {
     clearTimeout(timer);
