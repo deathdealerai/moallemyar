@@ -6407,3 +6407,16 @@ test('اسکلتون هم‌شکل: هر نوع صفحه اسکلت هم‌ان�
   assert.ok(app.includes('skeletonVariant'), 'اپ شکل اسکلت را بر پایهٔ مقصد انتخاب نمی‌کند');
   assert.ok(app.includes("route === 'AiAssistant'"), 'صفحهٔ گفتگو اسکلت چت نمی‌گیرد');
 });
+
+test('صفحات حقوقی: نسخهٔ سرصفحه با نسخهٔ برنامه هم‌تراز است و هنگام انتشار خودکار به‌روز می‌شود', async () => {
+  const { checkVersions, readVersions } = await import('../tools/release/version-sync.mjs');
+  const res = checkVersions(readVersions());
+  assert.ok('web/privacy.html · نسخهٔ سرصفحه' in res.map, 'نسخهٔ حریم خصوصی بررسی نمی‌شود');
+  assert.ok('web/terms.html · نسخهٔ سرصفحه' in res.map, 'نسخهٔ قوانین بررسی نمی‌شود');
+  assert.deepEqual(res.problems, [], `ناهم‌ترازی: ${res.problems.join(' | ')}`);
+  const vs = readFileSync('tools/release/version-sync.mjs', 'utf8');
+  assert.ok(vs.includes('applyLegalVersions'), 'به‌روزرسانی خودکار نسخهٔ صفحات حقوقی وصل نشده است');
+  const privacy = readFileSync('web/privacy.html', 'utf8');
+  assert.ok(/آخرین به‌روزرسانی: [۰-۹]+ /.test(privacy), 'تاریخ به‌روزرسانی حریم خصوصی نیست');
+  assert.ok(!privacy.includes('۱٫۰٫۲۰'), 'نسخهٔ کهنه در حریم خصوصی مانده است');
+});

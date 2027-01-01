@@ -25,6 +25,12 @@ export function readVersions() {
   const appVersionTs = (read('lib/updates.ts').match(/export const APP_VERSION = '([^']*)'/) || [])[1] || '';
   const webVersion = JSON.parse(read('web/version.json'));
   const pkg = JSON.parse(read('package.json'));
+  // صفحات حقوقی (حریم خصوصی/قوانین) نسخهٔ جاری را در سرصفحه نشان می‌دهند
+  const legalVersion = (file) => {
+    if (!fs.existsSync(path.join(ROOT, file))) return undefined;
+    // جداکنندهٔ نسخه در متن فارسی «٫» (U+066B) است، نه نقطه
+    return (read(file).match(/آخرین به‌روزرسانی:[^<]*?نسخهٔ ([۰-۹]+(?:[٫.][۰-۹]+)*)/) || [])[1] || '';
+  };
   const hasDesktop = fs.existsSync(path.join(ROOT, 'desktop/package.json'));
   const desktop = hasDesktop ? JSON.parse(read('desktop/package.json')) : null;
   return {
@@ -37,6 +43,8 @@ export function readVersions() {
     'web/version.json · version': webVersion.version,
     'web/version.json · versionCode': webVersion.versionCode,
     'package.json · version': pkg.version,
+    'web/privacy.html · نسخهٔ سرصفحه': faToEnDigits(legalVersion('web/privacy.html')),
+    'web/terms.html · نسخهٔ سرصفحه': faToEnDigits(legalVersion('web/terms.html')),
     ...(desktop ? { 'desktop/package.json · version': desktop.version } : {}),
   };
 }
@@ -49,7 +57,9 @@ export function checkVersions(v = readVersions()) {
     'web/version.json · version',
     'package.json · version',
     'desktop/package.json · version',
-  ].filter((k) => k in v);
+    'web/privacy.html · نسخهٔ سرصفحه',
+    'web/terms.html · نسخهٔ سرصفحه',
+  ].filter((k) => k in v && v[k] !== undefined);
   const codes = [
     'app.json · expo.android.versionCode',
     'app.json · expo.ios.buildNumber',
@@ -100,10 +110,31 @@ export function applyVersions(name, code) {
   }
 }
 
+/**
+ * نسخهٔ سرصفحهٔ صفحات حقوقی را با نسخهٔ جاری هم‌تراز می‌کند.
+ * مقصود این است که این دو صفحه هرگز عقب نمانند (تصمیم کار ۶۶).
+ */
+export function applyLegalVersions(name) {
+  const faName = name.replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]).replace(/\./g, '٫');
+  for (const file of ['web/privacy.html', 'web/terms.html']) {
+    if (!fs.existsSync(path.join(ROOT, file))) continue;
+    const src = read(file);
+    const next = src.replace(/(آخرین به‌روزرسانی:[^<]*?نسخهٔ )[۰-۹]+(?:[٫.][۰-۹]+)*/, `$1${faName}`);
+    if (next !== src) write(file, next);
+  }
+}
+
+/** ارقام فارسی → لاتین (برای مقایسهٔ نسخه‌ها) */
+function faToEnDigits(s) {
+  if (!s) return s;
+  return String(s).replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/٫/g, '.');
+}
+
 if (process.argv[1] && process.argv[1].endsWith('version-sync.mjs')) {
   const [name, code] = process.argv.slice(2);
   if (name && code) {
     applyVersions(name, Number(code));
+    applyLegalVersions(name);
     console.log(`✅ نسخه در همهٔ محل‌ها نوشته شد: ${name} / ${code}`);
   }
   const res = checkVersions();
