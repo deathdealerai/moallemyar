@@ -2,6 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { View, Pressable, Modal, ScrollView } from 'react-native';
 import { Ionicons } from '../lib/icons';
 import { T, useTheme } from './ui';
+import { useEscapeToClose } from './kit/hooks';
 import { toFa, toGregorian, jalaliWeekDay, jMonthLength, jMonths, jWeekShort, jalaliKey, todayJalali, parseKey, todayKeyJ } from '../lib/persian';
 import { clampJalaliYear, jalaliYearOptions, JALALI_YEAR_MIN, JALALI_YEAR_MAX } from '../lib/domain/dateKey';
 import { inkOn } from '../lib/theme';
@@ -58,6 +59,9 @@ export function DatePickerJalali({ visible, value, onClose, onPick, title = 'ا�
   const years = useMemo(() => jalaliYearOptions(), []);
   /** سال انتخاب‌شده را در فهرست عمودی وسط کادر می‌آورد */
   const yearScrollRef = React.useRef<ScrollView | null>(null);
+
+  // کار ۶۶ — بسته‌شدن با Escape
+  useEscapeToClose(visible, onClose);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>

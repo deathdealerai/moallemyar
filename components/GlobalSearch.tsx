@@ -14,6 +14,7 @@ import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { Ionicons } from '../lib/icons';
 import { useStore } from '../lib/store';
 import { useTheme } from './kit/hooks';
+import { useEscapeToClose } from './kit/hooks';
 import { T } from './kit/typography';
 import { toFa } from '../lib/persian';
 import { matchPages, matchFields, normalizeFa, PageEntry, SearchTarget } from '../lib/searchIndex';
@@ -138,6 +139,9 @@ export function GlobalSearch({ visible, onClose, onOpen }: { visible: boolean; o
 
     return out;
   }, [q, data, theme]);
+
+  // کار ۶۶ — Escape جست‌وجوی سراسری را می‌بندد (پیش از بازگشت زودهنگام، طبق قواعد هوک)
+  useEscapeToClose(visible, onClose);
 
   if (!visible) return null;
 

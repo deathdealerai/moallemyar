@@ -6333,3 +6333,21 @@ test('تایم‌اوت: خطای «سرویس دیر شد» از خطای ای�
   assert.ok(/timedOut\s*=\s*true/.test(client), 'تایم‌اوت در کلاینت تشخیص داده نمی‌شود');
   assert.ok(client.includes("code: 'timeout'"), 'کد خطای تایم‌اوت برگردانده نمی‌شود');
 });
+
+test('کیبورد: همهٔ لایه‌های شناور با Escape بسته می‌شوند', () => {
+  const layers = [
+    'components/kit/overlays.tsx',      // Sheet: پایهٔ همهٔ شیت‌ها
+    'components/GlobalSearch.tsx',
+    'components/Drawer.tsx',
+    'components/DatePickerJalali.tsx',
+    'components/TimePicker.tsx',
+    'components/UpdateNotice.tsx',
+  ];
+  for (const f of layers) {
+    const src = readFileSync(f, 'utf8');
+    assert.ok(src.includes('useEscapeToClose'), `${f}: بسته‌شدن با Escape ندارد`);
+  }
+  const hook = readFileSync('components/kit/hooks.ts', 'utf8');
+  assert.ok(hook.includes("e.key === 'Escape'"), 'هوک Escape کلید را نمی‌خواند');
+  assert.ok(hook.includes("removeEventListener('keydown'"), 'شنوندهٔ کلید پس از بستن برداشته نمی‌شود');
+});

@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
 import { R } from '../../lib/theme';
 import { useTheme } from './hooks';
+import { useEscapeToClose } from './hooks';
 import { T } from './typography';
 
 export function Sheet({ visible, onClose, title, children, footer }: {
@@ -51,6 +52,8 @@ export function Sheet({ visible, onClose, title, children, footer }: {
   React.useEffect(() => {
     if (visible) dragY.setValue(0);
   }, [visible, dragY]);
+  // کار ۶۶ — Escape همهٔ شیت‌های ساخته‌شده روی این کامپوننت را می‌بندد
+  useEscapeToClose(visible, onClose);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} accessibilityLabel={title}>

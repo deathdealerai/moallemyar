@@ -6,6 +6,7 @@ import { Stagger } from './motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../lib/icons';
 import { T, useTheme, Button, Card, Row } from './ui';
+import { useEscapeToClose } from './kit/hooks';
 import { primaryGradient } from '../lib/theme';
 import { SortableList } from './SortableList';
 import { useStore } from '../lib/store';
@@ -109,6 +110,8 @@ export function Drawer({ visible, onClose, onTab, onScreen, activeTab, activeScr
       <Ionicons name="reorder-three-outline" size={20} color={theme.muted} />
     </View>
   );
+
+  useEscapeToClose(visible, onClose);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>

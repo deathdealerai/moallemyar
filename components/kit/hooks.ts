@@ -3,7 +3,8 @@
  * طراحی و توسعه: مهدی همتی علمدارلو (Mahdi Hemmati Alamdarloo)
  * © ۱۴۰۵ — کلیه حقوق محفوظ است.
  */
-import { useWindowDimensions } from 'react-native';
+import React from 'react';
+import { Platform, useWindowDimensions } from 'react-native';
 import { useThemeValue, useFontScaleValue } from '../../lib/store/provider';
 import { BREAKPOINTS, GRID, breakpointOf, gridMetrics } from '../../lib/design/tokens';
 
@@ -52,3 +53,27 @@ export function useLayout() {
  *   لوگو  → Lalezar (فقط در Drawer)
  * خانوادهٔ فونت بر اساس اندازه/وزن انتخاب می‌شود تا هیچ صفحه‌ای نیاز به تغییر نداشته باشد.
  * ------------------------------------------------------------------------- */
+
+/**
+ * بستن مودال/شیت با کلید Escape (کار ۶۶).
+ * ------------------------------------------------------------------
+ * روی وب: با باز شدن لایه، شنوندهٔ کلید سوار می‌شود و با بسته‌شدن برداشته می‌شود.
+ * روی نیتیو هیچ کاری نمی‌کند (کلید فیزیکی Escape آنجا معنا ندارد) و
+ * `onRequestClose` اندروید همان کار را می‌کند.
+ * الگو پیش‌تر فقط در ImageLightbox و LessonPlans بود؛ اینجا عمومی شد.
+ */
+export function useEscapeToClose(visible: boolean, onClose: () => void) {
+  React.useEffect(() => {
+    if (!visible) return;
+    // نیتیو: window همان global است ولی addEventListener ندارد (رخداد ۱٫۱٫۱۱)
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [visible, onClose]);
+}

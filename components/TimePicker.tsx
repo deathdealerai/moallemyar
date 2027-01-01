@@ -14,6 +14,7 @@ import Svg, { Circle, Line } from 'react-native-svg';
 import { Ionicons } from '../lib/icons';
 import { primaryActionColor, inkOn } from '../lib/theme';
 import { T, useTheme } from './ui';
+import { useEscapeToClose } from './kit/hooks';
 import { toFa } from '../lib/persian';
 import { parseTime, formatTime, resolveTime } from '../lib/domain/time';
 
@@ -108,6 +109,8 @@ export function TimePicker({ visible, value, onClose, onPick, title = 'انتخ�
   };
 
   const submit = () => { onPick(formatTime(hour, minute)); onClose(); };
+
+  useEscapeToClose(visible, onClose);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>

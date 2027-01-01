@@ -15,6 +15,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Pressable, Modal } from 'react-native';
 import { Ionicons } from '../lib/icons';
 import { T, Button, useTheme } from './ui';
+import { useEscapeToClose } from './kit/hooks';
 import { notifyNow } from '../lib/alarms';
 import { openExternalUrl } from '../lib/security/urls';
 import {
@@ -73,6 +74,8 @@ export function UpdateNotice() {
     void dismissUpdateVersion(info.version);
     setInfo(null);
   };
+
+  useEscapeToClose(true, later);
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={later}>
