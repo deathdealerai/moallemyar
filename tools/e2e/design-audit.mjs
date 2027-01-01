@@ -264,9 +264,70 @@ for (const theme of ['light', 'dark']) {
   }
 }
 
+// ---- پاس دوم: گوشی باریک واقعی (۳۷۵×۸۱۲) ----
+// کار ۶۶ — گیت پیش‌تر فقط ۴۱۲px را می‌سنجید؛ صفحه‌هایی که در ۳۷۵px می‌شکنند از چشم گیت
+// دور می‌ماندند. این پاس فقط دو سنجهٔ حیاتی را می‌سنجد: سرریز افقی و هدف لمسی < ۲۴px.
+const NARROW = { width: 375, height: 812 };
+const NARROW_ROUTES = [
+  ['home', 'تب خانه', '#/tab/0'],
+  ['class', 'کلاس من', '#/tab/1'],
+  ['tools', 'ابزارها', '#/tab/2'],
+  ['ai', 'دستیار', '#/tab/3'],
+  ['more', 'بیشتر', '#/tab/4'],
+  ['attendance', 'حضور و غیاب', '#/tab/1/Attendance'],
+  ['gradebook', 'دفتر نمرات', '#/tab/1/GradeBook'],
+  ['reports', 'گزارش‌ها', '#/tab/2/Reports'],
+  ['calendar', 'تقویم', '#/tab/1/Calendar'],
+  ['settings', 'تنظیمات', '#/tab/4/Settings'],
+  ['about', 'درباره', '#/tab/4/About'],
+  ['people', 'افراد', '#/tab/1/People'],
+];
+report.narrow = {};
+for (const [key, name, hash] of NARROW_ROUTES) {
+  const c = await browser.newContext({ viewport: NARROW, deviceScaleFactor: 2 });
+  await c.addInitScript(() => {
+    try {
+      localStorage.setItem('moallemyar.tour.v1', JSON.stringify({ done: true }));
+      localStorage.setItem('moallemyar.theme.v1', JSON.stringify('light'));
+    } catch {}
+  });
+  const p = await c.newPage();
+  const errs = [];
+  p.on('pageerror', (e) => errs.push('pageerror: ' + e.message.slice(0, 120)));
+  p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 120)); });
+  await p.goto(BASE + hash, { waitUntil: 'networkidle' });
+  await p.waitForTimeout(1000);
+  for (const lbl of ['دیگر نشان نده', 'بعداً']) {
+    const el = p.locator(`text="${lbl}"`).first();
+    if (await el.count().catch(() => 0)) { try { await el.click({ timeout: 600 }); await p.waitForTimeout(150); } catch {} }
+  }
+  const data = await p.evaluate(HARNESS);
+  report.narrow[`narrow:${key}`] = {
+    name, hash, errors: errs.filter((e) => !/DevTools|favicon/.test(e)),
+    overflowX: data.overflowX, tinyTargets: data.tinyTargets,
+    smallTargetsCount: data.smallTargetsCount, smallTargetsTop: data.smallTargets.slice(0, 6),
+  };
+  await c.close();
+}
+
+// تور آموزش: هدف‌های لمسی شیت راهنما در ۳۷۵px (این شیت در پاس‌های بالا بسته می‌شود)
+{
+  const c = await browser.newContext({ viewport: NARROW, deviceScaleFactor: 2 });
+  const p = await c.newPage();
+  await p.goto(BASE + '#/tab/0', { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(1600);
+  const d = await p.evaluate(HARNESS);
+  report.narrow['narrow:tour'] = {
+    name: 'تور آموزش', hash: '#/tab/0', errors: [],
+    overflowX: d.overflowX, tinyTargets: d.tinyTargets,
+    smallTargetsCount: d.smallTargetsCount, smallTargetsTop: d.smallTargets.slice(0, 8),
+  };
+  await c.close();
+}
+
 await browser.close();
 
-// ---- جمع‌بندی ----
+// ---- سنجه‌های پاس ۳۷۵px ----
 const rows = Object.entries(report.routes);
 const agg = {
   routes: rows.length,
@@ -304,6 +365,16 @@ for (const x of agg.lowContrastTop.slice(0, 12)) console.log(`  ${x.ratio} (<${x
 console.log('کوچک‌ترین هدف‌های لمسی:');
 for (const x of agg.smallTargetsTop.slice(0, 12)) console.log(`  ${x.w}×${x.h} «${x.label}» @ ${x.route} ${x.path}`);
 
+// ---- سنجه‌های پاس ۳۷۵px ----
+const narrowRows = Object.entries(report.narrow || {});
+const narrowOverflow = narrowRows.filter(([, r]) => r.overflowX > 0);
+const narrowTiny = narrowRows.reduce((sum, [, r]) => sum + (r.tinyTargets || 0), 0);
+const narrowErrors = narrowRows.filter(([, r]) => r.errors.length);
+console.log(`\n— عرض ۳۷۵px (${narrowRows.length} مسیر) —`);
+console.log(`سرریز افقی: ${narrowOverflow.length ? narrowOverflow.map(([k, r]) => `${k}:${r.overflowX}px`).join(' · ') : 'هیچ ✅'}`);
+console.log(`هدف لمسی زیر ۲۴px: ${narrowTiny} · خطای کنسول: ${narrowErrors.length || 'هیچ'}`);
+
+
 // ---- گیت کیفیت (اجرا با --gate) ----
 // کار ۵۵ — مقیاس شعاع سامانهٔ طراحی: ۴/۸/۱۲/۱۶/۲۰/۲۴/۲۸ + pill
 const ALLOWED_RADII = new Set(['4px','8px','12px','16px','20px','24px','28px','999px','50%']);
@@ -328,6 +399,11 @@ const badFonts = agg.fonts.filter((f) => !ALLOWED_FONTS.has(f.replace(/"/g, ''))
 if (badFonts.length) problems.push(`فونت خارج از خانوادهٔ برند: ${badFonts.join(', ')}`);
 const severe = agg.lowContrastTop.filter((x) => x.ratio < 4.5);
 if (severe.length) problems.push(`${agg.totalLowContrast} متن زیر کنتراست AA`);
+// کار ۶۶ — گیت عرض ۳۷۵px: سرریز افقی و هدف لمسی زیر ۲۴px (WCAG 2.5.8) ممنوع
+if (narrowOverflow.length) problems.push(`سرریز افقی در عرض ۳۷۵px: ${narrowOverflow.map(([k, r]) => `${k} (${r.overflowX}px)`).join(', ')}`);
+if (!narrowRows.length) problems.push('پاس ۳۷۵px اجرا نشد');
+if (narrowTiny > 0) problems.push(`${narrowTiny} هدف لمسی زیر ۲۴px در عرض ۳۷۵px`);
+if (narrowErrors.length) problems.push(`خطای کنسول در عرض ۳۷۵px: ${narrowErrors.map(([k]) => k).join(', ')}`);
 
 console.log('\n— گیت —');
 if (!problems.length) console.log('✅ همهٔ سنجه‌ها در محدودهٔ استاندارد است.');
