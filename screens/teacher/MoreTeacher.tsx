@@ -7,6 +7,8 @@ import React from 'react';
 import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '../../lib/icons';
+import { openExternalUrl } from '../../lib/security/urls';
+import { PRIVACY_URL, TERMS_URL } from '../../lib/legal';
 import { Header } from '../../components/Header';
 import { T, useTheme, useLayout, SectionHeader } from '../../components/ui';
 import { cardShadow } from '../../lib/theme';
@@ -112,9 +114,19 @@ export function MoreTeacher({ navigate }: { navigate: (n: string, p?: any) => vo
             );
           })}
         </View>
+        {/* فوتر کوتاه: نام، نسخه و دو پیوند حقوقی (کار ۶۶) */}
         <View style={{ alignItems: 'center', marginTop: 20 }}>
           <T size={12} color={theme.muted}>معلم‌یار — دستیار هوشمند معلمان ایران • نسخهٔ {toFa(APP_VERSION)}</T>
           <T size={12} weight="700" color={theme.subtext} style={{ marginTop: 4 }}>{APP_DESIGNER_LINE}</T>
+          <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginTop: 10 }}>
+            <Pressable onPress={() => openExternalUrl(PRIVACY_URL, false)} accessibilityRole="link" accessibilityLabel="سیاست حریم خصوصی" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
+              <T size={12} weight="700" color={theme.primary}>حریم خصوصی</T>
+            </Pressable>
+            <View style={{ width: 1, height: 14, backgroundColor: theme.border }} />
+            <Pressable onPress={() => openExternalUrl(TERMS_URL, false)} accessibilityRole="link" accessibilityLabel="قوانین استفاده" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 }}>
+              <T size={12} weight="700" color={theme.primary}>قوانین استفاده</T>
+            </Pressable>
+          </View>
           <T size={11.5} color={theme.muted} style={{ marginTop: 4 }}>© تمامی حقوق محفوظ است</T>
         </View>
       </ScrollView>

@@ -6351,3 +6351,19 @@ test('کیبورد: همهٔ لایه‌های شناور با Escape بسته �
   assert.ok(hook.includes("e.key === 'Escape'"), 'هوک Escape کلید را نمی‌خواند');
   assert.ok(hook.includes("removeEventListener('keydown'"), 'شنوندهٔ کلید پس از بستن برداشته نمی‌شود');
 });
+
+test('صفحات حقوقی: قوانین استفاده وجود دارد و از تنظیمات و فوتر «بیشتر» باز می‌شود', async () => {
+  const { existsSync } = await import('node:fs');
+  assert.ok(existsSync('web/terms.html'), 'صفحهٔ قوانین استفاده ساخته نشده است');
+  const terms = readFileSync('web/terms.html', 'utf8');
+  assert.ok(terms.includes('dir="rtl"') && terms.includes('lang="fa"'), 'صفحهٔ قوانین راست‌به‌چپ نیست');
+  assert.ok(terms.includes('قوانین استفاده'), 'عنوان صفحهٔ قوانین نیست');
+  assert.ok(terms.includes('حریم خصوصی'), 'از قوانین به حریم خصوصی لینک نشده است');
+  const legal = readFileSync('lib/legal.ts', 'utf8');
+  assert.ok(legal.includes('terms.html') && legal.includes('privacy.html'), 'نشانی حقوقی در مرجع واحد نیست');
+  const settings = readFileSync('screens/Settings.tsx', 'utf8');
+  assert.ok(settings.includes('TERMS_URL'), 'از تنظیمات به قوانین لینک نشده است');
+  const more = readFileSync('screens/teacher/MoreTeacher.tsx', 'utf8');
+  assert.ok(more.includes('TERMS_URL') && more.includes('PRIVACY_URL'), 'فوتر «بیشتر» پیوند حقوقی ندارد');
+  assert.ok(more.includes('APP_VERSION'), 'فوتر نسخهٔ برنامه را نشان نمی‌دهد');
+});

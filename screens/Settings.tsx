@@ -20,13 +20,13 @@ import { toFa } from '../lib/persian';
 import { APP_VERSION } from '../lib/updates';
 import { useUndo } from '../components/kit/snackbar';
 import { IS_STORE_BUILD, STORE_NAME, STORE_APP_URL } from '../lib/distribution';
+import { APP_WEB_URL, PRIVACY_URL, TERMS_URL } from '../lib/legal';
 import { exportTransferFile, parseTransferFile, pickTransferFile, restoreTransferMedia, transferErrorMessage } from '../lib/dataTransferIO';
 import type { DataTransferFormat } from '../lib/dataTransferRules';
 import { countImportedRecords, mergeImportedData, sectionMeta, type TransferParseResult } from '../lib/dataTransferCore';
 
 // نشانی شبکه‌های اجتماعی از «مرجع واحد» lib/social.ts خوانده می‌شود
-const APP_URL = 'https://moallemyar-three.vercel.app/';
-const PRIVACY_URL = `${APP_URL}privacy.html`;
+const APP_URL = APP_WEB_URL;
 
 
 import { useTourTarget } from '../components/tour/registry';
@@ -432,6 +432,15 @@ export function Settings({ onBack, onStartTour, focus, focusAt }: { onBack: () =
           title="سیاست حریم خصوصی"
           subtitle="متن کامل سیاست حریم خصوصی و راه‌های تماس"
           onPress={() => openExternalUrl(PRIVACY_URL, false)}
+          right={<Ionicons name="chevron-back" size={20} color={theme.muted} />}
+          style={{ marginBottom: 8 }}
+        />
+        <ListRow
+          icon="document-outline"
+          iconColor={theme.primary}
+          title="قوانین استفاده"
+          subtitle="شرایط استفاده، امانت دادهٔ دانش‌آموزان و محدودیت مسئولیت"
+          onPress={() => openExternalUrl(TERMS_URL, false)}
           right={<Ionicons name="chevron-back" size={20} color={theme.muted} />}
           style={{ marginBottom: 8 }}
         />
