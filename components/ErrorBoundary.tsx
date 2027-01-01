@@ -61,7 +61,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
             </View>
             <T weight="800" size={17} style={{ marginTop: 12, textAlign: 'center' }}>یک خطای پیش‌بینی‌نشده رخ داد</T>
             <T size={13} color="#6B7280" style={{ marginTop: 8, lineHeight: 22, textAlign: 'center' }}>
-              اطلاعات ذخیره‌شدهٔ شما پاک نشده است. با «تلاش دوباره» برنامه ادامه می‌دهد؛ اگر تکرار شد، از تنظیمات
+              اطلاعات ذخیره‌شدهٔ شما پاک نشده است. با «دوباره تلاش کن» برنامه ادامه می‌دهد؛ اگر تکرار شد، از تنظیمات
               یک نسخهٔ پشتیبان بگیرید و برنامه را دوباره باز کنید.
             </T>
             <T size={11.5} color="#9CA3AF" style={{ marginTop: 8, textAlign: 'center' }}>
@@ -70,8 +70,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
             {this.state.saved && (
               <T size={11.5} color="#0E9F6E" style={{ marginTop: 8 }}>گزارش خطا برای پیگیری ذخیره شد.</T>
             )}
-            <Button label="تلاش دوباره" icon="refresh" style={{ marginTop: 16, alignSelf: 'stretch' }} onPress={this.retry} />
-            <Pressable onPress={this.retry} accessibilityRole="button" accessibilityLabel="تلاش دوباره" style={{ marginTop: 8 }}>
+            <Button label="دوباره تلاش کن" icon="refresh" style={{ marginTop: 16, alignSelf: 'stretch' }} onPress={this.retry} />
+            <Pressable onPress={this.retry} accessibilityRole="button" accessibilityLabel="بازگشت به داشبورد" style={{ marginTop: 8 }}>
               <T size={12} color="#6B7280">بازگشت به داشبورد</T>
             </Pressable>
           </View>

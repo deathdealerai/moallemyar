@@ -7,7 +7,7 @@
  * دستیار هوشمند — چت مینیمال مثل دستیارهای هوش مصنوعی حرفه‌ای (نمونه: Claude)
  * • خروجی با هوش مصنوعی واقعی و آنلاین (بدون کلید — سرویس Pollinations) و به‌شکل جریانی (streaming)
  * • حالت خالی تمیز وسط‌چین؛ باکس ورودی پایین صفحه، بالای نوار آیکون‌ها
- * • خطاها صادقانه اعلام می‌شوند (+ «تلاش مجدد» و «پاسخ آفلاین محدود»)
+ * • خطاها صادقانه اعلام می‌شوند (+ «دوباره تلاش کن» و «پاسخ آفلاین محدود»)
  * • پس از «تأیید این خروجی»، دکمه‌های «افزودن به طرح درس / بانک سؤال / امتحانات» ظاهر می‌شود
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -1271,8 +1271,8 @@ export function AiAssistant() {
                 </>
               ) : (
                 <>
-                  <Pressable onPress={() => retry(m)} accessibilityLabel="تلاش مجدد" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
-                    <Ionicons name="refresh" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">تلاش مجدد</T>
+                  <Pressable onPress={() => retry(m)} accessibilityLabel="دوباره تلاش کن" style={{ backgroundColor: primaryActionColor(theme), borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>
+                    <Ionicons name="refresh" size={14} color="#fff" /><T size={11.5} weight="800" color="#fff">دوباره تلاش کن</T>
                   </Pressable>
                   {m.kind !== 'image' && (
                     <Pressable onPress={() => offlineAnswer(m)} accessibilityLabel="پاسخ آفلاین" style={{ backgroundColor: theme.cardAlt, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row-reverse', gap: 4, alignItems: 'center' }}>

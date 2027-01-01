@@ -1825,7 +1825,7 @@ test('دستیار ۰٫۶: صفحه به هوش مصنوعی واقعی آنلا
   assert.ok(!src.includes('keyFeed'), 'کلاینت نباید فید کلیدها را بخواند');
   assert.ok(src.includes('onDelta'), 'خروجی جریانی (streaming) نمایش داده نمی‌شود');
   assert.ok(src.includes('generateTeacherAI'), 'پاسخ آفلاین اضطراری نیست');
-  assert.ok(src.includes('تلاش مجدد'), 'راه بازیابی خطا نیست');
+  assert.ok(src.includes('دوباره تلاش کن'), 'راه بازیابی خطا نیست (واژهٔ یکدست)');
   assert.ok(src.includes('در حال نوشتن'), 'نشانگر در حال نوشتن نیست');
   assert.ok(src.includes('historyRef'), 'تاریخچهٔ گفت‌وگو به مدل داده نمی‌شود');
   const engine = readFileSync('lib/teacher/aiRemote.ts', 'utf8');
@@ -6285,4 +6285,30 @@ test('اعداد فارسی: متن کارهای امروز هیچ رقم لات
   const exam = list.find((t) => t.kind === 'exam')!;
   assert.equal(exam.dateKey, '1405/10/11');
   assert.ok(exam.subtitle.includes('۱۴۰۵/۱۰/۱۱'), 'تاریخ آزمون باید فارسی نمایش داده شود');
+});
+
+test('یکدستی واژه: تنها عبارت مجاز برای تلاش دوباره «دوباره تلاش کن» است', async () => {
+  const { readFile, readdir } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const roots = ['components', 'screens', 'lib'];
+  const files: string[] = [];
+  const walk = async (dir: string) => {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== 'node_modules') await walk(p); }
+      else if (/\.(ts|tsx)$/.test(e.name)) files.push(p);
+    }
+  };
+  for (const r of roots) await walk(r);
+  const offenders: string[] = [];
+  for (const f of files) {
+    const lines = (await readFile(f, 'utf8')).split('\n');
+    lines.forEach((line, i) => {
+      const bare = line.trim();
+      // توضیح‌های کد و نام تابع‌ها مجازند؛ فقط متن رابط (رشته‌ها) سنجیده می‌شود
+      if (bare.startsWith('//') || bare.startsWith('*') || bare.startsWith('/*')) return;
+      if (/['"«][^'"»]*تلاش (مجدد|دوباره)/.test(line)) offenders.push(`${f}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(offenders, [], 'واژهٔ ناهمسان برای تلاش دوباره پیدا شد: ' + offenders.join(', '));
 });
