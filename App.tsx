@@ -267,6 +267,17 @@ function Shell() {
   }
 
   const top = stack[stack.length - 1];
+  /**
+   * شکل اسکلت انتظار هم‌خوان با مقصد (کار ۶۶): تا سوار شدن تکهٔ تنبل، چیدمان نپرد.
+   * گفتگو → حباب‌های چت · فرم‌ها → فیلد · فهرست‌ها → ردیف · بقیه → کارت.
+   */
+  const skeletonVariant: 'list' | 'cards' | 'form' | 'chat' = (() => {
+    const route = top?.name || '';
+    if (route === 'AiAssistant') return 'chat';
+    if (/^(Attendance|GradeBook|Planner|People|Exams|Meetings|Sms|Settings|Profile|ExamBuilder|LessonPlans|Homework)$/.test(route)) return 'form';
+    if (/^(Library|Growth|Reports|Calendar|TeacherSchedule|ParentComm|EdTools|MoreTeacher|About)$/.test(route)) return 'list';
+    return tab === 3 ? 'chat' : 'cards';
+  })();
   const renderDetail = () => {
     switch (top.name) {
       case 'Exams': return <Exams onBack={goBack} />;
@@ -314,7 +325,7 @@ function Shell() {
         {/* معادل adjustResize برای اندروید ۱۵ (edge-to-edge) */}
         <View style={{ flex: 1, paddingBottom: keyboardHeight }}>
         <View role="main" style={{ flex: 1, marginRight: isDesktop && stack.length === 0 ? 252 : 0 }}>
-          <Suspense fallback={<ScreenSkeleton />}>
+          <Suspense fallback={<ScreenSkeleton variant={skeletonVariant} />}>
             <FadeSlide trigger={stack.length > 0 ? `d${stack.length}:${stack[stack.length - 1].name}` : `t${tab}`} style={{ flex: 1 }}>
               {/* مرز خطای «سطح صفحه»: اگر یک صفحه به‌خاطر یک رکورد معیوب خطا بدهد،
                   فقط همان صفحه پیام خطا می‌بیند و نوار تب/منو زنده می‌ماند.

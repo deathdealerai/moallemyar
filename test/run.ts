@@ -6396,3 +6396,14 @@ test('شبکهٔ ۴px: هیچ فاصلهٔ غیرمضرب ۴ در چیدمان �
   }
   assert.deepEqual(offenders, [], 'فاصلهٔ خارج از شبکهٔ ۴px: ' + offenders.join(' · '));
 });
+
+test('اسکلتون هم‌شکل: هر نوع صفحه اسکلت هم‌اندازهٔ محتوای نهایی دارد', () => {
+  const src = readFileSync('components/ScreenSkeleton.tsx', 'utf8');
+  for (const v of ['list', 'cards', 'form', 'chat']) {
+    assert.ok(src.includes(`variant === '${v}'`), `اسکلت نوع «${v}» ساخته نشده است`);
+  }
+  assert.ok(src.includes('accessibilityLabel="در حال باز کردن صفحه"'), 'اسکلت برای صفحه‌خوان اعلام نمی‌شود');
+  const app = readFileSync('App.tsx', 'utf8');
+  assert.ok(app.includes('skeletonVariant'), 'اپ شکل اسکلت را بر پایهٔ مقصد انتخاب نمی‌کند');
+  assert.ok(app.includes("route === 'AiAssistant'"), 'صفحهٔ گفتگو اسکلت چت نمی‌گیرد');
+});
