@@ -209,7 +209,7 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
                 accessibilityLabel="گام قبلی"
                 disabled={isFirst}
                 onPress={() => go(-1)}
-                style={({ pressed }) => ({ paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, backgroundColor: isFirst ? theme.cardAlt : (pressed ? theme.border : theme.cardAlt), opacity: isFirst ? 0.45 : 1, flexDirection: 'row-reverse', alignItems: 'center', gap: 4 })}
+                style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, backgroundColor: isFirst ? theme.cardAlt : (pressed ? theme.border : theme.cardAlt), opacity: isFirst ? 0.45 : 1, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 4 })}
               >
                 <Ionicons name="chevron-forward" size={14} color={theme.subtext} />
                 <T size={12.5} weight="700" color={theme.subtext}>قبلی</T>
@@ -217,10 +217,10 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
             </View>
 
             <View style={{ flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-              <Pressable accessibilityRole="button" accessibilityLabel="بستن آموزش" onPress={() => finish({ permanent: false, finished: false })} hitSlop={6}>
+              <Pressable accessibilityRole="button" accessibilityLabel="بستن آموزش" onPress={() => finish({ permanent: false, finished: false })} hitSlop={6} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
                 <T size={11.5} weight="700" color={theme.subtext}>بستن آموزش</T>
               </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="دیگر نشان نده" onPress={() => finish({ permanent: true, finished: false })} hitSlop={6} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 4 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="دیگر نشان نده" onPress={() => finish({ permanent: true, finished: false })} hitSlop={6} style={{ minHeight: 44, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 4 }}>
                 <Ionicons name="eye-off-outline" size={13} color={theme.muted} />
                 <T size={11.5} weight="700" color={theme.muted}>دیگر نشان نده</T>
               </Pressable>
@@ -235,7 +235,7 @@ export function Onboarding({ visible, steps, label, onNavigate, onClose }: Props
                   accessibilityLabel={`گام ${toFa(idx + 1)} از ${toFa(STEPS.length)}`}
                   accessibilityState={{ selected: i === idx }}
                   onPress={() => setI(idx)}
-                  style={{ minWidth: 24, minHeight: 24, alignItems: 'center', justifyContent: 'center' }}
+                  style={{ minWidth: 32, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <View style={{ width: idx === i ? 16 : 5, height: 5, borderRadius: 4, backgroundColor: idx === i ? theme.primary : theme.border }} />
                 </Pressable>
