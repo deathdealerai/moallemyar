@@ -6264,3 +6264,25 @@ test('ضدتکرار: کلیک پیاپی روی «ذخیره» دانش‌آم�
   assert.equal(findDuplicateStudent(students, { name: 'سینا نوری', fatherName: 'حسن', studentCode: '4099999' } as any), null);
   assert.deepEqual(strongIdentityKeys({ name: 'فقط نام' } as any), [], 'کلید «فقط نام» باید کنار گذاشته شود');
 });
+
+test('اعداد فارسی: متن کارهای امروز هیچ رقم لاتینی ندارد', async () => {
+  const { pendingTasks } = await import('../lib/domain/teacher');
+  const classes = [{ id: 'c1', name: 'هفتم ۱', grade: 'هفتم', students: [{ id: 's1', name: 'آبتین' }, { id: 's2', name: 'نیما' }] }] as any[];
+  const data = {
+    classes,
+    attendance: {},
+    exams: [{ id: 'e1', subject: 'ریاضی', className: 'هفتم ۱', date: '1405/10/11', time: '10:00', type: 'کتبی', done: false }],
+    plans: [{ id: 'p1', title: 'طرح درس علوم', status: 'open', dueDate: '1405/10/05' }],
+    homework: [{ id: 'h1', title: 'تمرین ریاضی', subject: 'ریاضی', classId: 'c1', dueDate: '1405/10/09', deliveredIds: ['s1'] }],
+    meetings: [{ id: 'm1', student: 'نیما', topic: 'افت نمره', date: '1405/10/11', time: '09:30', done: false }],
+    grades: [{ id: 'g1', studentId: 's1', classId: 'c1', subject: 'ریاضی', kind: 'numeric', value: '18', dateKey: '1405/10/01' }],
+  } as any;
+  const list = pendingTasks(data, '1405/10/11');
+  assert.ok(list.length > 0, 'دست‌کم یک کار امروز باید ساخته شود');
+  const latin = list.filter((t) => /[0-9]/.test(t.title) || /[0-9]/.test(t.subtitle));
+  assert.deepEqual(latin.map((t) => t.subtitle), [], 'هیچ کار امروزی نباید رقم لاتین داشته باشد');
+  // تاریخ‌ها هم فارسی دیده می‌شوند اما `dateKey` خام می‌ماند (منطق به آن وابسته است)
+  const exam = list.find((t) => t.kind === 'exam')!;
+  assert.equal(exam.dateKey, '1405/10/11');
+  assert.ok(exam.subtitle.includes('۱۴۰۵/۱۰/۱۱'), 'تاریخ آزمون باید فارسی نمایش داده شود');
+});

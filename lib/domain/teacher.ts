@@ -7,7 +7,7 @@
  * منطق خالص «میز کار معلم»: کارهای در انتظار امروز، خلاصهٔ کلاس،
  * میانگین و روند نمرات، وضعیت تحویل تکالیف (بدون UI/ذخیره‌سازی).
  * ------------------------------------------------------------------ */
-import { toEn } from '../persian';
+import { toEn, toFa } from '../persian';
 import { toDateKeyDigits } from './dateKey';
 import type { DataShape, Homework, TeacherGrade } from '../model/types';
 
@@ -45,7 +45,7 @@ export function pendingTasks(
       out.push({
         id: `att-${c.id}`, kind: 'attendance',
         title: `ثبت حضور و غیاب کلاس ${c.name}`,
-        subtitle: `${c.students.length} دانش‌آموز • هنوز برای امروز ثبت نشده`,
+        subtitle: `${toFa(c.students.length)} دانش‌آموز • هنوز برای امروز ثبت نشده`,
         dateKey: todayKey,
       });
     }
@@ -57,7 +57,7 @@ export function pendingTasks(
     .forEach((e) => out.push({
       id: `exam-${e.id}`, kind: 'exam',
       title: `آزمون ${e.subject}${e.className ? ` — ${e.className}` : ''}`,
-      subtitle: `${e.type || 'آزمون'} • ${e.date}${e.time ? ` • ساعت ${e.time}` : ''}`,
+      subtitle: `${e.type || 'آزمون'} • ${toFa(e.date)}${e.time ? ` • ساعت ${toFa(e.time)}` : ''}`,
       dateKey: e.date,
     }));
   (data.plans || [])
@@ -67,7 +67,7 @@ export function pendingTasks(
     .forEach((p) => out.push({
       id: `plan-${p.id}`, kind: 'plan',
       title: p.title,
-      subtitle: dateKeyOf(p.dueDate) === today ? 'مهلت امروز' : `عقب‌افتاده از ${p.dueDate}`,
+      subtitle: dateKeyOf(p.dueDate) === today ? 'مهلت امروز' : `عقب‌افتاده از ${toFa(p.dueDate)}`,
       dateKey: p.dueDate,
     }));
   (data.homework || [])
@@ -77,7 +77,7 @@ export function pendingTasks(
     .forEach((h) => out.push({
       id: `hw-${h.id}`, kind: 'homework',
       title: `پیگیری تکلیف: ${h.title}`,
-      subtitle: `${h.subject} • تحویل ${homeworkDeliveredCount(h)} از ${studentCount(data, h.classId)} دانش‌آموز • مهلت ${h.dueDate}`,
+      subtitle: `${h.subject} • تحویل ${toFa(homeworkDeliveredCount(h))} از ${toFa(studentCount(data, h.classId))} دانش‌آموز • مهلت ${toFa(h.dueDate)}`,
       dateKey: h.dueDate,
     }));
   (data.meetings || [])
@@ -85,7 +85,7 @@ export function pendingTasks(
     .forEach((m) => out.push({
       id: `meet-${m.id}`, kind: 'meeting',
       title: `ملاقات با اولیا: ${m.student || m.parent}`,
-      subtitle: `${m.topic || 'گفت‌وگو با ولی'}${m.time ? ` • ساعت ${m.time}` : ''}`,
+      subtitle: `${m.topic || 'گفت‌وگو با ولی'}${m.time ? ` • ساعت ${toFa(m.time)}` : ''}`,
       dateKey: m.date,
     }));
 
@@ -111,7 +111,7 @@ export function pendingTasks(
       out.push({
         id: `reminder-${classId}`, kind: 'reminder',
         title: `پیگیری غیبت کلاس ${cls.name}`,
-        subtitle: `${absentCount} غیبت امروز؛ وضعیت پیگیری اولیا را بازبینی کنید`,
+        subtitle: `${toFa(absentCount)} غیبت امروز؛ وضعیت پیگیری اولیا را بازبینی کنید`,
         dateKey: todayKey,
       });
     }
